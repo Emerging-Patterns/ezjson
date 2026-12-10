@@ -129,21 +129,8 @@ law feff_word:
   {wrej(Lex.TWord{SCon{Chr{65279}, txt}}) == True{} : Bool}
 
 def feff_word(txt):
-  # U+FEFF is above every literal's first letter, so String.eq walks the
-  # rest already GT and answers False
-  n1 = Equal.sym(Bool, Cmp.is_eq(String.order.go(txt, "ull", GT{})), False{}, M1.order_go_ne_eq(txt, "ull", GT{}, {==}))
-  %n1 : {M4.pbad(Parse.step.word.go(SCon{Chr{65279}, txt}, Parse.P{False{}, None{}, Nil{}},
-    Bool.or(_, Bool.or(Cmp.is_eq(String.order.go(txt, "rue", GT{})),
-      Bool.or(Cmp.is_eq(String.order.go(txt, "alse", GT{})), V.num.ok.go(String.to_list(txt), V.NBad{})))))) ==
-    True{} : Bool}
-  n2 = Equal.sym(Bool, Cmp.is_eq(String.order.go(txt, "rue", GT{})), False{}, M1.order_go_ne_eq(txt, "rue", GT{}, {==}))
-  %n2 : {M4.pbad(Parse.step.word.go(SCon{Chr{65279}, txt}, Parse.P{False{}, None{}, Nil{}},
-    Bool.or(_, Bool.or(Cmp.is_eq(String.order.go(txt, "alse", GT{})), V.num.ok.go(String.to_list(txt), V.NBad{}))))) ==
-    True{} : Bool}
-  n3 = Equal.sym(Bool, Cmp.is_eq(String.order.go(txt, "alse", GT{})), False{}, M1.order_go_ne_eq(txt, "alse", GT{},
-      {==}))
-  %n3 : {M4.pbad(Parse.step.word.go(SCon{Chr{65279}, txt}, Parse.P{False{}, None{}, Nil{}},
-    Bool.or(_, V.num.ok.go(String.to_list(txt), V.NBad{})))) == True{} : Bool}
+  # U+FEFF is no literal's first letter, so String.eq answers False at the
+  # first char
   sb = Equal.sym(Bool, V.num.ok.go(String.to_list(txt), V.NBad{}), False{}, M5.st_bad(String.to_list(txt)))
   %sb : {M4.pbad(Parse.step.word.go(SCon{Chr{65279}, txt}, Parse.P{False{}, None{}, Nil{}}, _)) == True{} : Bool}
   {==}

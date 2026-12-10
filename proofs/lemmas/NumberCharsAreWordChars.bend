@@ -222,33 +222,25 @@ def oth_number(cs, h):
         ei => oth_int_end(hd <> tl, ei))
 
 # str_eq_sound, once the first characters' comparison is named: String.eq
-# walks the rests with String.order.go, carrying that comparison
+# goes on to the rests only when that comparison read as equal
 law str_eq_at:
-  for cc: Cmp
+  for b: Bool
   for +xx: U32
   for +yy: U32
   for +t1: String
   for +t2: String
-  for ec: {U32.cmp(xx, yy) == cc : Cmp}
-  for h: {Cmp.is_eq(String.order.go(t1, t2, cc)) == True{} : Bool}
+  for eb: {Cmp.is_eq(U32.cmp(xx, yy)) == b : Bool}
+  for h: {String.eq.go(t1, t2, b) == True{} : Bool}
   for ih: {String.eq(t1, t2) == True{} : Bool} -> {t1 == t2 : String}
   {SCon{Chr{xx}, t1} == SCon{Chr{yy}, t2} : String}
 
-def str_eq_at(cc, xx, yy, t1, t2, ec, h, ih):
-  match cc:
-    case LT{}:
-      Empty.absurd({SCon{Chr{xx}, t1} == SCon{Chr{yy}, t2} : String},
-        M2.false_true(Equal.trans(Bool, False{}, Cmp.is_eq(String.order.go(t1, t2, LT{})), True{},
-          Equal.sym(Bool, Cmp.is_eq(String.order.go(t1, t2, LT{})), False{}, M1.order_go_ne_eq(t1, t2, LT{}, {==})),
-              h)))
-    case GT{}:
-      Empty.absurd({SCon{Chr{xx}, t1} == SCon{Chr{yy}, t2} : String},
-        M2.false_true(Equal.trans(Bool, False{}, Cmp.is_eq(String.order.go(t1, t2, GT{})), True{},
-          Equal.sym(Bool, Cmp.is_eq(String.order.go(t1, t2, GT{})), False{}, M1.order_go_ne_eq(t1, t2, GT{}, {==})),
-              h)))
-    case EQ{}:
+def str_eq_at(b, xx, yy, t1, t2, eb, h, ih):
+  match b:
+    case False{}:
+      Empty.absurd({SCon{Chr{xx}, t1} == SCon{Chr{yy}, t2} : String}, M2.false_true(h))
+    case True{}:
       et = ih(h)
-      ex = M3.ueq(xx, yy, Equal.cong(Cmp, Bool, zz => Cmp.is_eq(zz), U32.cmp(xx, yy), EQ{}, ec))
+      ex = M3.ueq(xx, yy, eb)
       %ex : {SCon{Chr{xx}, t1} == SCon{Chr{_}, t2} : String}
       %et : {SCon{Chr{xx}, t1} == SCon{Chr{xx}, _} : String}
       {==}
@@ -269,4 +261,4 @@ def str_eq_sound(aa, bb, h):
     case SCon{h1, t1} SNil{}:
       Empty.absurd({SCon{h1, t1} == SNil{} : String}, M2.false_true(h))
     case SCon{Chr{+xx}, +t1} SCon{Chr{+yy}, +t2}:
-      str_eq_at(U32.cmp(xx, yy), xx, yy, t1, t2, {==}, h, hh => str_eq_sound(t1, t2, hh))
+      str_eq_at(Cmp.is_eq(U32.cmp(xx, yy)), xx, yy, t1, t2, {==}, h, hh => str_eq_sound(t1, t2, hh))
