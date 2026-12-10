@@ -26,23 +26,17 @@ def find_miss(aa, bb):
 
 # find_str_eq, one character on, with its comparison named
 law find_str_at:
-  for cc: Cmp
+  for b: Bool
   for +as: String
   for +bs: String
   for ih: {V.find.eq.go(as, bs, True{}) == String.eq(as, bs) : Bool}
-  {V.find.eq.go(as, bs, Cmp.is_eq(cc)) == Cmp.is_eq(String.order.go(as, bs, cc)) : Bool}
+  {V.find.eq.go(as, bs, b) == String.eq.go(as, bs, b) : Bool}
 
-def find_str_at(cc, as, bs, ih):
-  match cc:
-    case LT{}:
-      Equal.trans(Bool, V.find.eq.go(as, bs, False{}), False{}, Cmp.is_eq(String.order.go(as, bs, LT{})),
-        find_miss(as, bs),
-        Equal.sym(Bool, Cmp.is_eq(String.order.go(as, bs, LT{})), False{}, M1.order_go_ne_eq(as, bs, LT{}, {==})))
-    case GT{}:
-      Equal.trans(Bool, V.find.eq.go(as, bs, False{}), False{}, Cmp.is_eq(String.order.go(as, bs, GT{})),
-        find_miss(as, bs),
-        Equal.sym(Bool, Cmp.is_eq(String.order.go(as, bs, GT{})), False{}, M1.order_go_ne_eq(as, bs, GT{}, {==})))
-    case EQ{}:
+def find_str_at(b, as, bs, ih):
+  match b:
+    case False{}:
+      find_miss(as, bs)
+    case True{}:
       ih
 
 # find.eq is String.eq
@@ -60,7 +54,7 @@ def find_str_eq(aa, bb):
     case SCon{_x, _xs} SNil{}:
       {==}
     case SCon{Chr{+xx}, +as} SCon{Chr{+yy}, +bs}:
-      find_str_at(U32.cmp(xx, yy), as, bs, find_str_eq(as, bs))
+      find_str_at(Cmp.is_eq(U32.cmp(xx, yy)), as, bs, find_str_eq(as, bs))
 
 # comparing a span key is comparing the key it covers
 law span_find:
