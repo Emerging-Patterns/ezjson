@@ -7,15 +7,19 @@ JSON for [Bend 2](https://github.com/bendlang/bend).
 With [Bend](https://github.com/bendlang/bend) alone there is nothing to
 install: import ezjson by its hub name and version, and `bend` fetches it
 from [the hub](https://hub.bend-lang.com) into `~/.bend/lib` on the first
-run; no install step. ezjson is built and checked on Bend 2.0.41.
+run; no install step. ezjson is built and checked on
+the Bend [flake.nix](flake.nix) pins.
 
+<!-- x-release-please-start-version -->
 ```
-import ezjson@1.4.0.0/main.bend as Ezjson
+import ezjson@1.5.0.0/main.bend as Ezjson
 ```
+<!-- x-release-please-end -->
 
-`ezjson@1.4.0.0` is ezjson v1.4.0 and resolves to
-`0xdab377b48b4edd8247427c10e2120805`; to pin by content, import
-`0xdab377b48b4edd8247427c10e2120805/main.bend` instead.
+<!-- x-release-please-start-version -->
+To pin it by content instead, import `0x<hash>/main.bend`, with the hash
+<https://hub.bend-lang.com/name/ezjson@1.5.0.0> answers with.
+<!-- x-release-please-end -->
 
 Or with [ez](https://github.com/Emerging-Patterns/ez), which records the
 package in `ez.toml` (`ez init` makes one):
@@ -37,9 +41,10 @@ builds null when the text is not a JSON number. The `Json` type is
 `src/value.bend`'s; import that file to name it in a signature, and give a
 `match` on a result its own def, since Bend matches only a parameter.
 
+<!-- x-release-please-start-version -->
 ```
-import ezjson@1.4.0.0/main.bend as Ezjson
-import ezjson@1.4.0.0/src/value.bend as Value
+import ezjson@1.5.0.0/main.bend as Ezjson
+import ezjson@1.5.0.0/src/value.bend as Value
 
 def shown(got: Maybe<&2, Value.Json>) -> String:
   match got:
@@ -56,6 +61,7 @@ def point() -> String:
     ("name", Ezjson.str("a")), ("ok", Ezjson.bool(True{})),
     ("extra", Ezjson.null())]))
 ```
+<!-- x-release-please-end -->
 
 `null`, `bool`, `str`, `num`, `arr`, and `obj` build values. `get` reads an
 object key and returns the first value when a key is repeated. `at` reads an
@@ -77,9 +83,10 @@ text is not a JSON number. Pass it what `as_num` reads.
 [laws/FixedWritesValidNumbers.bend](laws/FixedWritesValidNumbers.bend) lists
 where it and Python's float formatting differ.
 
+<!-- x-release-please-start-version -->
 ```
-import ezjson@1.4.0.0/main.bend as Ezjson
-import ezjson@1.4.0.0/src/value.bend as Value
+import ezjson@1.5.0.0/main.bend as Ezjson
+import ezjson@1.5.0.0/src/value.bend as Value
 
 def names.go(users: List<&2, Value.Json>) -> List<&2, Maybe<&2, String>>:
   match users:
@@ -92,6 +99,7 @@ def names.go(users: List<&2, Value.Json>) -> List<&2, Maybe<&2, String>>:
 def names(doc: Value.Json) -> List<&2, Maybe<&2, String>>:
   names.go(Ezjson.items(Ezjson.get(doc, "users")))
 ```
+<!-- x-release-please-end -->
 
 A multi-gigabyte text is read with a cursor. `parse` builds one tree;
 `cursor` does not. `next` returns one event and the cursor after it. `skip`
@@ -111,9 +119,10 @@ does not drop the cursor.
 Walk a large object or array one event at a time. `skip` drops a subtree
 you do not need. `text` copies an owned string when you need one.
 
+<!-- x-release-please-start-version -->
 ```
-import ezjson@1.4.0.0/main.bend as Ezjson
-import ezjson@1.4.0.0/src/pull.bend as Pull
+import ezjson@1.5.0.0/main.bend as Ezjson
+import ezjson@1.5.0.0/src/pull.bend as Pull
 
 def owned.go(step: (Pull.Ev & Pull.Cur)) -> (String & Pull.Cur):
   (ev, rest) = step
@@ -122,6 +131,7 @@ def owned.go(step: (Pull.Ev & Pull.Cur)) -> (String & Pull.Cur):
 def owned(cur: Pull.Cur) -> (String & Pull.Cur):
   owned.go(Ezjson.next(cur))
 ```
+<!-- x-release-please-end -->
 
 ## Specification
 
