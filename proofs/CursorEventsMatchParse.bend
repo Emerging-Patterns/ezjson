@@ -213,6 +213,26 @@ def strm_one(c, ev, c2, ee):
   nn => Equal.cong((Pull.Ev & Pull.Cur), List<&2, D1.Evt>,
     xx => D1.view(D1.ev_of(xx)) <> D1.pulled(nn, D1.cur_of(xx)), Ezjson.next(c), (ev, c2), ee)
 
+# one event of the walk from a token's start is one event, as the events'
+# grammar names it
+law strm_ev:
+  for +txt: String
+  for +stack: List<&2, Pull.Frame>
+  for +ev: Pull.Ev
+  for +v: D1.Evt
+  for +c2: Pull.Cur
+  for e_u: {Pull.next.use((Pull.SEv{ev}, c2)) == (ev, c2) : (Pull.Ev & Pull.Cur)}
+  for e_v: {D1.view(ev) == v : D1.Evt}
+  for ee: {Pull.next.go(4n, txt, Pull.S{Pull.MIdle{}, stack, Pull.GNext{}, False{}, False{}})
+    == Pull.Fin{(Pull.SEv{ev}, c2)} : Pull.Out}
+  strm(Pull.Cur{txt, stack, False{}, False{}}, [v], c2)
+
+def strm_ev(txt, stack, ev, v, c2, e_u, e_v, ee):
+  +cur = {Pull.Cur{txt, stack, False{}, False{}} : Pull.Cur}
+  %e_v : strm(cur, [_], c2)
+  strm_one(cur, ev, c2, Equal.trans((Pull.Ev & Pull.Cur), Ezjson.next(cur), Pull.next.use((Pull.SEv{ev}, c2)), (ev, c2),
+    next_fin(txt, stack, False{}, (Pull.SEv{ev}, c2), ee), e_u))
+
 # strm_app at one count
 law strm_app.at:
   for +c: Pull.Cur
@@ -877,48 +897,6 @@ def use_aev(atom, raw, nn, cur, h_k):
       Empty.absurd({Pull.next.use((Pull.SEv{M4.aev(Pull.ABad{}, raw, nn)}, cur)) == (M4.aev(Pull.ABad{}, raw, nn), cur)
         : (Pull.Ev & Pull.Cur)}, M1.true_false(h_k))
 
-# a literal name's or a number's word characters
-law lit_others.at:
-  for b1: Bool
-  for b2: Bool
-  for b3: Bool
-  for +ww: String
-  for +e1: {String.eq(ww, "null") == b1 : Bool}
-  for +e2: {String.eq(ww, "true") == b2 : Bool}
-  for +e3: {String.eq(ww, "false") == b3 : Bool}
-  for h_w: {D1.lit_or_num(ww) == True{} : Bool}
-  M17.others(String.to_list(ww))
-
-def lit_others.at(b1, b2, b3, ww, e1, e2, e3, h_w):
-  match b1:
-    case True{}:
-      ek = Equal.sym(String, ww, "null", M9.str_eq_sound(ww, "null", e1))
-      %ek : M17.others(String.to_list(_))
-      ({==}, ({==}, ({==}, ({==}, Unit{}))))
-    case False{}:
-      match b2:
-        case True{}:
-          ek = Equal.sym(String, ww, "true", M9.str_eq_sound(ww, "true", e2))
-          %ek : M17.others(String.to_list(_))
-          ({==}, ({==}, ({==}, ({==}, Unit{}))))
-        case False{}:
-          match b3:
-            case True{}:
-              ek = Equal.sym(String, ww, "false", M9.str_eq_sound(ww, "false", e3))
-              %ek : M17.others(String.to_list(_))
-              ({==}, ({==}, ({==}, ({==}, ({==}, Unit{})))))
-            case False{}:
-              M9.oth_number(String.to_list(ww), lit_num(ww, e1, e2, e3, h_w))
-
-# a literal name's or a number's word characters
-law lit_others:
-  for +ww: String
-  for h_w: {D1.lit_or_num(ww) == True{} : Bool}
-  M17.others(String.to_list(ww))
-
-def lit_others(ww, h_w):
-  lit_others.at(String.eq(ww, "null"), String.eq(ww, "true"), String.eq(ww, "false"), ww, {==}, {==}, {==}, h_w)
-
 # wk_ev's first half
 law wk_fst:
   for ww: String
@@ -1123,7 +1101,7 @@ def next_word(ww, tail, stack, h_w, h_t, h_v, h_s, c0, h_c):
     case SNil{}:
       M6.no(strm(c0, D1.events(L2.g.word("")), M4.aft(tail, stack)), h_w)
     case SCon{+ch, +tl}:
-      next_word.cons(ch, tl, tail, stack, lit_others(SCon{ch, tl}, h_w), h_w, h_t, h_v, h_s, c0, h_c)
+      next_word.cons(ch, tl, tail, stack, M9.lon_oth(SCon{ch, tl}, h_w), h_w, h_t, h_v, h_s, c0, h_c)
 
 # laws/CursorEventsMatchParse.bend, strings
 
@@ -1404,6 +1382,126 @@ def dig_l(ch, h, tl, left, acc, hi, bb, stack, done, ff):
       done})) : Pull.Out}
   {==}
 
+# dig_u, the state after it given
+def dig_u.to(
+  +ch: Char,
+  h: {D2.hexd(ch) == True{} : Bool},
+  +tl: String,
+  +left: Nat,
+  +acc: U32,
+  +bf: List<&2, Char>,
+  +stack: List<&2, Pull.Frame>,
+  +done: Bool,
+  +ff: Nat,
+  +nx: Pull.St,
+  en: {Pull.uni.put(tl, left, acc, Lex.hex(ch), bf, stack, Pull.GNext{}, done) == nx : Pull.St}
+) -> {Pull.next.go(1n+ff, SCon{ch, tl}, Pull.S{Pull.MUni{left, acc, bf}, stack, Pull.GNext{}, done,
+  False{}}) == Pull.next.go(1n+ff, tl, nx) : Pull.Out}:
+  %en : {Pull.next.go(1n+ff, SCon{ch, tl}, Pull.S{Pull.MUni{left, acc, bf}, stack, Pull.GNext{}, done,
+    False{}}) == Pull.next.go(1n+ff, tl, _) : Pull.Out}
+  dig_u(ch, h, tl, left, acc, bf, stack, done, ff)
+
+# the four hex digits of a \u escape
+def dig4_u(
+  +aa: Char,
+  +bb: Char,
+  +cc: Char,
+  +dd: Char,
+  +h: {M3.quad(aa, bb, cc, dd) == True{} : Bool},
+  +rest: String,
+  +bf: List<&2, Char>,
+  +stack: List<&2, Pull.Frame>,
+  +done: Bool,
+  +ff: Nat
+) -> {Pull.next.go(1n+ff, SCon{aa, SCon{bb, SCon{cc, SCon{dd, rest}}}}, Pull.S{Pull.MUni{3n, 0, bf}, stack,
+  Pull.GNext{}, done, False{}})
+  == Pull.next.go(1n+ff, rest, Pull.uni.end(rest, D2.hex4(aa, bb, cc, dd), bf, stack, Pull.GNext{}, done)) : Pull.Out}:
+  +r1 = {SCon{dd, rest} : String}
+  +r2 = {SCon{cc, r1} : String}
+  +r3 = {SCon{bb, r2} : String}
+  +a1 = {D2.hex.acc(0, aa) : U32}
+  +a2 = {D2.hex.acc(a1, bb) : U32}
+  +a3 = {D2.hex.acc(a2, cc) : U32}
+  +s1 = {Pull.S{Pull.MUni{2n, a1, bf}, stack, Pull.GNext{}, done, False{}} : Pull.St}
+  +s2 = {Pull.S{Pull.MUni{1n, a2, bf}, stack, Pull.GNext{}, done, False{}} : Pull.St}
+  +s3 = {Pull.S{Pull.MUni{0n, a3, bf}, stack, Pull.GNext{}, done, False{}} : Pull.St}
+  +s4 = {Pull.uni.end(rest, D2.hex4(aa, bb, cc, dd), bf, stack, Pull.GNext{}, done) : Pull.St}
+  Equal.trans(Pull.Out, Pull.next.go(1n+ff, SCon{aa, r3}, Pull.S{Pull.MUni{3n, 0, bf}, stack, Pull.GNext{}, done,
+    False{}}), Pull.next.go(1n+ff, r3, s1), Pull.next.go(1n+ff, rest, s4),
+    dig_u.to(aa, M3.quad_1(aa, bb, cc, dd, h), r3, 3n, 0, bf, stack, done, ff, s1, {==}),
+    Equal.trans(Pull.Out, Pull.next.go(1n+ff, r3, s1), Pull.next.go(1n+ff, r2, s2), Pull.next.go(1n+ff, rest, s4),
+      dig_u.to(bb, M3.quad_2(aa, bb, cc, dd, h), r2, 2n, a1, bf, stack, done, ff, s2, {==}),
+      Equal.trans(Pull.Out, Pull.next.go(1n+ff, r2, s2), Pull.next.go(1n+ff, r1, s3), Pull.next.go(1n+ff, rest, s4),
+        dig_u.to(cc, M3.quad_3(aa, bb, cc, dd, h), r1, 1n, a2, bf, stack, done, ff, s3, {==}),
+        dig_u.to(dd, M3.quad_4(aa, bb, cc, dd, h), rest, 0n, a3, bf, stack, done, ff, s4, {==}))))
+
+# dig_l, the state after it given
+def dig_l.to(
+  +ch: Char,
+  h: {D2.hexd(ch) == True{} : Bool},
+  +tl: String,
+  +left: Nat,
+  +acc: U32,
+  +hi: U32,
+  +bf: List<&2, Char>,
+  +stack: List<&2, Pull.Frame>,
+  +done: Bool,
+  +ff: Nat,
+  +nx: Pull.St,
+  en: {Pull.lo.put(tl, left, acc, hi, Lex.hex(ch), bf, Pull.C{stack, Pull.GNext{}, done}) == nx : Pull.St}
+) -> {Pull.next.go(1n+ff, SCon{ch, tl}, Pull.S{Pull.MLo{left, acc, hi, bf}, stack, Pull.GNext{}, done,
+  False{}}) == Pull.next.go(1n+ff, tl, nx) : Pull.Out}:
+  %en : {Pull.next.go(1n+ff, SCon{ch, tl}, Pull.S{Pull.MLo{left, acc, hi, bf}, stack, Pull.GNext{}, done,
+    False{}}) == Pull.next.go(1n+ff, tl, _) : Pull.Out}
+  dig_l(ch, h, tl, left, acc, hi, bf, stack, done, ff)
+
+# the four hex digits of a low surrogate's \u escape
+def dig4_l(
+  +aa: Char,
+  +bb: Char,
+  +cc: Char,
+  +dd: Char,
+  +h: {M3.quad(aa, bb, cc, dd) == True{} : Bool},
+  +rest: String,
+  +hi: U32,
+  +bf: List<&2, Char>,
+  +stack: List<&2, Pull.Frame>,
+  +done: Bool,
+  +ff: Nat
+) -> {Pull.next.go(1n+ff, SCon{aa, SCon{bb, SCon{cc, SCon{dd, rest}}}}, Pull.S{Pull.MLo{3n, 0, hi, bf}, stack,
+  Pull.GNext{}, done, False{}})
+  == Pull.next.go(1n+ff, rest, Pull.lo.end(rest, D2.hex4(aa, bb, cc, dd), hi, bf, stack, Pull.GNext{},
+    done)) : Pull.Out}:
+  +r1 = {SCon{dd, rest} : String}
+  +r2 = {SCon{cc, r1} : String}
+  +r3 = {SCon{bb, r2} : String}
+  +a1 = {D2.hex.acc(0, aa) : U32}
+  +a2 = {D2.hex.acc(a1, bb) : U32}
+  +a3 = {D2.hex.acc(a2, cc) : U32}
+  +s1 = {Pull.S{Pull.MLo{2n, a1, hi, bf}, stack, Pull.GNext{}, done, False{}} : Pull.St}
+  +s2 = {Pull.S{Pull.MLo{1n, a2, hi, bf}, stack, Pull.GNext{}, done, False{}} : Pull.St}
+  +s3 = {Pull.S{Pull.MLo{0n, a3, hi, bf}, stack, Pull.GNext{}, done, False{}} : Pull.St}
+  +s4 = {Pull.lo.end(rest, D2.hex4(aa, bb, cc, dd), hi, bf, stack, Pull.GNext{}, done) : Pull.St}
+  Equal.trans(Pull.Out, Pull.next.go(1n+ff, SCon{aa, r3}, Pull.S{Pull.MLo{3n, 0, hi, bf}, stack, Pull.GNext{}, done,
+    False{}}), Pull.next.go(1n+ff, r3, s1), Pull.next.go(1n+ff, rest, s4),
+    dig_l.to(aa, M3.quad_1(aa, bb, cc, dd, h), r3, 3n, 0, hi, bf, stack, done, ff, s1, {==}),
+    Equal.trans(Pull.Out, Pull.next.go(1n+ff, r3, s1), Pull.next.go(1n+ff, r2, s2), Pull.next.go(1n+ff, rest, s4),
+      dig_l.to(bb, M3.quad_2(aa, bb, cc, dd, h), r2, 2n, a1, hi, bf, stack, done, ff, s2, {==}),
+      Equal.trans(Pull.Out, Pull.next.go(1n+ff, r2, s2), Pull.next.go(1n+ff, r1, s3), Pull.next.go(1n+ff, rest, s4),
+        dig_l.to(cc, M3.quad_3(aa, bb, cc, dd, h), r1, 1n, a2, hi, bf, stack, done, ff, s3, {==}),
+        dig_l.to(dd, M3.quad_4(aa, bb, cc, dd, h), rest, 0n, a3, hi, bf, stack, done, ff, s4, {==}))))
+
+# the u of a \u escape: its digits come next
+def esc_u(
+  +tl: String,
+  +bf: List<&2, Char>,
+  +stack: List<&2, Pull.Frame>,
+  +done: Bool,
+  +ff: Nat
+) -> {Pull.next.go(1n+ff, SCon{'u', tl}, Pull.S{Pull.MEsc{bf}, stack, Pull.GNext{}, done,
+  False{}}) == Pull.next.go(1n+ff, tl, Pull.S{Pull.MUni{3n, 0, bf}, stack, Pull.GNext{}, done, False{}}) : Pull.Out}:
+  {==}
+
 # a \u escape's four digits, once the backslash is in: its character is copied
 law et_u:
   for +aa: Char
@@ -1422,39 +1520,40 @@ law et_u:
       Pull.GNext{}, done, False{}}) : Pull.Out}
 
 def et_u(aa, bb, cc, dd, h, rest, bf, stack, done, ff):
-  +hh = M6.and_left(Bool.and(D2.hexd(aa), Bool.and(D2.hexd(bb), Bool.and(D2.hexd(cc), D2.hexd(dd)))),
-    D2.non_sur(D2.hex4(aa, bb, cc, dd)), h)
-  hn = M6.and_right(Bool.and(D2.hexd(aa), Bool.and(D2.hexd(bb), Bool.and(D2.hexd(cc), D2.hexd(dd)))),
-    D2.non_sur(D2.hex4(aa, bb, cc, dd)), h)
-  +fin = Equal.cong(Lex.Sur, Pull.Out, zz => Pull.next.go(1n+ff, rest, Pull.uni.end.go(rest,
-    D2.hex4(aa, bb, cc, dd), bf, stack, Pull.GNext{}, done, zz)), Lex.unicode.sur(D2.hex4(aa, bb, cc, dd)),
-      Lex.SOk{},
-    M3.sur_ok(D2.hex4(aa, bb, cc, dd), hn))
-  Equal.trans(Pull.Out, Pull.next.go(1n+ff, SCon{aa, SCon{bb, SCon{cc, SCon{dd, rest}}}}, Pull.S{Pull.MUni{3n, 0, bf},
-    stack, Pull.GNext{}, done, False{}}), Pull.next.go(1n+ff, SCon{bb, SCon{cc, SCon{dd, rest}}}, Pull.S{Pull.MUni{2n,
-    D2.hex.acc(0, aa), bf}, stack, Pull.GNext{}, done, False{}}), Pull.next.go(1n+ff, rest,
-    Pull.S{Pull.MCopy{D2.piece.char(D2.PU{aa, bb, cc, dd}) <> bf}, stack, Pull.GNext{}, done, False{}}), dig_u(aa,
-    M3.and4_1(D2.hexd(aa), D2.hexd(bb), D2.hexd(cc), D2.hexd(dd), hh), SCon{bb, SCon{cc, SCon{dd, rest}}}, 3n, 0,
-    bf, stack, done, ff),
-    Equal.trans(Pull.Out, Pull.next.go(1n+ff, SCon{bb, SCon{cc, SCon{dd, rest}}}, Pull.S{Pull.MUni{2n, D2.hex.acc(0,
-      aa), bf}, stack, Pull.GNext{}, done, False{}}), Pull.next.go(1n+ff, SCon{cc, SCon{dd, rest}},
-      Pull.S{Pull.MUni{1n, D2.hex.acc(D2.hex.acc(0, aa), bb), bf}, stack, Pull.GNext{}, done, False{}}),
-      Pull.next.go(1n+ff, rest, Pull.S{Pull.MCopy{D2.piece.char(D2.PU{aa, bb, cc, dd}) <> bf}, stack, Pull.GNext{},
-      done, False{}}), dig_u(bb, M3.and4_2(D2.hexd(aa), D2.hexd(bb), D2.hexd(cc), D2.hexd(dd), hh), SCon{cc,
-      SCon{dd, rest}}, 2n, D2.hex.acc(0, aa), bf, stack, done, ff),
-    Equal.trans(Pull.Out, Pull.next.go(1n+ff, SCon{cc, SCon{dd, rest}}, Pull.S{Pull.MUni{1n,
-      D2.hex.acc(D2.hex.acc(0, aa), bb), bf}, stack, Pull.GNext{}, done, False{}}), Pull.next.go(1n+ff, SCon{dd,
-      rest}, Pull.S{Pull.MUni{0n, D2.hex.acc(D2.hex.acc(D2.hex.acc(0, aa), bb), cc), bf}, stack, Pull.GNext{},
-      done, False{}}), Pull.next.go(1n+ff, rest, Pull.S{Pull.MCopy{D2.piece.char(D2.PU{aa, bb, cc, dd}) <> bf},
-      stack, Pull.GNext{}, done, False{}}), dig_u(cc, M3.and4_3(D2.hexd(aa), D2.hexd(bb), D2.hexd(cc),
-      D2.hexd(dd), hh), SCon{dd, rest}, 1n, D2.hex.acc(D2.hex.acc(0, aa), bb), bf, stack, done, ff),
-    Equal.trans(Pull.Out, Pull.next.go(1n+ff, SCon{dd, rest}, Pull.S{Pull.MUni{0n,
-      D2.hex.acc(D2.hex.acc(D2.hex.acc(0, aa), bb), cc), bf}, stack, Pull.GNext{}, done, False{}}),
-      Pull.next.go(1n+ff, rest, Pull.uni.put(rest, 0n, D2.hex.acc(D2.hex.acc(D2.hex.acc(0, aa), bb), cc),
-      Lex.hex(dd), bf, stack, Pull.GNext{}, done)), Pull.next.go(1n+ff, rest,
-      Pull.S{Pull.MCopy{D2.piece.char(D2.PU{aa, bb, cc, dd}) <> bf}, stack, Pull.GNext{}, done, False{}}),
-      dig_u(dd, M3.and4_4(D2.hexd(aa), D2.hexd(bb), D2.hexd(cc), D2.hexd(dd), hh), rest, 0n,
-      D2.hex.acc(D2.hex.acc(D2.hex.acc(0, aa), bb), cc), bf, stack, done, ff), fin))))
+  +cp = {D2.hex4(aa, bb, cc, dd) : U32}
+  +q = {M3.quad(aa, bb, cc, dd) : Bool}
+  +hp = {M3.pu_ok(aa, bb, cc, dd, h) : {Bool.and(q, D2.non_sur(cp)) == True{} : Bool}}
+  Equal.trans(Pull.Out, Pull.next.go(1n+ff, SCon{'u', SCon{aa, SCon{bb, SCon{cc, SCon{dd, rest}}}}},
+    Pull.S{Pull.MEsc{bf}, stack, Pull.GNext{}, done, False{}}),
+    Pull.next.go(1n+ff, SCon{aa, SCon{bb, SCon{cc, SCon{dd, rest}}}}, Pull.S{Pull.MUni{3n, 0, bf}, stack, Pull.GNext{},
+      done, False{}}), Pull.next.go(1n+ff, rest, Pull.S{Pull.MCopy{Chr{cp} <> bf}, stack, Pull.GNext{}, done, False{}}),
+    esc_u(SCon{aa, SCon{bb, SCon{cc, SCon{dd, rest}}}}, bf, stack, done, ff),
+    Equal.trans(Pull.Out, Pull.next.go(1n+ff, SCon{aa, SCon{bb, SCon{cc, SCon{dd, rest}}}}, Pull.S{Pull.MUni{3n, 0, bf},
+      stack, Pull.GNext{}, done, False{}}),
+      Pull.next.go(1n+ff, rest, Pull.uni.end(rest, cp, bf, stack, Pull.GNext{}, done)),
+      Pull.next.go(1n+ff, rest, Pull.S{Pull.MCopy{Chr{cp} <> bf}, stack, Pull.GNext{}, done, False{}}),
+      dig4_u(aa, bb, cc, dd, M6.and_left(q, D2.non_sur(cp), hp), rest, bf, stack, done, ff),
+      Equal.cong(Lex.Sur, Pull.Out,
+        zz => Pull.next.go(1n+ff, rest, Pull.uni.end.go(rest, cp, bf, stack, Pull.GNext{}, done, zz)),
+          Lex.unicode.sur(cp),
+        Lex.SOk{}, M3.sur_ok(cp, M6.and_right(q, D2.non_sur(cp), hp)))))
+
+# a high surrogate and the \u after it: the low one's digits come next
+def hi_done(
+  +hi: U32,
+  h: {D2.in_hi(hi) == True{} : Bool},
+  +low: String,
+  +bf: List<&2, Char>,
+  +stack: List<&2, Pull.Frame>,
+  +done: Bool,
+  +ff: Nat
+) -> {Pull.next.go(1n+ff, SCon{'\\', SCon{'u', low}}, Pull.uni.end(SCon{'\\', SCon{'u', low}}, hi, bf, stack,
+  Pull.GNext{}, done)) == Pull.next.go(1n+ff, low, Pull.S{Pull.MLo{3n, 0, hi, bf}, stack, Pull.GNext{}, done,
+    False{}}) : Pull.Out}:
+  +next = {SCon{'\\', SCon{'u', low}} : String}
+  Equal.cong(Lex.Sur, Pull.Out,
+    zz => Pull.next.go(1n+ff, next, Pull.uni.end.go(next, hi, bf, stack, Pull.GNext{}, done, zz)), Lex.unicode.sur(hi),
+    Lex.SHi{}, M3.sur_hi(hi, h))
 
 # a surrogate pair's escapes, once the first backslash is in: its character is copied
 law et_pair:
@@ -1479,96 +1578,37 @@ law et_pair:
       stack, Pull.GNext{}, done, False{}}) : Pull.Out}
 
 def et_pair(h1, h2, h3, h4, l1, l2, l3, l4, h, rest, bf, stack, done, ff):
-  +hh = M6.and_left(Bool.and(D2.hexd(h1), Bool.and(D2.hexd(h2), Bool.and(D2.hexd(h3), D2.hexd(h4)))),
-    Bool.and(Bool.and(D2.hexd(l1), Bool.and(D2.hexd(l2), Bool.and(D2.hexd(l3), D2.hexd(l4)))),
-    Bool.and(D2.in_hi(D2.hex4(h1, h2, h3, h4)), D2.lo_sur(D2.hex4(l1, l2, l3, l4)))), h)
-  +r1 = M6.and_right(Bool.and(D2.hexd(h1), Bool.and(D2.hexd(h2), Bool.and(D2.hexd(h3), D2.hexd(h4)))),
-    Bool.and(Bool.and(D2.hexd(l1), Bool.and(D2.hexd(l2), Bool.and(D2.hexd(l3), D2.hexd(l4)))),
-    Bool.and(D2.in_hi(D2.hex4(h1, h2, h3, h4)), D2.lo_sur(D2.hex4(l1, l2, l3, l4)))), h)
-  +hl = M6.and_left(Bool.and(D2.hexd(l1), Bool.and(D2.hexd(l2), Bool.and(D2.hexd(l3), D2.hexd(l4)))),
-    Bool.and(D2.in_hi(D2.hex4(h1, h2, h3, h4)), D2.lo_sur(D2.hex4(l1, l2, l3, l4))), r1)
-  +r2 = M6.and_right(Bool.and(D2.hexd(l1), Bool.and(D2.hexd(l2), Bool.and(D2.hexd(l3), D2.hexd(l4)))),
-    Bool.and(D2.in_hi(D2.hex4(h1, h2, h3, h4)), D2.lo_sur(D2.hex4(l1, l2, l3, l4))), r1)
-  hhi = M6.and_left(D2.in_hi(D2.hex4(h1, h2, h3, h4)), D2.lo_sur(D2.hex4(l1, l2, l3, l4)), r2)
-  hlo = M6.and_right(D2.in_hi(D2.hex4(h1, h2, h3, h4)), D2.lo_sur(D2.hex4(l1, l2, l3, l4)), r2)
-  +fin = Equal.cong(Lex.Sur, Pull.Out, zz => Pull.next.go(1n+ff, rest, Pull.lo.end.go(rest, D2.hex4(l1, l2, l3, l4),
-    D2.hex4(h1, h2, h3, h4), bf, stack,
-    Pull.GNext{}, done, zz)), Lex.unicode.sur(D2.hex4(l1, l2, l3, l4)), Lex.SLo{}, M3.sur_lo(D2.hex4(l1, l2, l3, l4),
-      hlo))
-  +mid = Equal.cong(Lex.Sur, Pull.Out, zz => Pull.next.go(1n+ff, SCon{'\\', SCon{'u', SCon{l1, SCon{l2, SCon{l3,
-    SCon{l4, rest}}}}}}, Pull.uni.end.go(SCon{'\\', SCon{'u', SCon{l1, SCon{l2, SCon{l3, SCon{l4, rest}}}}}},
-    D2.hex4(h1, h2, h3, h4), bf, stack,
-    Pull.GNext{}, done, zz)), Lex.unicode.sur(D2.hex4(h1, h2, h3, h4)), Lex.SHi{}, M3.sur_hi(D2.hex4(h1, h2, h3, h4),
-      hhi))
-  Equal.trans(Pull.Out, Pull.next.go(1n+ff, SCon{h1, SCon{h2, SCon{h3, SCon{h4, SCon{'\\', SCon{'u', SCon{l1, SCon{l2,
-    SCon{l3, SCon{l4, rest}}}}}}}}}}, Pull.S{Pull.MUni{3n, 0, bf}, stack, Pull.GNext{}, done, False{}}),
-    Pull.next.go(1n+ff, SCon{h2, SCon{h3, SCon{h4, SCon{'\\', SCon{'u', SCon{l1, SCon{l2, SCon{l3, SCon{l4,
-    rest}}}}}}}}}, Pull.S{Pull.MUni{2n, D2.hex.acc(0, h1), bf}, stack, Pull.GNext{}, done, False{}}),
-    Pull.next.go(1n+ff, rest, Pull.S{Pull.MCopy{D2.piece.char(D2.PPair{h1, h2, h3, h4, l1, l2, l3, l4}) <> bf},
-    stack, Pull.GNext{}, done, False{}}), dig_u(h1, M3.and4_1(D2.hexd(h1), D2.hexd(h2), D2.hexd(h3), D2.hexd(h4),
-    hh), SCon{h2, SCon{h3, SCon{h4, SCon{'\\', SCon{'u', SCon{l1, SCon{l2, SCon{l3, SCon{l4, rest}}}}}}}}}, 3n, 0, bf,
-    stack, done, ff),
-    Equal.trans(Pull.Out, Pull.next.go(1n+ff, SCon{h2, SCon{h3, SCon{h4, SCon{'\\', SCon{'u', SCon{l1, SCon{l2,
-      SCon{l3, SCon{l4, rest}}}}}}}}}, Pull.S{Pull.MUni{2n, D2.hex.acc(0, h1), bf}, stack, Pull.GNext{}, done,
-      False{}}), Pull.next.go(1n+ff, SCon{h3, SCon{h4, SCon{'\\', SCon{'u', SCon{l1, SCon{l2, SCon{l3, SCon{l4,
-      rest}}}}}}}}, Pull.S{Pull.MUni{1n, D2.hex.acc(D2.hex.acc(0, h1), h2), bf}, stack, Pull.GNext{}, done,
-      False{}}), Pull.next.go(1n+ff, rest, Pull.S{Pull.MCopy{D2.piece.char(D2.PPair{h1, h2, h3, h4, l1, l2, l3,
-      l4}) <> bf}, stack, Pull.GNext{}, done, False{}}), dig_u(h2, M3.and4_2(D2.hexd(h1), D2.hexd(h2), D2.hexd(h3),
-      D2.hexd(h4), hh), SCon{h3, SCon{h4, SCon{'\\', SCon{'u', SCon{l1, SCon{l2, SCon{l3, SCon{l4, rest}}}}}}}}, 2n,
-      D2.hex.acc(0, h1), bf, stack, done, ff),
-    Equal.trans(Pull.Out, Pull.next.go(1n+ff, SCon{h3, SCon{h4, SCon{'\\', SCon{'u', SCon{l1, SCon{l2, SCon{l3,
-      SCon{l4, rest}}}}}}}}, Pull.S{Pull.MUni{1n, D2.hex.acc(D2.hex.acc(0, h1), h2), bf}, stack, Pull.GNext{},
-      done, False{}}), Pull.next.go(1n+ff, SCon{h4, SCon{'\\', SCon{'u', SCon{l1, SCon{l2, SCon{l3, SCon{l4,
-      rest}}}}}}}, Pull.S{Pull.MUni{0n, D2.hex.acc(D2.hex.acc(D2.hex.acc(0, h1), h2), h3), bf}, stack,
-      Pull.GNext{}, done, False{}}), Pull.next.go(1n+ff, rest, Pull.S{Pull.MCopy{D2.piece.char(D2.PPair{h1, h2, h3,
-      h4, l1, l2, l3, l4}) <> bf}, stack, Pull.GNext{}, done, False{}}), dig_u(h3, M3.and4_3(D2.hexd(h1), D2.hexd(h2),
-      D2.hexd(h3), D2.hexd(h4), hh), SCon{h4, SCon{'\\', SCon{'u', SCon{l1, SCon{l2, SCon{l3, SCon{l4, rest}}}}}}},
-      1n, D2.hex.acc(D2.hex.acc(0, h1), h2), bf, stack, done, ff),
-    Equal.trans(Pull.Out, Pull.next.go(1n+ff, SCon{h4, SCon{'\\', SCon{'u', SCon{l1, SCon{l2, SCon{l3, SCon{l4,
-      rest}}}}}}}, Pull.S{Pull.MUni{0n, D2.hex.acc(D2.hex.acc(D2.hex.acc(0, h1), h2), h3), bf}, stack,
-      Pull.GNext{}, done, False{}}), Pull.next.go(1n+ff, SCon{'\\', SCon{'u', SCon{l1, SCon{l2, SCon{l3, SCon{l4,
-      rest}}}}}}, Pull.uni.put(SCon{'\\', SCon{'u', SCon{l1, SCon{l2, SCon{l3, SCon{l4, rest}}}}}}, 0n,
-      D2.hex.acc(D2.hex.acc(D2.hex.acc(0, h1), h2), h3), Lex.hex(h4), bf, stack, Pull.GNext{}, done)),
-      Pull.next.go(1n+ff, rest, Pull.S{Pull.MCopy{D2.piece.char(D2.PPair{h1, h2, h3, h4, l1, l2, l3, l4}) <> bf},
-      stack, Pull.GNext{}, done, False{}}), dig_u(h4, M3.and4_4(D2.hexd(h1), D2.hexd(h2), D2.hexd(h3),
-      D2.hexd(h4), hh), SCon{'\\', SCon{'u', SCon{l1, SCon{l2, SCon{l3, SCon{l4, rest}}}}}}, 0n,
-      D2.hex.acc(D2.hex.acc(D2.hex.acc(0, h1), h2), h3), bf, stack, done, ff),
-    Equal.trans(Pull.Out, Pull.next.go(1n+ff, SCon{'\\', SCon{'u', SCon{l1, SCon{l2, SCon{l3, SCon{l4, rest}}}}}},
-      Pull.uni.put(SCon{'\\', SCon{'u', SCon{l1, SCon{l2, SCon{l3, SCon{l4, rest}}}}}}, 0n,
-      D2.hex.acc(D2.hex.acc(D2.hex.acc(0, h1), h2), h3), Lex.hex(h4), bf, stack, Pull.GNext{}, done)),
-      Pull.next.go(1n+ff, SCon{l1, SCon{l2, SCon{l3, SCon{l4, rest}}}}, Pull.S{Pull.MLo{3n, 0, D2.hex4(h1, h2, h3,
-      h4), bf}, stack, Pull.GNext{}, done, False{}}), Pull.next.go(1n+ff, rest,
-      Pull.S{Pull.MCopy{D2.piece.char(D2.PPair{h1, h2, h3, h4, l1, l2, l3, l4}) <> bf}, stack, Pull.GNext{}, done,
-      False{}}), mid,
-    Equal.trans(Pull.Out, Pull.next.go(1n+ff, SCon{l1, SCon{l2, SCon{l3, SCon{l4, rest}}}}, Pull.S{Pull.MLo{3n, 0,
-      D2.hex4(h1, h2, h3, h4), bf}, stack, Pull.GNext{}, done, False{}}), Pull.next.go(1n+ff, SCon{l2, SCon{l3,
-      SCon{l4, rest}}}, Pull.S{Pull.MLo{2n, D2.hex.acc(0, l1), D2.hex4(h1, h2, h3, h4), bf}, stack, Pull.GNext{},
-      done, False{}}), Pull.next.go(1n+ff, rest, Pull.S{Pull.MCopy{D2.piece.char(D2.PPair{h1, h2, h3, h4, l1, l2,
-      l3, l4}) <> bf}, stack, Pull.GNext{}, done, False{}}), dig_l(l1, M3.and4_1(D2.hexd(l1), D2.hexd(l2),
-      D2.hexd(l3), D2.hexd(l4), hl), SCon{l2, SCon{l3, SCon{l4, rest}}}, 3n, 0, D2.hex4(h1, h2, h3, h4), bf,
-      stack, done, ff),
-    Equal.trans(Pull.Out, Pull.next.go(1n+ff, SCon{l2, SCon{l3, SCon{l4, rest}}}, Pull.S{Pull.MLo{2n, D2.hex.acc(0,
-      l1), D2.hex4(h1, h2, h3, h4), bf}, stack, Pull.GNext{}, done, False{}}), Pull.next.go(1n+ff, SCon{l3, SCon{l4,
-      rest}}, Pull.S{Pull.MLo{1n, D2.hex.acc(D2.hex.acc(0, l1), l2), D2.hex4(h1, h2, h3, h4), bf}, stack,
-      Pull.GNext{}, done, False{}}), Pull.next.go(1n+ff, rest, Pull.S{Pull.MCopy{D2.piece.char(D2.PPair{h1, h2, h3,
-      h4, l1, l2, l3, l4}) <> bf}, stack, Pull.GNext{}, done, False{}}), dig_l(l2, M3.and4_2(D2.hexd(l1), D2.hexd(l2),
-      D2.hexd(l3), D2.hexd(l4), hl), SCon{l3, SCon{l4, rest}}, 2n, D2.hex.acc(0, l1), D2.hex4(h1, h2, h3, h4),
-      bf, stack, done, ff),
-    Equal.trans(Pull.Out, Pull.next.go(1n+ff, SCon{l3, SCon{l4, rest}}, Pull.S{Pull.MLo{1n,
-      D2.hex.acc(D2.hex.acc(0, l1), l2), D2.hex4(h1, h2, h3, h4), bf}, stack, Pull.GNext{}, done, False{}}),
-      Pull.next.go(1n+ff, SCon{l4, rest}, Pull.S{Pull.MLo{0n, D2.hex.acc(D2.hex.acc(D2.hex.acc(0, l1), l2), l3),
-      D2.hex4(h1, h2, h3, h4), bf}, stack, Pull.GNext{}, done, False{}}), Pull.next.go(1n+ff, rest,
-      Pull.S{Pull.MCopy{D2.piece.char(D2.PPair{h1, h2, h3, h4, l1, l2, l3, l4}) <> bf}, stack, Pull.GNext{}, done,
-      False{}}), dig_l(l3, M3.and4_3(D2.hexd(l1), D2.hexd(l2), D2.hexd(l3), D2.hexd(l4), hl), SCon{l4, rest}, 1n,
-      D2.hex.acc(D2.hex.acc(0, l1), l2), D2.hex4(h1, h2, h3, h4), bf, stack, done, ff),
-    Equal.trans(Pull.Out, Pull.next.go(1n+ff, SCon{l4, rest}, Pull.S{Pull.MLo{0n,
-      D2.hex.acc(D2.hex.acc(D2.hex.acc(0, l1), l2), l3), D2.hex4(h1, h2, h3, h4), bf}, stack, Pull.GNext{},
-      done, False{}}), Pull.next.go(1n+ff, rest, Pull.lo.put(rest, 0n, D2.hex.acc(D2.hex.acc(D2.hex.acc(0, l1),
-      l2), l3), D2.hex4(h1, h2, h3, h4), Lex.hex(l4), bf, Pull.C{stack, Pull.GNext{}, done})), Pull.next.go(1n+ff, rest,
-      Pull.S{Pull.MCopy{D2.piece.char(D2.PPair{h1, h2, h3, h4, l1, l2, l3, l4}) <> bf}, stack, Pull.GNext{}, done,
-      False{}}), dig_l(l4, M3.and4_4(D2.hexd(l1), D2.hexd(l2), D2.hexd(l3), D2.hexd(l4), hl), rest, 0n,
-      D2.hex.acc(D2.hex.acc(D2.hex.acc(0, l1), l2), l3), D2.hex4(h1, h2, h3, h4), bf, stack, done, ff),
-      fin)))))))))
+  +hi = {D2.hex4(h1, h2, h3, h4) : U32}
+  +lo = {D2.hex4(l1, l2, l3, l4) : U32}
+  +q1 = {M3.quad(h1, h2, h3, h4) : Bool}
+  +q2 = {M3.quad(l1, l2, l3, l4) : Bool}
+  +more = {Bool.and(q2, M3.surs(hi, lo)) : Bool}
+  +hp = {M3.pp_ok(h1, h2, h3, h4, l1, l2, l3, l4, h) : {Bool.and(q1, more) == True{} : Bool}}
+  +hm = {M6.and_right(q1, more, hp) : {Bool.and(q2, M3.surs(hi, lo)) == True{} : Bool}}
+  +hs = {M6.and_right(q2, M3.surs(hi, lo), hm) : {Bool.and(D2.in_hi(hi), D2.lo_sur(lo)) == True{} : Bool}}
+  +low = {SCon{l1, SCon{l2, SCon{l3, SCon{l4, rest}}}} : String}
+  +next = {SCon{'\\', SCon{'u', low}} : String}
+  +out = {Pull.S{Pull.MCopy{Chr{D1.pair(hi, lo)} <> bf}, stack, Pull.GNext{}, done, False{}} : Pull.St}
+  +at_lo = {Pull.S{Pull.MLo{3n, 0, hi, bf}, stack, Pull.GNext{}, done, False{}} : Pull.St}
+  +hi_in = {Pull.uni.end(next, hi, bf, stack, Pull.GNext{}, done) : Pull.St}
+  +lo_in = {Pull.lo.end(rest, lo, hi, bf, stack, Pull.GNext{}, done) : Pull.St}
+  Equal.trans(Pull.Out, Pull.next.go(1n+ff, SCon{'u', SCon{h1, SCon{h2, SCon{h3, SCon{h4, next}}}}},
+    Pull.S{Pull.MEsc{bf}, stack, Pull.GNext{}, done, False{}}),
+    Pull.next.go(1n+ff, SCon{h1, SCon{h2, SCon{h3, SCon{h4, next}}}}, Pull.S{Pull.MUni{3n, 0, bf}, stack, Pull.GNext{},
+      done, False{}}), Pull.next.go(1n+ff, rest, out),
+    esc_u(SCon{h1, SCon{h2, SCon{h3, SCon{h4, next}}}}, bf, stack, done, ff),
+    Equal.trans(Pull.Out, Pull.next.go(1n+ff, SCon{h1, SCon{h2, SCon{h3, SCon{h4, next}}}}, Pull.S{Pull.MUni{3n, 0, bf},
+      stack, Pull.GNext{}, done, False{}}), Pull.next.go(1n+ff, next, hi_in), Pull.next.go(1n+ff, rest, out),
+      dig4_u(h1, h2, h3, h4, M6.and_left(q1, more, hp), next, bf, stack, done, ff),
+      Equal.trans(Pull.Out, Pull.next.go(1n+ff, next, hi_in), Pull.next.go(1n+ff, low, at_lo), Pull.next.go(1n+ff, rest,
+        out),
+        hi_done(hi, M6.and_left(D2.in_hi(hi), D2.lo_sur(lo), hs), low, bf, stack, done, ff),
+        Equal.trans(Pull.Out, Pull.next.go(1n+ff, low, at_lo), Pull.next.go(1n+ff, rest, lo_in), Pull.next.go(1n+ff,
+          rest, out),
+          dig4_l(l1, l2, l3, l4, M6.and_left(q2, M3.surs(hi, lo), hm), rest, hi, bf, stack, done, ff),
+          Equal.cong(Lex.Sur, Pull.Out,
+            zz => Pull.next.go(1n+ff, rest, Pull.lo.end.go(rest, lo, hi, bf, stack, Pull.GNext{}, done, zz)),
+            Lex.unicode.sur(lo), Lex.SLo{}, M3.sur_lo(lo, M6.and_right(D2.in_hi(hi), D2.lo_sur(lo), hs)))))))
 
 # the string mode after one piece, read from `x`
 def pstep(m: Pull.Mode, pc: D2.Piece, bb: List<&2, Char>, x: String) -> Pull.Mode:
@@ -1644,6 +1684,113 @@ def pg_esc(pc, h_ok, bb, rest, stack, done, ff, h_raw):
     case D2.PPair{+h1, +h2, +h3, +h4, +l1, +l2, +l3, +l4}:
       et_pair(h1, h2, h3, h4, l1, l2, l3, l4, h_ok, rest, bb, stack, done, ff)
 
+# a piece other than a raw character starts with a backslash
+def esc_text(
+  +pc: D2.Piece,
+  +rest: String,
+  h_raw: {is_raw(pc) == False{} : Bool}
+) -> {SCon{'\\', etail(pc, rest)} == D2.piece.text(pc) ++ rest : String}:
+  match pc:
+    case D2.PRaw{ch}:
+      M6.no({SCon{'\\', etail(D2.PRaw{ch}, rest)} == D2.piece.text(D2.PRaw{ch}) ++ rest : String},
+        Equal.sym(Bool, True{}, False{}, h_raw))
+    case D2.PEsc{ch}:
+      {==}
+    case D2.PU{aa, bb, cc, dd}:
+      {==}
+    case D2.PPair{h1, h2, h3, h4, l1, l2, l3, l4}:
+      {==}
+
+# the walk over an escape's piece
+law esc_go:
+  for +m: Pull.Mode
+  for +pc: D2.Piece
+  for +bb: List<&2, Char>
+  for +rest: String
+  for +stack: List<&2, Pull.Frame>
+  for +done: Bool
+  for +ff: Nat
+  for +h_ok: {D2.piece.ok(pc) == True{} : Bool}
+  for +h_raw: {is_raw(pc) == False{} : Bool}
+  for eb: {Pull.next.go(1n+ff, SCon{'\\', etail(pc, rest)}, Pull.S{m, stack, Pull.GNext{}, done, False{}})
+    == Pull.next.go(1n+ff, etail(pc, rest), Pull.S{Pull.MEsc{bb}, stack, Pull.GNext{}, done, False{}}) : Pull.Out}
+  {Pull.next.go(1n+ff, D2.piece.text(pc) ++ rest, Pull.S{m, stack, Pull.GNext{}, done, False{}})
+  == Pull.next.go(1n+ff, rest, Pull.S{Pull.MCopy{D2.piece.char(pc) <> bb}, stack, Pull.GNext{}, done,
+    False{}}) : Pull.Out}
+
+def esc_go(m, pc, bb, rest, stack, done, ff, h_ok, h_raw, eb):
+  %esc_text(pc, rest, h_raw) : {Pull.next.go(1n+ff, _, Pull.S{m, stack, Pull.GNext{}, done, False{}})
+    == Pull.next.go(1n+ff, rest, Pull.S{Pull.MCopy{D2.piece.char(pc) <> bb}, stack, Pull.GNext{}, done,
+      False{}}) : Pull.Out}
+  Equal.trans(Pull.Out, Pull.next.go(1n+ff, SCon{'\\', etail(pc, rest)}, Pull.S{m, stack, Pull.GNext{}, done, False{}}),
+    Pull.next.go(1n+ff, etail(pc, rest), Pull.S{Pull.MEsc{bb}, stack, Pull.GNext{}, done, False{}}),
+    Pull.next.go(1n+ff, rest, Pull.S{Pull.MCopy{D2.piece.char(pc) <> bb}, stack, Pull.GNext{}, done, False{}}), eb,
+    pg_esc(pc, h_ok, bb, rest, stack, done, ff, h_raw))
+
+# a piece other than a raw character, read in a mode that its backslash
+# leaves for the escape mode holding `bb`, is copied
+law pg_escaped:
+  for +m: Pull.Mode
+  for +pc: D2.Piece
+  for +bb: List<&2, Char>
+  for +rest: String
+  for +stack: List<&2, Pull.Frame>
+  for +done: Bool
+  for +ff: Nat
+  for +h_ok: {D2.piece.ok(pc) == True{} : Bool}
+  for +h_raw: {is_raw(pc) == False{} : Bool}
+  for em: {Pull.MCopy{D2.piece.char(pc) <> bb} == pstep(m, pc, bb, D2.piece.text(pc) ++ rest) : Pull.Mode}
+  for eb: {Pull.next.go(1n+ff, SCon{'\\', etail(pc, rest)}, Pull.S{m, stack, Pull.GNext{}, done, False{}})
+    == Pull.next.go(1n+ff, etail(pc, rest), Pull.S{Pull.MEsc{bb}, stack, Pull.GNext{}, done, False{}}) : Pull.Out}
+  pg_ty(m, pc, bb, rest, stack, done, ff)
+
+def pg_escaped(m, pc, bb, rest, stack, done, ff, h_ok, h_raw, em, eb):
+  %em : ({Pull.next.go(1n+ff, D2.piece.text(pc) ++ rest, Pull.S{m, stack, Pull.GNext{}, done, False{}})
+    == Pull.next.go(1n+ff, rest, Pull.S{_, stack, Pull.GNext{}, done, False{}}) : Pull.Out} & M15.hold(_, rest,
+      D2.piece.char(pc) <> bb))
+  (esc_go(m, pc, bb, rest, stack, done, ff, h_ok, h_raw, eb), {==})
+
+# the backslash of an escape in a copy
+def back_copy(
+  +tl: String,
+  +bb: List<&2, Char>,
+  +stack: List<&2, Pull.Frame>,
+  +done: Bool,
+  +ff: Nat
+) -> {Pull.next.go(1n+ff, SCon{'\\', tl}, Pull.S{Pull.MCopy{bb}, stack, Pull.GNext{}, done,
+  False{}}) == Pull.next.go(1n+ff, tl, Pull.S{Pull.MEsc{bb}, stack, Pull.GNext{}, done, False{}}) : Pull.Out}:
+  {==}
+
+# the backslash of an escape just after the opening quote
+def back_quote(
+  +tl: String,
+  +stack: List<&2, Pull.Frame>,
+  +done: Bool,
+  +ff: Nat
+) -> {Pull.next.go(1n+ff, SCon{'\\', tl}, Pull.S{Pull.MQuote{}, stack, Pull.GNext{}, done,
+  False{}}) == Pull.next.go(1n+ff, tl, Pull.S{Pull.MEsc{[]}, stack, Pull.GNext{}, done, False{}}) : Pull.Out}:
+  {==}
+
+# the backslash of an escape in a span: the span is copied
+def back_span(
+  +cut: String,
+  +nn: U32,
+  +bb: List<&2, Char>,
+  e_r: {Lex.tokens.rev(cut, nn, U32.is_zero(nn), []) == bb : List<&2, Char>},
+  +tl: String,
+  +stack: List<&2, Pull.Frame>,
+  +done: Bool,
+  +ff: Nat
+) -> {Pull.next.go(1n+ff, SCon{'\\', tl}, Pull.S{Pull.MSpan{cut, nn}, stack, Pull.GNext{}, done,
+  False{}}) == Pull.next.go(1n+ff, tl, Pull.S{Pull.MEsc{bb}, stack, Pull.GNext{}, done, False{}})
+  : Pull.Out}:
+  %Equal.trans(List<&2, Char>, Pull.copy.rev(cut, nn, U32.is_zero(nn), []), Lex.tokens.rev(cut, nn, U32.is_zero(nn),
+    []),
+    bb, crev(cut, nn, U32.is_zero(nn), []), e_r) :
+    {Pull.next.go(1n+ff, SCon{'\\', tl}, Pull.S{Pull.MSpan{cut, nn}, stack, Pull.GNext{}, done,
+      False{}}) == Pull.next.go(1n+ff, tl, Pull.S{Pull.MEsc{_}, stack, Pull.GNext{}, done, False{}}) : Pull.Out}
+  {==}
+
 # a piece read in a copy
 law pg_copy:
   for +buf: List<&2, Char>
@@ -1668,43 +1815,20 @@ def pg_copy(buf, pc, bb, rest, stack, done, ff, h_ok, e):
     case D2.PEsc{+ch}:
       es = Equal.sym(List<&2, Char>, buf, bb, e)
       %es : pg_ty(Pull.MCopy{_}, D2.PEsc{ch}, bb, rest, stack, done, ff)
-      (pg_esc(D2.PEsc{ch}, h_ok, bb, rest, stack, done, ff, {==}), {==})
+      pg_escaped(Pull.MCopy{bb}, D2.PEsc{ch}, bb, rest, stack, done, ff, h_ok, {==}, {==}, back_copy(etail(D2.PEsc{ch},
+        rest), bb, stack, done, ff))
     case D2.PU{+aa, +b2, +cc, +dd}:
       es = Equal.sym(List<&2, Char>, buf, bb, e)
       %es : pg_ty(Pull.MCopy{_}, D2.PU{aa, b2, cc, dd}, bb, rest, stack, done, ff)
-      (pg_esc(D2.PU{aa, b2, cc, dd}, h_ok, bb, rest, stack, done, ff, {==}), {==})
+      pg_escaped(Pull.MCopy{bb}, D2.PU{aa, b2, cc, dd}, bb, rest, stack, done, ff, h_ok, {==}, {==},
+        back_copy(etail(D2.PU{aa, b2, cc, dd}, rest), bb, stack, done, ff))
     case D2.PPair{+h1, +h2, +h3, +h4, +l1, +l2, +l3, +l4}:
       es = Equal.sym(List<&2, Char>, buf, bb, e)
       %es : pg_ty(Pull.MCopy{_}, D2.PPair{h1, h2, h3, h4, l1, l2, l3, l4}, bb, rest, stack, done, ff)
-      (pg_esc(D2.PPair{h1, h2, h3, h4, l1, l2, l3, l4}, h_ok, bb, rest, stack, done, ff, {==}), {==})
+      pg_escaped(Pull.MCopy{bb}, D2.PPair{h1, h2, h3, h4, l1, l2, l3, l4}, bb, rest, stack, done, ff, h_ok, {==}, {==},
+        back_copy(etail(D2.PPair{h1, h2, h3, h4, l1, l2, l3, l4}, rest), bb, stack, done, ff))
 
-# a piece other than a raw character, read in a span: the span is copied
-law pg_span.esc:
-  for +cut: String
-  for +nn: U32
-  for +pc: D2.Piece
-  for +bb: List<&2, Char>
-  for +rest: String
-  for +stack: List<&2, Pull.Frame>
-  for +done: Bool
-  for +ff: Nat
-  for +h_ok: {D2.piece.ok(pc) == True{} : Bool}
-  for e_r: {Lex.tokens.rev(cut, nn, U32.is_zero(nn), []) == bb : List<&2, Char>}
-  for h_raw: {is_raw(pc) == False{} : Bool}
-  {Pull.next.go(1n+ff, etail(pc, rest), Pull.S{Pull.MEsc{Pull.copy.rev(cut, nn, U32.is_zero(nn), [])}, stack,
-    Pull.GNext{}, done, False{}})
-    == Pull.next.go(1n+ff, rest, Pull.S{Pull.MCopy{D2.piece.char(pc) <> bb}, stack, Pull.GNext{}, done, False{}})
-    : Pull.Out}
-
-def pg_span.esc(cut, nn, pc, bb, rest, stack, done, ff, h_ok, e_r, h_raw):
-  eb = Equal.sym(List<&2, Char>, Pull.copy.rev(cut, nn, U32.is_zero(nn), []), bb, Equal.trans(List<&2, Char>,
-    Pull.copy.rev(cut, nn, U32.is_zero(nn), []), Lex.tokens.rev(cut, nn, U32.is_zero(nn), []), bb,
-    crev(cut, nn, U32.is_zero(nn), []), e_r))
-  %eb : {Pull.next.go(1n+ff, etail(pc, rest), Pull.S{Pull.MEsc{_}, stack, Pull.GNext{}, done, False{}})
-    == Pull.next.go(1n+ff, rest, Pull.S{Pull.MCopy{D2.piece.char(pc) <> bb}, stack, Pull.GNext{}, done, False{}})
-    : Pull.Out}
-  pg_esc(pc, h_ok, bb, rest, stack, done, ff, h_raw)
-
+# a piece read in a span
 law pg_span:
   for +cut: String
   for +nn: U32
@@ -1733,12 +1857,14 @@ def pg_span(cut, nn, pc, bb, rest, stack, done, ff, h_ok, e_d, e_r, e_s):
             Equal.cong(List<&2, Char>, List<&2, Char>, xx => ch <> xx, Lex.tokens.rev(cut, nn, U32.is_zero(nn), []), bb,
               e_r)), e_s)))
     case D2.PEsc{+ch}:
-      (pg_span.esc(cut, nn, D2.PEsc{ch}, bb, rest, stack, done, ff, h_ok, e_r, {==}), {==})
+      pg_escaped(Pull.MSpan{cut, nn}, D2.PEsc{ch}, bb, rest, stack, done, ff, h_ok, {==}, {==}, back_span(cut, nn, bb,
+        e_r, etail(D2.PEsc{ch}, rest), stack, done, ff))
     case D2.PU{+aa, +b2, +cc, +dd}:
-      (pg_span.esc(cut, nn, D2.PU{aa, b2, cc, dd}, bb, rest, stack, done, ff, h_ok, e_r, {==}), {==})
+      pg_escaped(Pull.MSpan{cut, nn}, D2.PU{aa, b2, cc, dd}, bb, rest, stack, done, ff, h_ok, {==}, {==},
+        back_span(cut, nn, bb, e_r, etail(D2.PU{aa, b2, cc, dd}, rest), stack, done, ff))
     case D2.PPair{+h1, +h2, +h3, +h4, +l1, +l2, +l3, +l4}:
-      (pg_span.esc(cut, nn, D2.PPair{h1, h2, h3, h4, l1, l2, l3, l4}, bb, rest, stack, done, ff, h_ok, e_r, {==}),
-        {==})
+      pg_escaped(Pull.MSpan{cut, nn}, D2.PPair{h1, h2, h3, h4, l1, l2, l3, l4}, bb, rest, stack, done, ff, h_ok, {==},
+        {==}, back_span(cut, nn, bb, e_r, etail(D2.PPair{h1, h2, h3, h4, l1, l2, l3, l4}, rest), stack, done, ff))
 
 # a piece read just after the opening quote
 law pg_quote:
@@ -1764,15 +1890,18 @@ def pg_quote(pc, bb, rest, stack, done, ff, h_ok, e_b, e_s):
     case D2.PEsc{+ch}:
       es = Equal.sym(List<&2, Char>, bb, [], e_b)
       %es : pg_ty(Pull.MQuote{}, D2.PEsc{ch}, _, rest, stack, done, ff)
-      (pg_esc(D2.PEsc{ch}, h_ok, [], rest, stack, done, ff, {==}), {==})
+      pg_escaped(Pull.MQuote{}, D2.PEsc{ch}, [], rest, stack, done, ff, h_ok, {==}, {==}, back_quote(etail(D2.PEsc{ch},
+        rest), stack, done, ff))
     case D2.PU{+aa, +b2, +cc, +dd}:
       es = Equal.sym(List<&2, Char>, bb, [], e_b)
       %es : pg_ty(Pull.MQuote{}, D2.PU{aa, b2, cc, dd}, _, rest, stack, done, ff)
-      (pg_esc(D2.PU{aa, b2, cc, dd}, h_ok, [], rest, stack, done, ff, {==}), {==})
+      pg_escaped(Pull.MQuote{}, D2.PU{aa, b2, cc, dd}, [], rest, stack, done, ff, h_ok, {==}, {==},
+        back_quote(etail(D2.PU{aa, b2, cc, dd}, rest), stack, done, ff))
     case D2.PPair{+h1, +h2, +h3, +h4, +l1, +l2, +l3, +l4}:
       es = Equal.sym(List<&2, Char>, bb, [], e_b)
       %es : pg_ty(Pull.MQuote{}, D2.PPair{h1, h2, h3, h4, l1, l2, l3, l4}, _, rest, stack, done, ff)
-      (pg_esc(D2.PPair{h1, h2, h3, h4, l1, l2, l3, l4}, h_ok, [], rest, stack, done, ff, {==}), {==})
+      pg_escaped(Pull.MQuote{}, D2.PPair{h1, h2, h3, h4, l1, l2, l3, l4}, [], rest, stack, done, ff, h_ok, {==}, {==},
+        back_quote(etail(D2.PPair{h1, h2, h3, h4, l1, l2, l3, l4}, rest), stack, done, ff))
 
 # a piece, read in whatever string mode holds the characters so far
 law piece_go:
@@ -2095,13 +2224,12 @@ def str_fin_v(mm, bb, tail, stack, h_v, xx, e0, hh):
       (e_b, _e_s) = hh
       es = Equal.sym(List<&2, Char>, bb, [], e_b)
       %es : strm(Pull.Cur{SCon{'"', xx}, stack, False{}, False{}}, [D1.VStr{Lex.text(_)}], M4.aft(tail, stack))
-      strm_one(Pull.Cur{SCon{'"', xx}, stack, False{}, False{}}, Pull.EStrS{"", 0}, M4.aft(tail, stack),
-        next_fin(SCon{'"', xx}, stack, False{}, (Pull.SEv{Pull.EStrS{"", 0}}, M4.aft(tail, stack)),
-        Equal.trans(Pull.Out, Pull.next.go(4n, SCon{'"', xx}, Pull.S{Pull.MIdle{}, stack, Pull.GNext{}, False{},
-          False{}}),
-          Pull.next.go(4n, SCon{'"', tail}, Pull.S{Pull.MQuote{}, stack, Pull.GNext{}, False{}, False{}}),
-            Pull.Fin{(Pull.SEv{Pull.EStrS{"", 0}}, M4.aft(tail, stack))}, e0, sph_v(Pull.PSpan{"", 0}, tail, stack, h_v,
-            3n))))
+      strm_ev(SCon{'"', xx}, stack, Pull.EStrS{"", 0}, D1.VStr{Lex.text([])}, M4.aft(tail, stack), {==}, {==},
+        Equal.trans(Pull.Out,
+        Pull.next.go(4n, SCon{'"', xx}, Pull.S{Pull.MIdle{}, stack, Pull.GNext{}, False{}, False{}}),
+        Pull.next.go(4n, SCon{'"', tail}, Pull.S{Pull.MQuote{}, stack, Pull.GNext{}, False{}, False{}}),
+        Pull.Fin{(Pull.SEv{Pull.EStrS{"", 0}}, M4.aft(tail, stack))}, e0, sph_v(Pull.PSpan{"", 0}, tail, stack, h_v,
+            3n)))
     case Pull.MSpan{+cut, +nn}:
       (_e_d, (e_r, _e_s)) = hh
       et = Equal.trans(String, D1.take(cut, U32.to_nat(nn)), V.span.str(cut, nn, U32.is_zero(nn)), Lex.text(bb),
@@ -2113,24 +2241,22 @@ def str_fin_v(mm, bb, tail, stack, h_v, xx, e0, hh):
           Equal.cong(List<&2, Char>, String, zz => Lex.text(zz), Lex.tokens.rev(cut, nn, U32.is_zero(nn), []), bb,
             e_r)))
       %et : strm(Pull.Cur{SCon{'"', xx}, stack, False{}, False{}}, [D1.VStr{_}], M4.aft(tail, stack))
-      strm_one(Pull.Cur{SCon{'"', xx}, stack, False{}, False{}}, Pull.EStrS{cut, nn}, M4.aft(tail, stack),
-        next_fin(SCon{'"', xx}, stack, False{}, (Pull.SEv{Pull.EStrS{cut, nn}}, M4.aft(tail, stack)),
-        Equal.trans(Pull.Out, Pull.next.go(4n, SCon{'"', xx}, Pull.S{Pull.MIdle{}, stack, Pull.GNext{}, False{},
-          False{}}),
-          Pull.next.go(4n, SCon{'"', tail}, Pull.S{Pull.MSpan{cut, nn}, stack, Pull.GNext{}, False{}, False{}}),
-            Pull.Fin{(Pull.SEv{Pull.EStrS{cut, nn}}, M4.aft(tail, stack))}, e0, sph_v(Pull.PSpan{cut, nn}, tail, stack,
-            h_v, 3n))))
+      strm_ev(SCon{'"', xx}, stack, Pull.EStrS{cut, nn}, D1.VStr{D1.take(cut, U32.to_nat(nn))}, M4.aft(tail, stack),
+        {==}, {==}, Equal.trans(Pull.Out,
+        Pull.next.go(4n, SCon{'"', xx}, Pull.S{Pull.MIdle{}, stack, Pull.GNext{}, False{}, False{}}),
+        Pull.next.go(4n, SCon{'"', tail}, Pull.S{Pull.MSpan{cut, nn}, stack, Pull.GNext{}, False{}, False{}}),
+        Pull.Fin{(Pull.SEv{Pull.EStrS{cut, nn}}, M4.aft(tail, stack))}, e0, sph_v(Pull.PSpan{cut, nn}, tail, stack,
+            h_v, 3n)))
     case Pull.MCopy{+buf}:
       et = Equal.cong(List<&2, Char>, String, zz => Lex.text(zz), buf, bb, hh)
       %et : strm(Pull.Cur{SCon{'"', xx}, stack, False{}, False{}}, [D1.VStr{_}], M4.aft(tail, stack))
-      strm_one(Pull.Cur{SCon{'"', xx}, stack, False{}, False{}}, Pull.EStr{Lex.text(buf)}, M4.aft(tail, stack),
-        next_fin(SCon{'"', xx}, stack, False{}, (Pull.SEv{Pull.EStr{Lex.text(buf)}}, M4.aft(tail, stack)),
-        Equal.trans(Pull.Out, Pull.next.go(4n, SCon{'"', xx}, Pull.S{Pull.MIdle{}, stack, Pull.GNext{}, False{},
-          False{}}),
-          Pull.next.go(4n, SCon{'"', tail}, Pull.S{Pull.MCopy{buf}, stack, Pull.GNext{}, False{}, False{}}),
-            Pull.Fin{(Pull.SEv{Pull.EStr{Lex.text(buf)}}, M4.aft(tail, stack))}, e0, sp_v(Pull.POwn{Lex.text(buf)},
+      strm_ev(SCon{'"', xx}, stack, Pull.EStr{Lex.text(buf)}, D1.VStr{Lex.text(buf)}, M4.aft(tail, stack), {==}, {==},
+        Equal.trans(Pull.Out,
+        Pull.next.go(4n, SCon{'"', xx}, Pull.S{Pull.MIdle{}, stack, Pull.GNext{}, False{}, False{}}),
+        Pull.next.go(4n, SCon{'"', tail}, Pull.S{Pull.MCopy{buf}, stack, Pull.GNext{}, False{}, False{}}),
+        Pull.Fin{(Pull.SEv{Pull.EStr{Lex.text(buf)}}, M4.aft(tail, stack))}, e0, sp_v(Pull.POwn{Lex.text(buf)},
                 tail,
-            stack, h_v, 3n))))
+            stack, h_v, 3n)))
     case Pull.MIdle{}:
       Empty.absurd(strm(Pull.Cur{SCon{'"', xx}, stack, False{}, False{}}, [D1.VStr{Lex.text(bb)}], M4.aft(tail, stack)),
         hh)
@@ -2203,16 +2329,15 @@ def str_fin_k(mm, bb, tail, fr, frames, xx, e0, hh):
       es = Equal.sym(List<&2, Char>, bb, [], e_b)
       %es : strm(Pull.Cur{SCon{'"', xx}, Pull.FObj{Pull.SKey{}, fr} <> frames, False{}, False{}},
         [D1.VKey{Lex.text(_)}], Pull.Cur{tail, Pull.FObj{Pull.SCol{}, False{}} <> frames, False{}, False{}})
-      strm_one(Pull.Cur{SCon{'"', xx}, Pull.FObj{Pull.SKey{}, fr} <> frames, False{}, False{}}, Pull.EKeyS{"", 0},
-        Pull.Cur{tail, Pull.FObj{Pull.SCol{}, False{}} <> frames, False{}, False{}}, next_fin(SCon{'"', xx},
-        Pull.FObj{Pull.SKey{}, fr} <> frames, False{}, (Pull.SEv{Pull.EKeyS{"", 0}}, Pull.Cur{tail,
-        Pull.FObj{Pull.SCol{}, False{}} <> frames, False{}, False{}}),
-        Equal.trans(Pull.Out, Pull.next.go(4n, SCon{'"', xx}, Pull.S{Pull.MIdle{}, Pull.FObj{Pull.SKey{},
-          fr} <> frames, Pull.GNext{}, False{}, False{}}),
-          Pull.next.go(4n, SCon{'"', tail}, Pull.S{Pull.MQuote{}, Pull.FObj{Pull.SKey{}, fr} <> frames, Pull.GNext{},
-            False{}, False{}}), Pull.Fin{(Pull.SEv{Pull.EKeyS{"", 0}}, Pull.Cur{tail, Pull.FObj{Pull.SCol{},
-            False{}} <> frames, False{}, False{}})}, e0, go_rest(3n, tail, Pull.SEv{Pull.EKeyS{"", 0}},
-            Pull.FObj{Pull.SCol{}, False{}} <> frames, Pull.GNext{}, False{}, False{}))))
+      strm_ev(SCon{'"', xx}, Pull.FObj{Pull.SKey{}, fr} <> frames, Pull.EKeyS{"", 0}, D1.VKey{Lex.text([])},
+        Pull.Cur{tail, Pull.FObj{Pull.SCol{}, False{}} <> frames, False{}, False{}}, {==}, {==}, Equal.trans(Pull.Out,
+        Pull.next.go(4n, SCon{'"', xx}, Pull.S{Pull.MIdle{}, Pull.FObj{Pull.SKey{}, fr} <> frames, Pull.GNext{},
+          False{}, False{}}),
+        Pull.next.go(4n, SCon{'"', tail}, Pull.S{Pull.MQuote{}, Pull.FObj{Pull.SKey{}, fr} <> frames, Pull.GNext{},
+          False{}, False{}}),
+        Pull.Fin{(Pull.SEv{Pull.EKeyS{"", 0}}, Pull.Cur{tail, Pull.FObj{Pull.SCol{}, False{}} <> frames, False{},
+          False{}})}, e0, go_rest(3n, tail, Pull.SEv{Pull.EKeyS{"", 0}},
+            Pull.FObj{Pull.SCol{}, False{}} <> frames, Pull.GNext{}, False{}, False{})))
     case Pull.MSpan{+cut, +nn}:
       (_e_d, (e_r, _e_s)) = hh
       et = Equal.trans(String, D1.take(cut, U32.to_nat(nn)), V.span.str(cut, nn, U32.is_zero(nn)), Lex.text(bb),
@@ -2225,30 +2350,29 @@ def str_fin_k(mm, bb, tail, fr, frames, xx, e0, hh):
             e_r)))
       %et : strm(Pull.Cur{SCon{'"', xx}, Pull.FObj{Pull.SKey{}, fr} <> frames, False{}, False{}}, [D1.VKey{_}],
         Pull.Cur{tail, Pull.FObj{Pull.SCol{}, False{}} <> frames, False{}, False{}})
-      strm_one(Pull.Cur{SCon{'"', xx}, Pull.FObj{Pull.SKey{}, fr} <> frames, False{}, False{}}, Pull.EKeyS{cut, nn},
-        Pull.Cur{tail, Pull.FObj{Pull.SCol{}, False{}} <> frames, False{}, False{}}, next_fin(SCon{'"', xx},
-        Pull.FObj{Pull.SKey{}, fr} <> frames, False{}, (Pull.SEv{Pull.EKeyS{cut, nn}}, Pull.Cur{tail,
-        Pull.FObj{Pull.SCol{}, False{}} <> frames, False{}, False{}}),
-        Equal.trans(Pull.Out, Pull.next.go(4n, SCon{'"', xx}, Pull.S{Pull.MIdle{}, Pull.FObj{Pull.SKey{},
-          fr} <> frames, Pull.GNext{}, False{}, False{}}),
-          Pull.next.go(4n, SCon{'"', tail}, Pull.S{Pull.MSpan{cut, nn}, Pull.FObj{Pull.SKey{}, fr} <> frames,
-            Pull.GNext{}, False{}, False{}}), Pull.Fin{(Pull.SEv{Pull.EKeyS{cut, nn}}, Pull.Cur{tail,
-            Pull.FObj{Pull.SCol{}, False{}} <> frames, False{}, False{}})}, e0, go_rest(3n, tail,
-            Pull.SEv{Pull.EKeyS{cut, nn}}, Pull.FObj{Pull.SCol{}, False{}} <> frames, Pull.GNext{}, False{}, False{}))))
+      strm_ev(SCon{'"', xx}, Pull.FObj{Pull.SKey{}, fr} <> frames, Pull.EKeyS{cut, nn}, D1.VKey{D1.take(cut,
+        U32.to_nat(nn))}, Pull.Cur{tail, Pull.FObj{Pull.SCol{}, False{}} <> frames, False{}, False{}}, {==}, {==},
+        Equal.trans(Pull.Out,
+        Pull.next.go(4n, SCon{'"', xx}, Pull.S{Pull.MIdle{}, Pull.FObj{Pull.SKey{}, fr} <> frames, Pull.GNext{},
+          False{}, False{}}),
+        Pull.next.go(4n, SCon{'"', tail}, Pull.S{Pull.MSpan{cut, nn}, Pull.FObj{Pull.SKey{}, fr} <> frames,
+          Pull.GNext{}, False{}, False{}}),
+        Pull.Fin{(Pull.SEv{Pull.EKeyS{cut, nn}}, Pull.Cur{tail, Pull.FObj{Pull.SCol{}, False{}} <> frames, False{},
+          False{}})}, e0, go_rest(3n, tail,
+            Pull.SEv{Pull.EKeyS{cut, nn}}, Pull.FObj{Pull.SCol{}, False{}} <> frames, Pull.GNext{}, False{}, False{})))
     case Pull.MCopy{+buf}:
       et = Equal.cong(List<&2, Char>, String, zz => Lex.text(zz), buf, bb, hh)
       %et : strm(Pull.Cur{SCon{'"', xx}, Pull.FObj{Pull.SKey{}, fr} <> frames, False{}, False{}}, [D1.VKey{_}],
         Pull.Cur{tail, Pull.FObj{Pull.SCol{}, False{}} <> frames, False{}, False{}})
-      strm_one(Pull.Cur{SCon{'"', xx}, Pull.FObj{Pull.SKey{}, fr} <> frames, False{}, False{}},
-        Pull.EKey{Lex.text(buf)}, Pull.Cur{tail, Pull.FObj{Pull.SCol{}, False{}} <> frames, False{}, False{}},
-        next_fin(SCon{'"', xx}, Pull.FObj{Pull.SKey{}, fr} <> frames, False{}, (Pull.SEv{Pull.EKey{Lex.text(buf)}},
-        Pull.Cur{tail, Pull.FObj{Pull.SCol{}, False{}} <> frames, False{}, False{}}),
-        Equal.trans(Pull.Out, Pull.next.go(4n, SCon{'"', xx}, Pull.S{Pull.MIdle{}, Pull.FObj{Pull.SKey{},
-          fr} <> frames, Pull.GNext{}, False{}, False{}}),
-          Pull.next.go(4n, SCon{'"', tail}, Pull.S{Pull.MCopy{buf}, Pull.FObj{Pull.SKey{}, fr} <> frames, Pull.GNext{},
-            False{}, False{}}), Pull.Fin{(Pull.SEv{Pull.EKey{Lex.text(buf)}}, Pull.Cur{tail, Pull.FObj{Pull.SCol{},
-            False{}} <> frames, False{}, False{}})}, e0, M8.go_done(3n, tail, Pull.SEv{Pull.EKey{Lex.text(buf)}}, tail,
-            Pull.FObj{Pull.SCol{}, False{}} <> frames, Pull.GNext{}, False{}, False{}))))
+      strm_ev(SCon{'"', xx}, Pull.FObj{Pull.SKey{}, fr} <> frames, Pull.EKey{Lex.text(buf)}, D1.VKey{Lex.text(buf)},
+        Pull.Cur{tail, Pull.FObj{Pull.SCol{}, False{}} <> frames, False{}, False{}}, {==}, {==}, Equal.trans(Pull.Out,
+        Pull.next.go(4n, SCon{'"', xx}, Pull.S{Pull.MIdle{}, Pull.FObj{Pull.SKey{}, fr} <> frames, Pull.GNext{},
+          False{}, False{}}),
+        Pull.next.go(4n, SCon{'"', tail}, Pull.S{Pull.MCopy{buf}, Pull.FObj{Pull.SKey{}, fr} <> frames, Pull.GNext{},
+          False{}, False{}}),
+        Pull.Fin{(Pull.SEv{Pull.EKey{Lex.text(buf)}}, Pull.Cur{tail, Pull.FObj{Pull.SCol{}, False{}} <> frames,
+          False{}, False{}})}, e0, M8.go_done(3n, tail, Pull.SEv{Pull.EKey{Lex.text(buf)}}, tail,
+            Pull.FObj{Pull.SCol{}, False{}} <> frames, Pull.GNext{}, False{}, False{})))
     case Pull.MIdle{}:
       Empty.absurd(strm(Pull.Cur{SCon{'"', xx}, Pull.FObj{Pull.SKey{}, fr} <> frames, False{}, False{}},
         [D1.VKey{Lex.text(bb)}], Pull.Cur{tail, Pull.FObj{Pull.SCol{}, False{}} <> frames, False{}, False{}}), hh)

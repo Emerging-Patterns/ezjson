@@ -21,6 +21,7 @@ import ./OwnedParse.bend as M9
 import ./ParserReadsTokens.bend as M10
 import ./ParserStateCloses.bend as M11
 import ./StringPieceLexing.bend as M12
+import ./CharacterScan.bend as M14
 import ./WellFormedCells.bend as M13
 
 # whether cells are an array's
@@ -2396,6 +2397,15 @@ def j_hiesc(b, _hi, ch, _bf, _tk, rc, eb, h):
     case False{}:
       Unit{}
 
+# a well spelled piece in front of well spelled ones
+def spell_is(
+  +pc: D2.Piece,
+  +ps: List<&2, D2.Piece>,
+  h_c: {D2.piece.ok(pc) == True{} : Bool},
+  h_s: {D2.spell_ok(ps) == True{} : Bool}
+) -> {D2.spell_ok(pc <> ps) == True{} : Bool}:
+  M6.and2(D2.piece.ok(pc), D2.spell_ok(ps), h_c, h_s)
+
 # jl through a \u escape's four digits and the code point they spell, by what
 # kind of code point it is
 law j_uend:
@@ -2426,11 +2436,8 @@ def j_uend(key, d1, d2, d3, d4, bf, _tk, rc, its, rws, ps, ek, hd1, hd2, hd3, hd
       (icp, (ebf, hps)) = scp
       (its, (rws, (D2.PU{d1, d2, d3, d4} <> ps, ((icp, (Equal.cong(List<&2, Char>, List<&2, Char>,
         zz => Char.from_u32(D2.hex4(d1, d2, d3, d4)) <> zz, bf, M13.pchars(ps), ebf),
-        M6.and2(D2.piece.ok(D2.PU{d1, d2, d3, d4}), D2.spell_ok(ps), M6.and2(Bool.and(D2.hexd(d1),
-          Bool.and(D2.hexd(d2), Bool.and(D2.hexd(d3), D2.hexd(d4)))), D2.non_sur(D2.hex4(d1, d2, d3, d4)),
-        M6.and2(D2.hexd(d1), Bool.and(D2.hexd(d2), Bool.and(D2.hexd(d3), D2.hexd(d4))), hd1, M6.and2(D2.hexd(d2),
-          Bool.and(D2.hexd(d3), D2.hexd(d4)), hd2, M6.and2(D2.hexd(d3), D2.hexd(d4), hd3, hd4))),
-          sur_inv(D2.hex4(d1, d2, d3, d4), Lex.SOk{}, ek)), hps))),
+        spell_is(D2.PU{d1, d2, d3, d4}, ps, M14.pu_is(d1, d2, d3, d4,
+          M14.quad_is(d1, d2, d3, d4, hd1, hd2, hd3, hd4), sur_inv(D2.hex4(d1, d2, d3, d4), Lex.SOk{}, ek)), hps))),
         Equal.cong(List<&2, Char>, List<&2, Char>, zz => d4 <> zz, rc, d3 <> d2 <> d1 <> 'u' <> '\\' <> rsp(ps,
           '"' <> List.append(&2, Char, rws, ritems(its))), erc)))))
     case Lex.SHi{}:
@@ -2510,6 +2517,16 @@ def j_uni(b, left, acc, ch, bf, tk, rc, eh, h):
     case False{}:
       Unit{}
 
+# a code point equal to a high surrogate is one
+def hi_is(
+  +hi: U32,
+  +cp: U32,
+  ec: {hi == cp : U32},
+  h: {D2.in_hi(hi) == True{} : Bool}
+) -> {D2.in_hi(cp) == True{} : Bool}:
+  %ec : {D2.in_hi(_) == True{} : Bool}
+  h
+
 # jl through a low surrogate's \u escape's four digits and the code point they
 # spell, by what kind of code point it is
 law j_lend:
@@ -2551,20 +2568,11 @@ def j_lend(key, d1, d2, d3, d4, hi, h1, h2, h3, h4, bf, _tk, rc, its, rws, ps, e
         D2.hex4(d1, d2, d3, d4))) <> M13.pchars(ps), Equal.cong(List<&2, Char>, List<&2, Char>,
         zz => Char.from_u32(Lex.unicode.pair(hi, D2.hex4(d1, d2, d3, d4))) <> zz, bf, M13.pchars(ps), ebf),
         Equal.cong(U32, List<&2, Char>, zz => Char.from_u32(Lex.unicode.pair(zz, D2.hex4(d1, d2, d3,
-        d4))) <> M13.pchars(ps), hi, D2.hex4(h1, h2, h3, h4), ehi)), M6.and2(D2.piece.ok(D2.PPair{h1, h2, h3, h4, d1,
-        d2, d3, d4}), D2.spell_ok(ps), M6.and2(Bool.and(D2.hexd(h1), Bool.and(D2.hexd(h2), Bool.and(D2.hexd(h3),
-        D2.hexd(h4)))), Bool.and(Bool.and(D2.hexd(d1), Bool.and(D2.hexd(d2), Bool.and(D2.hexd(d3),
-        D2.hexd(d4)))), Bool.and(D2.in_hi(D2.hex4(h1, h2, h3, h4)), D2.lo_sur(D2.hex4(d1, d2, d3, d4)))),
-        M6.and2(D2.hexd(h1), Bool.and(D2.hexd(h2), Bool.and(D2.hexd(h3), D2.hexd(h4))), hh1, M6.and2(D2.hexd(h2),
-        Bool.and(D2.hexd(h3), D2.hexd(h4)), hh2, M6.and2(D2.hexd(h3), D2.hexd(h4), hh3, hh4))),
-        M6.and2(Bool.and(D2.hexd(d1), Bool.and(D2.hexd(d2), Bool.and(D2.hexd(d3), D2.hexd(d4)))),
-        Bool.and(D2.in_hi(D2.hex4(h1, h2, h3, h4)), D2.lo_sur(D2.hex4(d1, d2, d3, d4))), M6.and2(D2.hexd(d1),
-        Bool.and(D2.hexd(d2), Bool.and(D2.hexd(d3), D2.hexd(d4))), hd1, M6.and2(D2.hexd(d2),
-        Bool.and(D2.hexd(d3), D2.hexd(d4)), hd2, M6.and2(D2.hexd(d3), D2.hexd(d4), hd3, hd4))),
-        M6.and2(D2.in_hi(D2.hex4(h1, h2, h3, h4)), D2.lo_sur(D2.hex4(d1, d2, d3, d4)), Equal.trans(Bool,
-        D2.in_hi(D2.hex4(h1, h2, h3, h4)), D2.in_hi(hi), True{}, Equal.cong(U32, Bool, zz => D2.in_hi(zz),
-        D2.hex4(h1, h2, h3, h4), hi, Equal.sym(U32, hi, D2.hex4(h1, h2, h3, h4), ehi)), hin), sur_inv(D2.hex4(d1,
-        d2, d3, d4), Lex.SLo{}, ek)))), hps))),
+        d4))) <> M13.pchars(ps), hi, D2.hex4(h1, h2, h3, h4), ehi)), spell_is(D2.PPair{h1, h2, h3, h4, d1, d2, d3, d4},
+          ps,
+        M14.pp_is(h1, h2, h3, h4, d1, d2, d3, d4, M14.quad_is(h1, h2, h3, h4, hh1, hh2, hh3, hh4),
+          M14.quad_is(d1, d2, d3, d4, hd1, hd2, hd3, hd4), hi_is(hi, D2.hex4(h1, h2, h3, h4), ehi, hin),
+          sur_inv(D2.hex4(d1, d2, d3, d4), Lex.SLo{}, ek)), hps))),
         Equal.cong(List<&2, Char>, List<&2, Char>, zz => d4 <> zz, rc,
           d3 <> d2 <> d1 <> 'u' <> '\\' <> h4 <> h3 <> h2 <> h1 <> 'u' <> '\\' <> rsp(ps, '"' <> List.append(&2, Char,
           rws, ritems(its))), erc)))))
@@ -3854,25 +3862,6 @@ def btoks(src, nn, vv, cc, kt):
             M9.lapp_assoc(M13.tj_r(vv,
         V.WVal{}), Lex.TComma{} <> M13.tj_r(V.JBind{x1, x2, x3, x4}, V.WObj{}), kt))
 
-# a punctuation lexeme taken, passed on
-law use_p:
-  for -gl: Type
-  for fits: List<&2, M6.It>
-  for rr: List<&2, Lex.Tok>
-  for acc: List<&2, Char>
-  for pc: Char
-  for r: (&tw: List<&2, Char> -> &tr: List<&2, M6.It> -> ({M6.dens(M13.rtoks(tr)) == rr : List<&2,
-    Lex.Tok>} & ({M13.itsok(tr) == True{} : Bool} & ({M13.allws(tw) == True{} : Bool} & {M6.fr(fits, acc) == M6.fr(tr,
-    pc <> List.append(&2, Char, tw, acc)) : List<&2, Char>}))))
-  for kk: @tw: List<&2, Char> -> @tr: List<&2, M6.It> -> {M6.dens(M13.rtoks(tr)) == rr : List<&2,
-    Lex.Tok>} -> {M13.itsok(tr) == True{} : Bool} -> {M13.allws(tw) == True{} : Bool} -> {M6.fr(fits, acc) == M6.fr(tr,
-    pc <> List.append(&2, Char, tw, acc)) : List<&2, Char>} -> gl
-  gl
-
-def use_p(_gl, _fits, _rr, _acc, _pc, r, kk):
-  (tw, (tr, (aa, (bb, (cc, dd))))) = r
-  kk(tw, tr, aa, bb, cc, dd)
-
 # a word lexeme taken, passed on
 law use_w:
   for -gl: Type
@@ -3892,30 +3881,6 @@ def use_w(_gl, _fits, _xx, _rr, _acc, r, kk):
   (tw, (tr, (aa, (bb, (cc, dd))))) = r
   kk(tw, tr, aa, bb, cc, dd)
 
-# a string lexeme taken, passed on
-law use_s:
-  for -gl: Type
-  for fits: List<&2, M6.It>
-  for xx: String
-  for rr: List<&2, Lex.Tok>
-  for acc: List<&2, Char>
-  for r: (&tw: List<&2, Char> -> &tp: List<&2, D2.Piece> -> &tr: List<&2,
-      M6.It> -> ({M6.dens(M13.rtoks(tr)) == rr : List<&2,
-    Lex.Tok>} & ({M13.itsok(tr) == True{} : Bool} &
-    ({M13.allws(tw) == True{} : Bool} & ({D2.spell_ok(tp) == True{} : Bool} & ({D2.spelled(tp) == xx : String} &
-    {M6.fr(fits, acc) == M6.fr(tr, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(tp)), '"' <> List.append(&2,
-      Char, tw, acc))) : List<&2, Char>}))))))
-  for kk: @tw: List<&2, Char> -> @tp: List<&2, D2.Piece> -> @tr: List<&2, M6.It> -> {M6.dens(M13.rtoks(tr)) == rr : List<&2,  # noqa: S002
-    Lex.Tok>} -> {M13.itsok(tr) == True{} : Bool} ->
-    {M13.allws(tw) == True{} : Bool} -> {D2.spell_ok(tp) == True{} : Bool} -> {D2.spelled(tp) == xx : String} ->
-    {M6.fr(fits, acc) == M6.fr(tr, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(tp)), '"' <> List.append(&2,
-      Char, tw, acc))) : List<&2, Char>} -> gl
-  gl
-
-def use_s(_gl, _fits, _xx, _rr, _acc, r, kk):
-  (tw, (tp, (tr, (aa, (bb, (cc, (dd, (ee, ff)))))))) = r
-  kk(tw, tp, tr, aa, bb, cc, dd, ee, ff)
-
 # a derivation built, passed on
 law use_bv:
   for -gl: Type
@@ -3933,41 +3898,618 @@ def use_bv(_gl, _fits, _rr, _acc, r, kk):
   (bw, (bg, (br, (aa, (bb, (cc, (dd, ee))))))) = r
   kk(bw, bg, br, aa, bb, cc, dd, ee)
 
-# a derivation built, passed on
-law use_ba:
-  for -gl: Type
-  for fits: List<&2, M6.It>
-  for rr: List<&2, Lex.Tok>
-  for acc: List<&2, Char>
-  for r: bldg(V.WArr{}, fits, rr, acc)
-  for kk: @bw: List<&2, Char> -> @bg: D2.Gv -> @br: List<&2, M6.It> -> {M6.dens(M13.rtoks(br)) == rr : List<&2,
-    Lex.Tok>} -> {M13.itsok(br) == True{} : Bool} ->
-    {M13.allws(bw) == True{} : Bool} -> {D2.g.ok(bg, D2.GKArr{}) == True{} : Bool} -> {M6.fr(fits, acc) == M6.fr(br,
-    ']' <> List.reverse.go(&2, Char, String.to_list(D2.g.text(bg)), List.append(&2, Char, bw, acc))) : List<&2,
-      Char>} -> gl
-  gl
+# characters reversed onto a buffer
+def rv(txt: String, acc: List<&2, Char>) -> List<&2, Char>:
+  List.reverse.go(&2, Char, String.to_list(txt), acc)
 
-def use_ba(_gl, _fits, _rr, _acc, r, kk):
-  (bw, (bg, (br, (aa, (bb, (cc, (dd, ee))))))) = r
-  kk(bw, bg, br, aa, bb, cc, dd, ee)
+# whitespace read back as text, then more text, reversed
+law rev_ws:
+  for +ws: List<&2, Char>
+  for +rest: String
+  for +acc: List<&2, Char>
+  {rv(Lex.text(ws) ++ rest, acc) == rv(rest, List.append(&2, Char, ws, acc)) : List<&2, Char>}
 
-# a derivation built, passed on
-law use_bo:
-  for -gl: Type
-  for fits: List<&2, M6.It>
-  for rr: List<&2, Lex.Tok>
-  for acc: List<&2, Char>
-  for r: bldg(V.WObj{}, fits, rr, acc)
-  for kk: @bw: List<&2, Char> -> @bg: D2.Gv -> @br: List<&2, M6.It> -> {M6.dens(M13.rtoks(br)) == rr : List<&2,
-    Lex.Tok>} -> {M13.itsok(br) == True{} : Bool} ->
-    {M13.allws(bw) == True{} : Bool} -> {D2.g.ok(bg, D2.GKObj{}) == True{} : Bool} -> {M6.fr(fits, acc) == M6.fr(br,
-    '}' <> List.reverse.go(&2, Char, String.to_list(D2.g.text(bg)), List.append(&2, Char, bw, acc))) : List<&2,
-      Char>} -> gl
-  gl
+def rev_ws(ws, rest, acc):
+  %text_rc(ws, "", acc) : {rv(Lex.text(ws) ++ rest, acc) == rv(rest, _) : List<&2, Char>}
+  srev_app(Lex.text(ws), rest, acc)
 
-def use_bo(_gl, _fits, _rr, _acc, r, kk):
-  (bw, (bg, (br, (aa, (bb, (cc, (dd, ee))))))) = r
-  kk(bw, bg, br, aa, bb, cc, dd, ee)
+# whitespace, a value, whitespace and the cells after them, reversed
+def rcells(
+  +w0: List<&2, Char>,
+  +g1: D2.Gv,
+  +w1: List<&2, Char>,
+  +more: String,
+  +acc: List<&2, Char>
+) -> List<&2, Char>:
+  rv(more, List.append(&2, Char, w1, rv(D2.g.text(g1), List.append(&2, Char, w0, acc))))
+
+# a name and its colon, reversed
+def named(
+  +w0: List<&2, Char>,
+  +ps: List<&2, D2.Piece>,
+  +w1: List<&2, Char>,
+  +acc: List<&2, Char>
+) -> List<&2, Char>:
+  ':' <> List.append(&2, Char, w1, '"' <> rv(D2.spell(ps), '"' <> List.append(&2, Char, w0, acc)))
+
+# a name, its colon, a value and the cells after them, reversed
+def rmembers(
+  +w0: List<&2, Char>,
+  +ps: List<&2, D2.Piece>,
+  +w1: List<&2, Char>,
+  +w2: List<&2, Char>,
+  +g1: D2.Gv,
+  +w3: List<&2, Char>,
+  +more: String,
+  +acc: List<&2, Char>
+) -> List<&2, Char>:
+  rcells(w2, g1, w3, more, named(w0, ps, w1, acc))
+
+# the text of an array's cells, reversed
+law rev_cells:
+  for +w0: List<&2, Char>
+  for +g1: D2.Gv
+  for +w1: List<&2, Char>
+  for +more: String
+  for +acc: List<&2, Char>
+  {rcells(w0, g1, w1, more, acc)
+    == rv(Lex.text(w0) ++ D2.g.text(g1) ++ Lex.text(w1) ++ more, acc) : List<&2, Char>}
+
+def rev_cells(w0, g1, w1, more, acc):
+  %rev_ws(w1, more, rv(D2.g.text(g1), List.append(&2, Char, w0, acc))) :
+    {_ == rv(Lex.text(w0) ++ D2.g.text(g1) ++ Lex.text(w1) ++ more, acc) : List<&2, Char>}
+  %srev_app(D2.g.text(g1), Lex.text(w1) ++ more, List.append(&2, Char, w0, acc)) :
+    {_ == rv(Lex.text(w0) ++ D2.g.text(g1) ++ Lex.text(w1) ++ more, acc) : List<&2, Char>}
+  %rev_ws(w0, D2.g.text(g1) ++ Lex.text(w1) ++ more, acc) :
+    {_ == rv(Lex.text(w0) ++ D2.g.text(g1) ++ Lex.text(w1) ++ more, acc) : List<&2, Char>}
+  {==}
+
+# the text of an object's cells, reversed
+law rev_members:
+  for +w0: List<&2, Char>
+  for +ps: List<&2, D2.Piece>
+  for +w1: List<&2, Char>
+  for +w2: List<&2, Char>
+  for +g1: D2.Gv
+  for +w3: List<&2, Char>
+  for +more: String
+  for +acc: List<&2, Char>
+  {rmembers(w0, ps, w1, w2, g1, w3, more, acc)
+    == rv(Lex.text(w0) ++ "\"" ++ D2.spell(ps) ++ "\"" ++ Lex.text(w1) ++ ":" ++ Lex.text(w2) ++ D2.g.text(g1) ++
+      Lex.text(w3) ++ more, acc) : List<&2, Char>}
+
+def rev_members(w0, ps, w1, w2, g1, w3, more, acc):
+  +val = {Lex.text(w2) ++ D2.g.text(g1) ++ Lex.text(w3) ++ more : String}
+  +nam = {rv(D2.spell(ps), '"' <> List.append(&2, Char, w0, acc)) : List<&2, Char>}
+  +all = {rv(Lex.text(w0) ++ "\"" ++ D2.spell(ps) ++ "\"" ++ Lex.text(w1) ++ ":" ++ val, acc) : List<&2, Char>}
+  Equal.trans(List<&2, Char>, rmembers(w0, ps, w1, w2, g1, w3, more, acc), rv(val, ':' <> List.append(&2, Char, w1,
+    '"' <> nam)), all, rev_cells(w2, g1, w3, more, ':' <> List.append(&2, Char, w1, '"' <> nam)),
+    Equal.trans(List<&2, Char>, rv(val, ':' <> List.append(&2, Char, w1, '"' <> nam)),
+    rv(Lex.text(w1) ++ ":" ++ val, '"' <> nam), all, Equal.sym(List<&2, Char>, rv(Lex.text(w1) ++ ":" ++ val,
+    '"' <> nam), rv(":" ++ val, List.append(&2, Char, w1, '"' <> nam)), rev_ws(w1, ":" ++ val, '"' <> nam)),
+    Equal.trans(List<&2, Char>, rv("\"" ++ Lex.text(w1) ++ ":" ++ val, nam),
+    rv(D2.spell(ps) ++ "\"" ++ Lex.text(w1) ++ ":" ++ val, '"' <> List.append(&2, Char, w0, acc)), all,
+    Equal.sym(List<&2, Char>, rv(D2.spell(ps) ++ "\"" ++ Lex.text(w1) ++ ":" ++ val, '"' <> List.append(&2, Char, w0,
+    acc)), rv("\"" ++ Lex.text(w1) ++ ":" ++ val, nam), srev_app(D2.spell(ps), "\"" ++ Lex.text(w1) ++ ":" ++ val,
+    '"' <> List.append(&2, Char, w0, acc))), Equal.sym(List<&2, Char>, all,
+    rv("\"" ++ D2.spell(ps) ++ "\"" ++ Lex.text(w1) ++ ":" ++ val, List.append(&2, Char, w0, acc)), rev_ws(w0,
+    "\"" ++ D2.spell(ps) ++ "\"" ++ Lex.text(w1) ++ ":" ++ val, acc)))))
+
+# what taking a punctuation lexeme gives: whitespace and the lexemes left
+def Took(pc: Char, +fits: List<&2, M6.It>, +rr: List<&2, Lex.Tok>, +acc: List<&2, Char>) -> Type:
+  &tw: List<&2, Char> -> &tr: List<&2, M6.It> -> ({M6.dens(M13.rtoks(tr)) == rr : List<&2,
+    Lex.Tok>} & ({M13.itsok(tr) == True{} : Bool} & ({M13.allws(tw) == True{} : Bool} & {M6.fr(fits, acc) == M6.fr(tr,
+    pc <> List.append(&2, Char, tw, acc)) : List<&2, Char>})))
+
+# what taking a string lexeme gives: whitespace, pieces and the lexemes left
+def TookS(+xx: String, +fits: List<&2, M6.It>, +rr: List<&2, Lex.Tok>, +acc: List<&2, Char>) -> Type:
+  &tw: List<&2, Char> -> &tp: List<&2, D2.Piece> -> &tr: List<&2, M6.It> -> ({M6.dens(M13.rtoks(tr)) == rr : List<&2,
+    Lex.Tok>} & ({M13.itsok(tr) == True{} : Bool} & ({M13.allws(tw) == True{} : Bool} & ({D2.spell_ok(tp) ==
+    True{} : Bool} & ({D2.spelled(tp) == xx : String} & {M6.fr(fits, acc) == M6.fr(tr, '"' <> rv(D2.spell(tp),
+    '"' <> List.append(&2, Char, tw, acc))) : List<&2, Char>})))))
+
+# building from the tokens `ts` that `sh` stands for leaves those of `rr`
+def Builds(+sh: V.Shape, +ts: List<&2, Lex.Tok>, +rr: List<&2, Lex.Tok>) -> Type:
+  @ff: List<&2, M6.It> -> @aa: List<&2, Char> -> {M6.dens(M13.rtoks(ff)) == ts : List<&2,
+    Lex.Tok>} -> {M13.itsok(ff) == True{} : Bool} -> bldg(sh, ff, rr, aa)
+
+# an array's cells built after its bracket or a comma
+def Cells(+fits: List<&2, M6.It>, +rr: List<&2, Lex.Tok>, +acc: List<&2, Char>) -> Type:
+  &w0: List<&2, Char> -> &g1: D2.Gv -> &w1: List<&2, Char> -> &gc: D2.Gv -> &br: List<&2,
+    M6.It> -> ({M6.dens(M13.rtoks(br)) == rr : List<&2, Lex.Tok>} & ({M13.itsok(br) == True{} : Bool} &
+    ({D2.g.ok(D2.GNext{Lex.text(w0), g1, Lex.text(w1), gc}, D2.GKArr{}) == True{} : Bool} &
+    {M6.fr(fits, acc) == M6.fr(br, ']' <> rcells(w0, g1, w1, D2.g.text(gc), acc)) : List<&2, Char>})))
+
+# an object's cells built after its brace or a comma
+def Members(+fits: List<&2, M6.It>, +rr: List<&2, Lex.Tok>, +acc: List<&2, Char>) -> Type:
+  &w0: List<&2, Char> -> &ps: List<&2, D2.Piece> -> &w1: List<&2, Char> -> &w2: List<&2, Char> -> &g1:
+    D2.Gv -> &w3: List<&2, Char> -> &gc: D2.Gv -> &br: List<&2, M6.It> -> ({M6.dens(M13.rtoks(br)) == rr : List<&2,
+    Lex.Tok>} & ({M13.itsok(br) == True{} : Bool} & ({D2.g.ok(D2.GNextM{Lex.text(w0), ps, Lex.text(w1), Lex.text(w2),
+    g1, Lex.text(w3), gc}, D2.GKObj{}) == True{} : Bool} & {M6.fr(fits, acc) == M6.fr(br, '}' <> rmembers(w0, ps, w1,
+    w2, g1, w3, D2.g.text(gc), acc)) : List<&2, Char>})))
+
+# an array's cells, once those after the first are built
+law cells.end:
+  for +rr: List<&2, Lex.Tok>
+  for +fits: List<&2, M6.It>
+  for +acc: List<&2, Char>
+  for +w0: List<&2, Char>
+  for +g1: D2.Gv
+  for +f2: List<&2, M6.It>
+  for a2: {M13.allws(w0) == True{} : Bool}
+  for k2: {D2.g.ok(g1, D2.GKVal{}) == True{} : Bool}
+  for e2: {M6.fr(fits, acc) == M6.fr(f2, rv(D2.g.text(g1), List.append(&2, Char, w0, acc))) : List<&2, Char>}
+  for r3: bldg(V.WArr{}, f2, rr, rv(D2.g.text(g1), List.append(&2, Char, w0, acc)))
+  Cells(fits, rr, acc)
+
+def cells.end(rr, fits, acc, w0, g1, f2, a2, k2, e2, r3):
+  (+w1, (+gc, (+f3, (h3, (o3, (a3, (k3, e3))))))) = r3
+  (w0, (g1, (w1, (gc, (f3, (h3, (o3, (M6.and2(D1.all_ws(Lex.text(w0)), Bool.and(D2.g.ok(g1, D2.GKVal{}),
+    Bool.and(D1.all_ws(Lex.text(w1)), D2.g.ok(gc, D2.GKArr{}))), aw_text(w0, "", a2, {==}), M6.and2(D2.g.ok(g1,
+    D2.GKVal{}), Bool.and(D1.all_ws(Lex.text(w1)), D2.g.ok(gc, D2.GKArr{})), k2, M6.and2(D1.all_ws(Lex.text(w1)),
+    D2.g.ok(gc, D2.GKArr{}), aw_text(w1, "", a3, {==}), k3))), Equal.trans(List<&2, Char>, M6.fr(fits, acc),
+    M6.fr(f2, rv(D2.g.text(g1), List.append(&2, Char, w0, acc))), M6.fr(f3, ']' <> rcells(w0, g1, w1, D2.g.text(gc),
+    acc)), e2, e3)))))))))
+
+# an array's cells: their first value, then the others
+law cells:
+  for ts: List<&2, Lex.Tok>
+  for +rr: List<&2, Lex.Tok>
+  for +fits: List<&2, M6.It>
+  for +acc: List<&2, Char>
+  for r2: Builds(V.WArr{}, ts, rr)
+  for r1: bldg(V.WVal{}, fits, ts, acc)
+  Cells(fits, rr, acc)
+
+def cells(ts, rr, fits, acc, r2, r1):
+  (+w0, (+g1, (+f2, (h2, (o2, (a2, (k2, e2))))))) = r1
+  cells.end(rr, fits, acc, w0, g1, f2, a2, k2, e2, r2(f2, rv(D2.g.text(g1), List.append(&2, Char, w0, acc)), h2, o2))
+
+# an object's cells, once those after the first are built
+law members.end:
+  for +rr: List<&2, Lex.Tok>
+  for +fits: List<&2, M6.It>
+  for +acc: List<&2, Char>
+  for +w0: List<&2, Char>
+  for +ps: List<&2, D2.Piece>
+  for +w1: List<&2, Char>
+  for +w2: List<&2, Char>
+  for +g1: D2.Gv
+  for +f4: List<&2, M6.It>
+  for a0: {M13.allws(w0) == True{} : Bool}
+  for okp: {D2.spell_ok(ps) == True{} : Bool}
+  for a1: {M13.allws(w1) == True{} : Bool}
+  for a2: {M13.allws(w2) == True{} : Bool}
+  for k2: {D2.g.ok(g1, D2.GKVal{}) == True{} : Bool}
+  for e4: {M6.fr(fits, acc) == M6.fr(f4, rv(D2.g.text(g1), List.append(&2, Char, w2, named(w0, ps, w1,
+    acc)))) : List<&2, Char>}
+  for r5: bldg(V.WObj{}, f4, rr, rv(D2.g.text(g1), List.append(&2, Char, w2, named(w0, ps, w1, acc))))
+  Members(fits, rr, acc)
+
+def members.end(rr, fits, acc, w0, ps, w1, w2, g1, f4, a0, okp, a1, a2, k2, e4, r5):
+  (+w3, (+gc, (+f5, (h5, (o5, (a3, (k3, e5))))))) = r5
+  +b5 = {Bool.and(D1.all_ws(Lex.text(w3)), D2.g.ok(gc, D2.GKObj{})) : Bool}
+  +b4 = {Bool.and(D2.g.ok(g1, D2.GKVal{}), b5) : Bool}
+  +b3 = {Bool.and(D1.all_ws(Lex.text(w2)), b4) : Bool}
+  +b2 = {Bool.and(D1.all_ws(Lex.text(w1)), b3) : Bool}
+  (w0, (ps, (w1, (w2, (g1, (w3, (gc, (f5, (h5, (o5, (M6.and2(D1.all_ws(Lex.text(w0)), Bool.and(D2.spell_ok(ps), b2),
+    aw_text(w0, "", a0, {==}), M6.and2(D2.spell_ok(ps), b2, okp, M6.and2(D1.all_ws(Lex.text(w1)), b3, aw_text(w1, "",
+    a1, {==}), M6.and2(D1.all_ws(Lex.text(w2)), b4, aw_text(w2, "", a2, {==}), M6.and2(D2.g.ok(g1, D2.GKVal{}), b5, k2,
+    M6.and2(D1.all_ws(Lex.text(w3)), D2.g.ok(gc, D2.GKObj{}), aw_text(w3, "", a3, {==}), k3)))))),
+    Equal.trans(List<&2, Char>, M6.fr(fits, acc), M6.fr(f4, rv(D2.g.text(g1), List.append(&2, Char, w2, named(w0, ps,
+    w1, acc)))), M6.fr(f5, '}' <> rmembers(w0, ps, w1, w2, g1, w3, D2.g.text(gc), acc)), e4, e5))))))))))))
+
+# an object's cells, once the first one's value is built
+law members.val:
+  for ts: List<&2, Lex.Tok>
+  for +rr: List<&2, Lex.Tok>
+  for +fits: List<&2, M6.It>
+  for +acc: List<&2, Char>
+  for +w0: List<&2, Char>
+  for +ps: List<&2, D2.Piece>
+  for +w1: List<&2, Char>
+  for +f3: List<&2, M6.It>
+  for a0: {M13.allws(w0) == True{} : Bool}
+  for okp: {D2.spell_ok(ps) == True{} : Bool}
+  for a1: {M13.allws(w1) == True{} : Bool}
+  for e3: {M6.fr(fits, acc) == M6.fr(f3, named(w0, ps, w1, acc)) : List<&2, Char>}
+  for r2: Builds(V.WObj{}, ts, rr)
+  for r4: bldg(V.WVal{}, f3, ts, named(w0, ps, w1, acc))
+  Members(fits, rr, acc)
+
+def members.val(ts, rr, fits, acc, w0, ps, w1, f3, a0, okp, a1, e3, r2, r4):
+  (+w2, (+g1, (+f4, (h4, (o4, (a2, (k2, e4))))))) = r4
+  +mid = {rv(D2.g.text(g1), List.append(&2, Char, w2, named(w0, ps, w1, acc))) : List<&2, Char>}
+  members.end(rr, fits, acc, w0, ps, w1, w2, g1, f4, a0, okp, a1, a2, k2, Equal.trans(List<&2, Char>, M6.fr(fits,
+    acc), M6.fr(f3, named(w0, ps, w1, acc)), M6.fr(f4, mid), e3, e4), r2(f4, mid, h4, o4))
+
+# an object's cells, once the first one's colon is taken
+law members.col:
+  for +t1: List<&2, Lex.Tok>
+  for ts: List<&2, Lex.Tok>
+  for +rr: List<&2, Lex.Tok>
+  for +fits: List<&2, M6.It>
+  for +acc: List<&2, Char>
+  for +w0: List<&2, Char>
+  for +ps: List<&2, D2.Piece>
+  for +f2: List<&2, M6.It>
+  for a0: {M13.allws(w0) == True{} : Bool}
+  for okp: {D2.spell_ok(ps) == True{} : Bool}
+  for e2: {M6.fr(fits, acc) == M6.fr(f2, '"' <> rv(D2.spell(ps), '"' <> List.append(&2, Char, w0, acc))) : List<&2,
+    Char>}
+  for r1: Builds(V.WVal{}, t1, ts)
+  for r2: Builds(V.WObj{}, ts, rr)
+  for r3: Took(':', f2, t1, '"' <> rv(D2.spell(ps), '"' <> List.append(&2, Char, w0, acc)))
+  Members(fits, rr, acc)
+
+def members.col(t1, ts, rr, fits, acc, w0, ps, f2, a0, okp, e2, r1, r2, r3):
+  (+w1, (+f3, (h3, (o3, (a1, e3))))) = r3
+  members.val(ts, rr, fits, acc, w0, ps, w1, f3, a0, okp, a1, Equal.trans(List<&2, Char>, M6.fr(fits, acc), M6.fr(f2,
+    '"' <> rv(D2.spell(ps), '"' <> List.append(&2, Char, w0, acc))), M6.fr(f3, named(w0, ps, w1, acc)), e2, e3), r2,
+    r1(f3, named(w0, ps, w1, acc), h3, o3))
+
+# an object's cells: the first one's name, colon and value, then the others
+law members:
+  for +xx: String
+  for +t1: List<&2, Lex.Tok>
+  for ts: List<&2, Lex.Tok>
+  for +rr: List<&2, Lex.Tok>
+  for +fits: List<&2, M6.It>
+  for +acc: List<&2, Char>
+  for r1: Builds(V.WVal{}, t1, ts)
+  for r2: Builds(V.WObj{}, ts, rr)
+  for r: TookS(xx, fits, Lex.TColon{} <> t1, acc)
+  Members(fits, rr, acc)
+
+def members(xx, t1, ts, rr, fits, acc, r1, r2, r):
+  (+w0, (+ps, (+f2, (h2, (o2, (a0, (okp, (_esp, e2)))))))) = r
+  members.col(t1, ts, rr, fits, acc, w0, ps, f2, a0, okp, e2, r1, r2, take_col(f2, t1, '"' <> rv(D2.spell(ps),
+    '"' <> List.append(&2, Char, w0, acc)), h2, o2))
+
+# lexemes read past a character and the cells after it
+law past:
+  for +fits: List<&2, M6.It>
+  for +f1: List<&2, M6.It>
+  for +f3: List<&2, M6.It>
+  for +acc: List<&2, Char>
+  for +mid: List<&2, Char>
+  for +out: List<&2, Char>
+  for +end: List<&2, Char>
+  for e1: {M6.fr(fits, acc) == M6.fr(f1, mid) : List<&2, Char>}
+  for e3: {M6.fr(f1, mid) == M6.fr(f3, out) : List<&2, Char>}
+  for et: {out == end : List<&2, Char>}
+  {M6.fr(fits, acc) == M6.fr(f3, end) : List<&2, Char>}
+
+def past(fits, f1, f3, acc, mid, out, end, e1, e3, et):
+  %et : {M6.fr(fits, acc) == M6.fr(f3, _) : List<&2, Char>}
+  Equal.trans(List<&2, Char>, M6.fr(fits, acc), M6.fr(f1, mid), M6.fr(f3, out), e1, e3)
+
+# an array built from its cells
+law arr_open:
+  for +fits: List<&2, M6.It>
+  for +rr: List<&2, Lex.Tok>
+  for +acc: List<&2, Char>
+  for +ww: List<&2, Char>
+  for +f1: List<&2, M6.It>
+  for aw: {M13.allws(ww) == True{} : Bool}
+  for e1: {M6.fr(fits, acc) == M6.fr(f1, '[' <> List.append(&2, Char, ww, acc)) : List<&2, Char>}
+  for r: Cells(f1, rr, '[' <> List.append(&2, Char, ww, acc))
+  bldg(V.WVal{}, fits, rr, acc)
+
+def arr_open(fits, rr, acc, ww, f1, aw, e1, r):
+  (+w0, (+g1, (+w1, (+gc, (+f3, (h3, (o3, (k3, e3)))))))) = r
+  +acc1 = {'[' <> List.append(&2, Char, ww, acc) : List<&2, Char>}
+  +more = {rcells(w0, g1, w1, D2.g.text(gc), acc1) : List<&2, Char>}
+  +all = {rv(Lex.text(w0) ++ D2.g.text(g1) ++ Lex.text(w1) ++ D2.g.text(gc) ++ "]", acc1) : List<&2, Char>}
+  (ww, (D2.GArr{Lex.text(w0), g1, Lex.text(w1), gc}, (f3, (h3, (o3, (aw, (k3, past(fits, f1, f3, acc, acc1, ']' <> more,
+    all, e1, e3, Equal.trans(List<&2, Char>, ']' <> more, rcells(w0, g1, w1, D2.g.text(gc) ++ "]", acc1), all,
+    Equal.sym(List<&2, Char>, rcells(w0, g1, w1, D2.g.text(gc) ++ "]", acc1), ']' <> more, srev_app(D2.g.text(gc), "]",
+    List.append(&2, Char, w1, rv(D2.g.text(g1), List.append(&2, Char, w0, acc1))))), rev_cells(w0, g1, w1,
+    D2.g.text(gc) ++ "]", acc1))))))))))
+
+# the cells of an array after its first, built from their comma on
+law arr_next:
+  for +fits: List<&2, M6.It>
+  for +rr: List<&2, Lex.Tok>
+  for +acc: List<&2, Char>
+  for +ww: List<&2, Char>
+  for +f1: List<&2, M6.It>
+  for aw: {M13.allws(ww) == True{} : Bool}
+  for e1: {M6.fr(fits, acc) == M6.fr(f1, ',' <> List.append(&2, Char, ww, acc)) : List<&2, Char>}
+  for r: Cells(f1, rr, ',' <> List.append(&2, Char, ww, acc))
+  bldg(V.WArr{}, fits, rr, acc)
+
+def arr_next(fits, rr, acc, ww, f1, aw, e1, r):
+  (+w0, (+g1, (+w1, (+gc, (+f3, (h3, (o3, (k3, e3)))))))) = r
+  +acc1 = {',' <> List.append(&2, Char, ww, acc) : List<&2, Char>}
+  +more = {rcells(w0, g1, w1, D2.g.text(gc), acc1) : List<&2, Char>}
+  +all = {rv(Lex.text(w0) ++ D2.g.text(g1) ++ Lex.text(w1) ++ D2.g.text(gc), acc1) : List<&2, Char>}
+  (ww, (D2.GNext{Lex.text(w0), g1, Lex.text(w1), gc}, (f3, (h3, (o3, (aw, (k3, past(fits, f1, f3, acc, acc1,
+    ']' <> more,
+    ']' <> all, e1, e3, Equal.cong(List<&2, Char>, List<&2, Char>, zz => ']' <> zz, more, all, rev_cells(w0, g1, w1,
+    D2.g.text(gc), acc1))))))))))
+
+# an object built from its cells
+law obj_open:
+  for +fits: List<&2, M6.It>
+  for +rr: List<&2, Lex.Tok>
+  for +acc: List<&2, Char>
+  for +ww: List<&2, Char>
+  for +f1: List<&2, M6.It>
+  for aw: {M13.allws(ww) == True{} : Bool}
+  for e1: {M6.fr(fits, acc) == M6.fr(f1, '{' <> List.append(&2, Char, ww, acc)) : List<&2, Char>}
+  for r: Members(f1, rr, '{' <> List.append(&2, Char, ww, acc))
+  bldg(V.WVal{}, fits, rr, acc)
+
+def obj_open(fits, rr, acc, ww, f1, aw, e1, r):
+  (+w0, (+ps, (+w1, (+w2, (+g1, (+w3, (+gc, (+f3, (h3, (o3, (k3, e3))))))))))) = r
+  +acc1 = {'{' <> List.append(&2, Char, ww, acc) : List<&2, Char>}
+  +more = {rmembers(w0, ps, w1, w2, g1, w3, D2.g.text(gc), acc1) : List<&2, Char>}
+  +all = {rv(Lex.text(w0) ++ "\"" ++ D2.spell(ps) ++ "\"" ++ Lex.text(w1) ++ ":" ++ Lex.text(w2) ++ D2.g.text(g1) ++
+    Lex.text(w3) ++ D2.g.text(gc) ++ "}", acc1) : List<&2, Char>}
+  (ww, (D2.GObj{Lex.text(w0), ps, Lex.text(w1), Lex.text(w2), g1, Lex.text(w3), gc}, (f3, (h3, (o3, (aw, (k3,
+    past(fits, f1, f3, acc, acc1, '}' <> more, all, e1, e3, Equal.trans(List<&2, Char>, '}' <> more, rmembers(w0, ps,
+      w1,
+    w2, g1, w3, D2.g.text(gc) ++ "}", acc1), all, Equal.sym(List<&2, Char>, rmembers(w0, ps, w1, w2, g1, w3,
+    D2.g.text(gc) ++ "}", acc1), '}' <> more, srev_app(D2.g.text(gc), "}", List.append(&2, Char, w3, rv(D2.g.text(g1),
+    List.append(&2, Char, w2, named(w0, ps, w1, acc1)))))), rev_members(w0, ps, w1, w2, g1, w3, D2.g.text(gc) ++ "}",
+    acc1))))))))))
+
+# the cells of an object after its first, built from their comma on
+law obj_next:
+  for +fits: List<&2, M6.It>
+  for +rr: List<&2, Lex.Tok>
+  for +acc: List<&2, Char>
+  for +ww: List<&2, Char>
+  for +f1: List<&2, M6.It>
+  for aw: {M13.allws(ww) == True{} : Bool}
+  for e1: {M6.fr(fits, acc) == M6.fr(f1, ',' <> List.append(&2, Char, ww, acc)) : List<&2, Char>}
+  for r: Members(f1, rr, ',' <> List.append(&2, Char, ww, acc))
+  bldg(V.WObj{}, fits, rr, acc)
+
+def obj_next(fits, rr, acc, ww, f1, aw, e1, r):
+  (+w0, (+ps, (+w1, (+w2, (+g1, (+w3, (+gc, (+f3, (h3, (o3, (k3, e3))))))))))) = r
+  +acc1 = {',' <> List.append(&2, Char, ww, acc) : List<&2, Char>}
+  +more = {rmembers(w0, ps, w1, w2, g1, w3, D2.g.text(gc), acc1) : List<&2, Char>}
+  +all = {rv(Lex.text(w0) ++ "\"" ++ D2.spell(ps) ++ "\"" ++ Lex.text(w1) ++ ":" ++ Lex.text(w2) ++ D2.g.text(g1) ++
+    Lex.text(w3) ++ D2.g.text(gc), acc1) : List<&2, Char>}
+  (ww, (D2.GNextM{Lex.text(w0), ps, Lex.text(w1), Lex.text(w2), g1, Lex.text(w3), gc}, (f3, (h3, (o3, (aw, (k3,
+    past(fits, f1, f3, acc, acc1, '}' <> more, '}' <> all, e1, e3, Equal.cong(List<&2, Char>, List<&2, Char>,
+    zz => '}' <> zz, more, all, rev_members(w0, ps, w1, w2, g1, w3, D2.g.text(gc), acc1))))))))))
+
+# an array with cells, once its opening bracket is taken
+law arr_some:
+  for +t1: List<&2, Lex.Tok>
+  for ts: List<&2, Lex.Tok>
+  for +rr: List<&2, Lex.Tok>
+  for +fits: List<&2, M6.It>
+  for +acc: List<&2, Char>
+  for r1: Builds(V.WVal{}, t1, ts)
+  for r2: Builds(V.WArr{}, ts, rr)
+  for r: Took('[', fits, t1, acc)
+  bldg(V.WVal{}, fits, rr, acc)
+
+def arr_some(t1, ts, rr, fits, acc, r1, r2, r):
+  (+ww, (+f1, (h1, (o1, (aw, e1))))) = r
+  +acc1 = {'[' <> List.append(&2, Char, ww, acc) : List<&2, Char>}
+  arr_open(fits, rr, acc, ww, f1, aw, e1, cells(ts, rr, f1, acc1, r2, r1(f1, acc1, h1, o1)))
+
+# an array's later cells, once their comma is taken
+law arr_more:
+  for +t1: List<&2, Lex.Tok>
+  for ts: List<&2, Lex.Tok>
+  for +rr: List<&2, Lex.Tok>
+  for +fits: List<&2, M6.It>
+  for +acc: List<&2, Char>
+  for r1: Builds(V.WVal{}, t1, ts)
+  for r2: Builds(V.WArr{}, ts, rr)
+  for r: Took(',', fits, t1, acc)
+  bldg(V.WArr{}, fits, rr, acc)
+
+def arr_more(t1, ts, rr, fits, acc, r1, r2, r):
+  (+ww, (+f1, (h1, (o1, (aw, e1))))) = r
+  +acc1 = {',' <> List.append(&2, Char, ww, acc) : List<&2, Char>}
+  arr_next(fits, rr, acc, ww, f1, aw, e1, cells(ts, rr, f1, acc1, r2, r1(f1, acc1, h1, o1)))
+
+# an object with cells, once its opening brace is taken
+law obj_some:
+  for +xx: String
+  for +t1: List<&2, Lex.Tok>
+  for ts: List<&2, Lex.Tok>
+  for +rr: List<&2, Lex.Tok>
+  for +fits: List<&2, M6.It>
+  for +acc: List<&2, Char>
+  for r1: Builds(V.WVal{}, t1, ts)
+  for r2: Builds(V.WObj{}, ts, rr)
+  for r: Took('{', fits, Lex.TStr{xx} <> Lex.TColon{} <> t1, acc)
+  bldg(V.WVal{}, fits, rr, acc)
+
+def obj_some(xx, t1, ts, rr, fits, acc, r1, r2, r):
+  (+ww, (+f1, (h1, (o1, (aw, e1))))) = r
+  +acc1 = {'{' <> List.append(&2, Char, ww, acc) : List<&2, Char>}
+  obj_open(fits, rr, acc, ww, f1, aw, e1, members(xx, t1, ts, rr, f1, acc1, r1, r2, take_s(f1, xx, Lex.TColon{} <> t1,
+    acc1, h1, o1)))
+
+# an object's later cells, once their comma is taken
+law obj_more:
+  for +xx: String
+  for +t1: List<&2, Lex.Tok>
+  for ts: List<&2, Lex.Tok>
+  for +rr: List<&2, Lex.Tok>
+  for +fits: List<&2, M6.It>
+  for +acc: List<&2, Char>
+  for r1: Builds(V.WVal{}, t1, ts)
+  for r2: Builds(V.WObj{}, ts, rr)
+  for r: Took(',', fits, Lex.TStr{xx} <> Lex.TColon{} <> t1, acc)
+  bldg(V.WObj{}, fits, rr, acc)
+
+def obj_more(xx, t1, ts, rr, fits, acc, r1, r2, r):
+  (+ww, (+f1, (h1, (o1, (aw, e1))))) = r
+  +acc1 = {',' <> List.append(&2, Char, ww, acc) : List<&2, Char>}
+  obj_next(fits, rr, acc, ww, f1, aw, e1, members(xx, t1, ts, rr, f1, acc1, r1, r2, take_s(f1, xx, Lex.TColon{} <> t1,
+    acc1, h1, o1)))
+
+# brackets with only whitespace between them
+def Bare(oo: Char, cc: Char, +fits: List<&2, M6.It>, +rr: List<&2, Lex.Tok>, +acc: List<&2, Char>) -> Type:
+  &bw: List<&2, Char> -> &w0: List<&2, Char> -> &br: List<&2, M6.It> -> ({M6.dens(M13.rtoks(br)) == rr : List<&2,
+    Lex.Tok>} & ({M13.itsok(br) == True{} : Bool} & ({M13.allws(bw) == True{} : Bool} &
+    ({D1.all_ws(Lex.text(w0)) == True{} : Bool} & {M6.fr(fits, acc) == M6.fr(br, rv(Lex.text(w0) ++ SCon{cc, ""},
+    oo <> List.append(&2, Char, bw, acc))) : List<&2, Char>}))))
+
+# an array or an object without cells, once both brackets are taken
+law none_end:
+  for +oo: Char
+  for +cc: Char
+  for +fits: List<&2, M6.It>
+  for +rr: List<&2, Lex.Tok>
+  for +acc: List<&2, Char>
+  for +ww: List<&2, Char>
+  for +f1: List<&2, M6.It>
+  for aw: {M13.allws(ww) == True{} : Bool}
+  for e1: {M6.fr(fits, acc) == M6.fr(f1, oo <> List.append(&2, Char, ww, acc)) : List<&2, Char>}
+  for r: Took(cc, f1, rr, oo <> List.append(&2, Char, ww, acc))
+  Bare(oo, cc, fits, rr, acc)
+
+def none_end(oo, cc, fits, rr, acc, ww, f1, aw, e1, r):
+  (+w0, (+f2, (h2, (o2, (a2, e2))))) = r
+  +acc1 = {oo <> List.append(&2, Char, ww, acc) : List<&2, Char>}
+  (ww, (w0, (f2, (h2, (o2, (aw, (aw_text(w0, "", a2, {==}), past(fits, f1, f2, acc, acc1, cc <> List.append(&2, Char,
+    w0, acc1), rv(Lex.text(w0) ++ SCon{cc, ""}, acc1), e1, e2, Equal.sym(List<&2, Char>, rv(Lex.text(w0) ++ SCon{cc,
+    ""}, acc1), cc <> List.append(&2, Char, w0, acc1), rev_ws(w0, SCon{cc, ""}, acc1))))))))))
+
+# an array without cells, from what its brackets hold
+law arr_none.of:
+  for +rr: List<&2, Lex.Tok>
+  for +fits: List<&2, M6.It>
+  for +acc: List<&2, Char>
+  for r: Bare('[', ']', fits, rr, acc)
+  bldg(V.WVal{}, fits, rr, acc)
+
+def arr_none.of(rr, fits, acc, r):
+  (+ww, (+w0, rest)) = r
+  (ww, (D2.GArr0{Lex.text(w0)}, rest))
+
+# an object without cells, from what its brackets hold
+law obj_none.of:
+  for +rr: List<&2, Lex.Tok>
+  for +fits: List<&2, M6.It>
+  for +acc: List<&2, Char>
+  for r: Bare('{', '}', fits, rr, acc)
+  bldg(V.WVal{}, fits, rr, acc)
+
+def obj_none.of(rr, fits, acc, r):
+  (+ww, (+w0, rest)) = r
+  (ww, (D2.GObj0{Lex.text(w0)}, rest))
+
+# the end of an array's cells
+law arr_end:
+  for +rr: List<&2, Lex.Tok>
+  for +fits: List<&2, M6.It>
+  for +acc: List<&2, Char>
+  for r: Took(']', fits, rr, acc)
+  bldg(V.WArr{}, fits, rr, acc)
+
+def arr_end(_rr, _fits, _acc, r):
+  (ww, (f1, (h1, (o1, (aw, e1))))) = r
+  (ww, (D2.GEnd{}, (f1, (h1, (o1, (aw, ({==}, e1)))))))
+
+# the end of an object's cells
+law obj_end:
+  for +rr: List<&2, Lex.Tok>
+  for +fits: List<&2, M6.It>
+  for +acc: List<&2, Char>
+  for r: Took('}', fits, rr, acc)
+  bldg(V.WObj{}, fits, rr, acc)
+
+def obj_end(_rr, _fits, _acc, r):
+  (ww, (f1, (h1, (o1, (aw, e1))))) = r
+  (ww, (D2.GEnd{}, (f1, (h1, (o1, (aw, ({==}, e1)))))))
+
+# an array without cells
+law arr_none:
+  for +rr: List<&2, Lex.Tok>
+  for +fits: List<&2, M6.It>
+  for +acc: List<&2, Char>
+  for r: Took('[', fits, Lex.TCloseArr{} <> rr, acc)
+  bldg(V.WVal{}, fits, rr, acc)
+
+def arr_none(rr, fits, acc, r):
+  (+ww, (+f1, (h1, (o1, (aw, e1))))) = r
+  arr_none.of(rr, fits, acc, none_end('[', ']', fits, rr, acc, ww, f1, aw, e1, take_ca(f1, rr, '[' <> List.append(&2,
+    Char, ww, acc), h1, o1)))
+
+# an object without cells
+law obj_none:
+  for +rr: List<&2, Lex.Tok>
+  for +fits: List<&2, M6.It>
+  for +acc: List<&2, Char>
+  for r: Took('{', fits, Lex.TCloseObj{} <> rr, acc)
+  bldg(V.WVal{}, fits, rr, acc)
+
+def obj_none(rr, fits, acc, r):
+  (+ww, (+f1, (h1, (o1, (aw, e1))))) = r
+  obj_none.of(rr, fits, acc, none_end('{', '}', fits, rr, acc, ww, f1, aw, e1, take_co(f1, rr, '{' <> List.append(&2,
+    Char, ww, acc), h1, o1)))
+
+# the characters of a string's lexeme, reversed
+law strd:
+  for +fits: List<&2, M6.It>
+  for +f1: List<&2, M6.It>
+  for +ps: List<&2, D2.Piece>
+  for +acc: List<&2, Char>
+  for +mid: List<&2, Char>
+  for e1: {M6.fr(fits, acc) == M6.fr(f1, '"' <> rv(D2.spell(ps), mid)) : List<&2, Char>}
+  {M6.fr(fits, acc) == M6.fr(f1, rv(D2.spell(ps) ++ "\"", mid)) : List<&2, Char>}
+
+def strd(fits, f1, ps, acc, mid, e1):
+  %Equal.sym(List<&2, Char>, rv(D2.spell(ps) ++ "\"", mid), '"' <> rv(D2.spell(ps), mid), srev_app(D2.spell(ps), "\"",
+    mid)) : {M6.fr(fits, acc) == M6.fr(f1, _) : List<&2, Char>}
+  e1
+
+# a string built from its lexeme
+law str_bld:
+  for +xx: String
+  for +fits: List<&2, M6.It>
+  for +rr: List<&2, Lex.Tok>
+  for +acc: List<&2, Char>
+  for r: TookS(xx, fits, rr, acc)
+  bldg(V.WVal{}, fits, rr, acc)
+
+def str_bld(xx, fits, rr, acc, r):
+  (+ww, (+ps, (+f1, (h1, (o1, (aw, (okp, (_esp, e1)))))))) = r
+  (ww, (D2.GStr{ps}, (f1, (h1, (o1, (aw, (okp, strd(fits, f1, ps, acc, '"' <> List.append(&2, Char, ww, acc), e1))))))))
+
+# the tokens of an array with cells: its bracket, the first value's, then the
+# others'
+law arr_toks:
+  for +x1: V.Json
+  for +x2: V.Json
+  for +rr: List<&2, Lex.Tok>
+  {btk(V.JArr{V.JCons{x1, x2}}, V.WVal{}, rr) == Lex.TOpenArr{} <> List.append(&2, Lex.Tok, M13.tj_r(x1, V.WVal{}),
+    btk(x2, V.WArr{}, rr)) : List<&2, Lex.Tok>}
+
+def arr_toks(x1, x2, rr):
+  %ctoks(x1, x2, Lex.TCloseArr{} <> rr) : {btk(V.JArr{V.JCons{x1, x2}}, V.WVal{}, rr) == Lex.TOpenArr{} <> _ : List<&2,
+    Lex.Tok>}
+  Equal.cong(List<&2, Lex.Tok>, List<&2, Lex.Tok>, zz => Lex.TOpenArr{} <> zz, List.append(&2, Lex.Tok, List.append(&2,
+    Lex.Tok, M13.tj_r(V.JCons{x1, x2}, V.WArr{}), [Lex.TCloseArr{}]), rr), List.append(&2, Lex.Tok, M13.tj_r(V.JCons{x1,
+    x2}, V.WArr{}), Lex.TCloseArr{} <> rr), M9.lapp_assoc(M13.tj_r(V.JCons{x1, x2}, V.WArr{}), [Lex.TCloseArr{}], rr))
+
+# the tokens of an object whose cells' tokens are `ms`
+law obj_toks:
+  for +ms: List<&2, Lex.Tok>
+  for +rr: List<&2, Lex.Tok>
+  for +mt: List<&2, Lex.Tok>
+  for em: {List.append(&2, Lex.Tok, ms, Lex.TCloseObj{} <> rr) == mt : List<&2, Lex.Tok>}
+  {Lex.TOpenObj{} <> List.append(&2, Lex.Tok, List.append(&2, Lex.Tok, ms, [Lex.TCloseObj{}]), rr)
+    == Lex.TOpenObj{} <> mt : List<&2, Lex.Tok>}
+
+def obj_toks(ms, rr, mt, em):
+  %em : {Lex.TOpenObj{} <> List.append(&2, Lex.Tok, List.append(&2, Lex.Tok, ms, [Lex.TCloseObj{}]), rr)
+    == Lex.TOpenObj{} <> _ : List<&2, Lex.Tok>}
+  Equal.cong(List<&2, Lex.Tok>, List<&2, Lex.Tok>, zz => Lex.TOpenObj{} <> zz, List.append(&2, Lex.Tok, List.append(&2,
+    Lex.Tok, ms, [Lex.TCloseObj{}]), rr), List.append(&2, Lex.Tok, ms, Lex.TCloseObj{} <> rr), M9.lapp_assoc(ms,
+    [Lex.TCloseObj{}], rr))
 
 # a derivation read off lexemes whose tokens are a well-formed value's, or
 # an array's or object's cells' and closing bracket
@@ -4026,24 +4568,7 @@ def bld(val, sh, fits, rr, acc, hw, ht, ho):
     case V.JStr{+x1}:
       match sh:
         case V.WVal{}:
-          use_s(bldg(V.WVal{}, fits, rr, acc), fits, x1, rr, acc, take_s(fits, x1, rr, acc, ht, ho),
-            +w => +ps => +f1 => t1 => o1 => a1 => okp => _esp => e1 => (w, (D2.GStr{ps}, (f1, (t1, (o1, (a1, (okp,
-            Equal.trans(List<&2, Char>, M6.fr(fits, acc), M6.fr(f1, '"' <> List.reverse.go(&2, Char,
-            String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w, acc))), M6.fr(f1, List.reverse.go(&2, Char,
-            String.to_list("\"" ++ D2.spell(ps) ++ "\""), List.append(&2, Char, w, acc))), e1, Equal.cong(List<&2,
-            Char>, List<&2, Char>, zz => M6.fr(f1, zz), '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)),
-            '"' <> List.append(&2, Char, w, acc)), List.reverse.go(&2, Char,
-            String.to_list("\"" ++ D2.spell(ps) ++ "\""), List.append(&2, Char, w, acc)), Equal.sym(List<&2, Char>,
-            List.reverse.go(&2, Char, String.to_list("\"" ++ D2.spell(ps) ++ "\""), List.append(&2, Char, w, acc)),
-            '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w, acc)),
-            Equal.trans(List<&2, Char>, List.reverse.go(&2, Char, String.to_list("\"" ++ D2.spell(ps) ++ "\""),
-            List.append(&2, Char, w, acc)), List.reverse.go(&2, Char, String.to_list(D2.spell(ps) ++ "\""),
-            '"' <> List.append(&2, Char, w, acc)), '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)),
-            '"' <> List.append(&2, Char, w, acc)), {==}, Equal.trans(List<&2, Char>, List.reverse.go(&2, Char,
-            String.to_list(D2.spell(ps) ++ "\""), '"' <> List.append(&2, Char, w, acc)), List.reverse.go(&2, Char,
-            String.to_list("\""), List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2,
-            Char, w, acc))), '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2,
-            Char, w, acc)), srev_app(D2.spell(ps), "\"", '"' <> List.append(&2, Char, w, acc)), {==})))))))))))))
+          str_bld(x1, fits, rr, acc, take_s(fits, x1, rr, acc, ht, ho))
         case V.WArr{}:
           M6.no(bldg(V.WArr{}, fits, rr, acc), hw)
         case V.WObj{}:
@@ -4099,35 +4624,7 @@ def bld(val, sh, fits, rr, acc, hw, ht, ho):
     case V.JArr{V.JNil{}}:
       match sh:
         case V.WVal{}:
-          use_p(bldg(V.WVal{}, fits, rr, acc), fits, Lex.TCloseArr{} <> rr, acc, '[', take_oa(fits,
-            Lex.TCloseArr{} <> rr, acc, ht, ho), +w => +f1 => t1 => o1 => a1 => e1 => use_p(bldg(V.WVal{}, fits, rr,
-            acc), f1, rr, '[' <> List.append(&2, Char, w, acc), ']', take_ca(f1, rr, '[' <> List.append(&2, Char, w,
-            acc), t1, o1), +w0 => +f2 => t2 => o2 => a2 => e2 => (w, (D2.GArr0{Lex.text(w0)}, (f2, (t2, (o2, (a1,
-            (aw_text(w0, "", a2, {==}), Equal.trans(List<&2, Char>, M6.fr(fits, acc), M6.fr(f1, '[' <> List.append(&2,
-                Char,
-            w, acc)), M6.fr(f2, List.reverse.go(&2, Char, String.to_list("[" ++ Lex.text(w0) ++ "]"), List.append(&2,
-            Char, w, acc))), e1, Equal.trans(List<&2, Char>, M6.fr(f1, '[' <> List.append(&2, Char, w, acc)), M6.fr(f2,
-            ']' <> List.append(&2, Char, w0, '[' <> List.append(&2, Char, w, acc))), M6.fr(f2, List.reverse.go(&2, Char,
-            String.to_list("[" ++ Lex.text(w0) ++ "]"), List.append(&2, Char, w, acc))), e2, Equal.cong(List<&2, Char>,
-            List<&2, Char>, zz => M6.fr(f2, zz), ']' <> List.append(&2, Char, w0, '[' <> List.append(&2, Char, w, acc)),
-            List.reverse.go(&2, Char, String.to_list("[" ++ Lex.text(w0) ++ "]"), List.append(&2, Char, w, acc)),
-            Equal.sym(List<&2, Char>, List.reverse.go(&2, Char, String.to_list("[" ++ Lex.text(w0) ++ "]"),
-            List.append(&2, Char, w, acc)), ']' <> List.append(&2, Char, w0, '[' <> List.append(&2, Char, w, acc)),
-            Equal.trans(List<&2, Char>, List.reverse.go(&2, Char, String.to_list("[" ++ Lex.text(w0) ++ "]"),
-            List.append(&2, Char, w, acc)), List.reverse.go(&2, Char, String.to_list(Lex.text(w0) ++ "]"),
-            '[' <> List.append(&2, Char, w, acc)), ']' <> List.append(&2, Char, w0, '[' <> List.append(&2, Char, w,
-            acc)), {==}, Equal.trans(List<&2, Char>, List.reverse.go(&2, Char, String.to_list(Lex.text(w0) ++ "]"),
-            '[' <> List.append(&2, Char, w, acc)), List.reverse.go(&2, Char, String.to_list("]"), List.reverse.go(&2,
-            Char, String.to_list(Lex.text(w0)), '[' <> List.append(&2, Char, w, acc))), ']' <> List.append(&2, Char,
-            w0, '[' <> List.append(&2, Char, w, acc)), srev_app(Lex.text(w0), "]", '[' <> List.append(&2, Char, w,
-            acc)), Equal.trans(List<&2, Char>, List.reverse.go(&2, Char, String.to_list("]"), List.reverse.go(&2, Char,
-            String.to_list(Lex.text(w0)), '[' <> List.append(&2, Char, w, acc))), List.reverse.go(&2, Char,
-            String.to_list("]"), List.append(&2, Char, w0, '[' <> List.append(&2, Char, w, acc))),
-            ']' <> List.append(&2, Char, w0, '[' <> List.append(&2, Char, w, acc)), Equal.cong(List<&2, Char>, List<&2,
-            Char>, zz => List.reverse.go(&2, Char, String.to_list("]"), zz), List.reverse.go(&2, Char,
-            String.to_list(Lex.text(w0)), '[' <> List.append(&2, Char, w, acc)), List.append(&2, Char, w0,
-            '[' <> List.append(&2, Char, w, acc)), text_rc(w0, "", '[' <> List.append(&2, Char, w, acc))),
-            {==}))))))))))))))))
+          arr_none(rr, fits, acc, take_oa(fits, Lex.TCloseArr{} <> rr, acc, ht, ho))
         case V.WArr{}:
           M6.no(bldg(V.WArr{}, fits, rr, acc), hw)
         case V.WObj{}:
@@ -4135,120 +4632,17 @@ def bld(val, sh, fits, rr, acc, hw, ht, ho):
     case V.JArr{V.JCons{+x1, +x2}}:
       match sh:
         case V.WVal{}:
-          use_p(bldg(V.WVal{}, fits, rr, acc), fits, List.append(&2, Lex.Tok, List.append(&2, Lex.Tok,
-              M13.tj_r(V.JCons{x1,
-            x2}, V.WArr{}), [Lex.TCloseArr{}]), rr), acc, '[', take_oa(fits, List.append(&2, Lex.Tok, List.append(&2,
-            Lex.Tok, M13.tj_r(V.JCons{x1, x2}, V.WArr{}), [Lex.TCloseArr{}]), rr), acc, ht, ho),
-            +w => +f1 => t1 => o1 => a1 => e1 => use_bv(bldg(V.WVal{}, fits, rr, acc), f1, List.append(&2, Lex.Tok,
-            ctk(x2), Lex.TCloseArr{} <> rr), '[' <> List.append(&2, Char, w, acc), bld(x1, V.WVal{}, f1,
-            List.append(&2, Lex.Tok, ctk(x2), Lex.TCloseArr{} <> rr), '[' <> List.append(&2, Char, w, acc),
-            M6.stop_l(V.wf(x1), V.wf.go(x2, V.WArr{}), hw), Equal.trans(List<&2, Lex.Tok>, M6.dens(M13.rtoks(f1)),
-            List.append(&2, Lex.Tok, List.append(&2, Lex.Tok, M13.tj_r(V.JCons{x1, x2}, V.WArr{}), [Lex.TCloseArr{}]),
-                rr),
-            List.append(&2, Lex.Tok, M13.tj_r(x1, V.WVal{}), List.append(&2, Lex.Tok, ctk(x2), Lex.TCloseArr{} <> rr)),
-                t1,
-            Equal.trans(List<&2, Lex.Tok>, List.append(&2, Lex.Tok, List.append(&2, Lex.Tok, M13.tj_r(V.JCons{x1, x2},
-            V.WArr{}), [Lex.TCloseArr{}]), rr), List.append(&2, Lex.Tok, M13.tj_r(V.JCons{x1, x2}, V.WArr{}),
-            Lex.TCloseArr{} <> rr), List.append(&2, Lex.Tok, M13.tj_r(x1, V.WVal{}), List.append(&2, Lex.Tok, ctk(x2),
-            Lex.TCloseArr{} <> rr)), M9.lapp_assoc(M13.tj_r(V.JCons{x1, x2}, V.WArr{}), [Lex.TCloseArr{}], rr),
-                ctoks(x1, x2,
-            Lex.TCloseArr{} <> rr))), o1), +w0 => +g1 => +f2 => t2 => o2 => a2 => k2 => e2 => use_ba(bldg(V.WVal{},
-            fits, rr, acc), f2, rr, List.reverse.go(&2, Char, String.to_list(D2.g.text(g1)), List.append(&2, Char,
-            w0, '[' <> List.append(&2, Char, w, acc))), bld(x2, V.WArr{}, f2, rr, List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(g1)), List.append(&2, Char, w0, '[' <> List.append(&2, Char, w, acc))),
-            M6.stop_r(V.wf(x1), V.wf.go(x2, V.WArr{}), hw), t2, o2),
-            +w1 => +gc => +f3 => t3 => o3 => a3 => k3 => e3 => (w, (D2.GArr{Lex.text(w0), g1, Lex.text(w1), gc}, (f3,
-            (t3, (o3, (a1, (M6.and2(D1.all_ws(Lex.text(w0)), Bool.and(D2.g.ok(g1, D2.GKVal{}),
-            Bool.and(D1.all_ws(Lex.text(w1)), D2.g.ok(gc, D2.GKArr{}))), aw_text(w0, "", a2, {==}),
-            M6.and2(D2.g.ok(g1, D2.GKVal{}), Bool.and(D1.all_ws(Lex.text(w1)), D2.g.ok(gc, D2.GKArr{})), k2,
-            M6.and2(D1.all_ws(Lex.text(w1)), D2.g.ok(gc, D2.GKArr{}), aw_text(w1, "", a3, {==}), k3))),
-            Equal.trans(List<&2, Char>, M6.fr(fits, acc), M6.fr(f1, '[' <> List.append(&2, Char, w, acc)), M6.fr(f3,
-            List.reverse.go(&2, Char,
-            String.to_list("[" ++ Lex.text(w0) ++ D2.g.text(g1) ++ Lex.text(w1) ++ D2.g.text(gc) ++ "]"),
-            List.append(&2, Char, w, acc))), e1, Equal.trans(List<&2, Char>, M6.fr(f1, '[' <> List.append(&2, Char, w,
-            acc)), M6.fr(f2, List.reverse.go(&2, Char, String.to_list(D2.g.text(g1)), List.append(&2, Char, w0,
-            '[' <> List.append(&2, Char, w, acc)))), M6.fr(f3, List.reverse.go(&2, Char,
-            String.to_list("[" ++ Lex.text(w0) ++ D2.g.text(g1) ++ Lex.text(w1) ++ D2.g.text(gc) ++ "]"),
-            List.append(&2, Char, w, acc))), e2, Equal.trans(List<&2, Char>, M6.fr(f2, List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(g1)), List.append(&2, Char, w0, '[' <> List.append(&2, Char, w, acc)))), M6.fr(f3,
-            ']' <> List.reverse.go(&2, Char, String.to_list(D2.g.text(gc)), List.append(&2, Char, w1,
-            List.reverse.go(&2, Char, String.to_list(D2.g.text(g1)), List.append(&2, Char, w0, '[' <> List.append(&2,
-            Char, w, acc)))))), M6.fr(f3, List.reverse.go(&2, Char,
-            String.to_list("[" ++ Lex.text(w0) ++ D2.g.text(g1) ++ Lex.text(w1) ++ D2.g.text(gc) ++ "]"),
-            List.append(&2, Char, w, acc))), e3, Equal.cong(List<&2, Char>, List<&2, Char>, zz => M6.fr(f3, zz),
-            ']' <> List.reverse.go(&2, Char, String.to_list(D2.g.text(gc)), List.append(&2, Char, w1,
-            List.reverse.go(&2, Char, String.to_list(D2.g.text(g1)), List.append(&2, Char, w0, '[' <> List.append(&2,
-            Char, w, acc))))), List.reverse.go(&2, Char,
-            String.to_list("[" ++ Lex.text(w0) ++ D2.g.text(g1) ++ Lex.text(w1) ++ D2.g.text(gc) ++ "]"),
-            List.append(&2, Char, w, acc)), Equal.sym(List<&2, Char>, List.reverse.go(&2, Char,
-            String.to_list("[" ++ Lex.text(w0) ++ D2.g.text(g1) ++ Lex.text(w1) ++ D2.g.text(gc) ++ "]"),
-            List.append(&2, Char, w, acc)), ']' <> List.reverse.go(&2, Char, String.to_list(D2.g.text(gc)),
-            List.append(&2, Char, w1, List.reverse.go(&2, Char, String.to_list(D2.g.text(g1)), List.append(&2, Char,
-            w0, '[' <> List.append(&2, Char, w, acc))))), Equal.trans(List<&2, Char>, List.reverse.go(&2, Char,
-            String.to_list("[" ++ Lex.text(w0) ++ D2.g.text(g1) ++ Lex.text(w1) ++ D2.g.text(gc) ++ "]"),
-            List.append(&2, Char, w, acc)), List.reverse.go(&2, Char,
-            String.to_list(Lex.text(w0) ++ D2.g.text(g1) ++ Lex.text(w1) ++ D2.g.text(gc) ++ "]"),
-            '[' <> List.append(&2, Char, w, acc)), ']' <> List.reverse.go(&2, Char, String.to_list(D2.g.text(gc)),
-            List.append(&2, Char, w1, List.reverse.go(&2, Char, String.to_list(D2.g.text(g1)), List.append(&2, Char,
-            w0, '[' <> List.append(&2, Char, w, acc))))), {==}, Equal.trans(List<&2, Char>, List.reverse.go(&2, Char,
-            String.to_list(Lex.text(w0) ++ D2.g.text(g1) ++ Lex.text(w1) ++ D2.g.text(gc) ++ "]"),
-            '[' <> List.append(&2, Char, w, acc)), List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(g1) ++ Lex.text(w1) ++ D2.g.text(gc) ++ "]"), List.reverse.go(&2, Char,
-            String.to_list(Lex.text(w0)), '[' <> List.append(&2, Char, w, acc))), ']' <> List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(gc)), List.append(&2, Char, w1, List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(g1)), List.append(&2, Char, w0, '[' <> List.append(&2, Char, w, acc))))),
-            srev_app(Lex.text(w0), D2.g.text(g1) ++ Lex.text(w1) ++ D2.g.text(gc) ++ "]", '[' <> List.append(&2,
-            Char, w, acc)), Equal.trans(List<&2, Char>, List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(g1) ++ Lex.text(w1) ++ D2.g.text(gc) ++ "]"), List.reverse.go(&2, Char,
-            String.to_list(Lex.text(w0)), '[' <> List.append(&2, Char, w, acc))), List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(g1) ++ Lex.text(w1) ++ D2.g.text(gc) ++ "]"), List.append(&2, Char, w0,
-            '[' <> List.append(&2, Char, w, acc))), ']' <> List.reverse.go(&2, Char, String.to_list(D2.g.text(gc)),
-            List.append(&2, Char, w1, List.reverse.go(&2, Char, String.to_list(D2.g.text(g1)), List.append(&2, Char,
-            w0, '[' <> List.append(&2, Char, w, acc))))), Equal.cong(List<&2, Char>, List<&2, Char>,
-            zz => List.reverse.go(&2, Char, String.to_list(D2.g.text(g1) ++ Lex.text(w1) ++ D2.g.text(gc) ++ "]"),
-            zz), List.reverse.go(&2, Char, String.to_list(Lex.text(w0)), '[' <> List.append(&2, Char, w, acc)),
-            List.append(&2, Char, w0, '[' <> List.append(&2, Char, w, acc)), text_rc(w0, "", '[' <> List.append(&2,
-            Char, w, acc))), Equal.trans(List<&2, Char>, List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(g1) ++ Lex.text(w1) ++ D2.g.text(gc) ++ "]"), List.append(&2, Char, w0,
-            '[' <> List.append(&2, Char, w, acc))), List.reverse.go(&2, Char,
-            String.to_list(Lex.text(w1) ++ D2.g.text(gc) ++ "]"), List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(g1)), List.append(&2, Char, w0, '[' <> List.append(&2, Char, w, acc)))),
-            ']' <> List.reverse.go(&2, Char, String.to_list(D2.g.text(gc)), List.append(&2, Char, w1,
-            List.reverse.go(&2, Char, String.to_list(D2.g.text(g1)), List.append(&2, Char, w0, '[' <> List.append(&2,
-            Char, w, acc))))), srev_app(D2.g.text(g1), Lex.text(w1) ++ D2.g.text(gc) ++ "]", List.append(&2, Char,
-            w0, '[' <> List.append(&2, Char, w, acc))), Equal.trans(List<&2, Char>, List.reverse.go(&2, Char,
-            String.to_list(Lex.text(w1) ++ D2.g.text(gc) ++ "]"), List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(g1)), List.append(&2, Char, w0, '[' <> List.append(&2, Char, w, acc)))),
-            List.reverse.go(&2, Char, String.to_list(D2.g.text(gc) ++ "]"), List.reverse.go(&2, Char,
-            String.to_list(Lex.text(w1)), List.reverse.go(&2, Char, String.to_list(D2.g.text(g1)), List.append(&2,
-            Char, w0, '[' <> List.append(&2, Char, w, acc))))), ']' <> List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(gc)), List.append(&2, Char, w1, List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(g1)), List.append(&2, Char, w0, '[' <> List.append(&2, Char, w, acc))))),
-            srev_app(Lex.text(w1), D2.g.text(gc) ++ "]", List.reverse.go(&2, Char, String.to_list(D2.g.text(g1)),
-            List.append(&2, Char, w0, '[' <> List.append(&2, Char, w, acc)))), Equal.trans(List<&2, Char>,
-            List.reverse.go(&2, Char, String.to_list(D2.g.text(gc) ++ "]"), List.reverse.go(&2, Char,
-            String.to_list(Lex.text(w1)), List.reverse.go(&2, Char, String.to_list(D2.g.text(g1)), List.append(&2,
-            Char, w0, '[' <> List.append(&2, Char, w, acc))))), List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(gc) ++ "]"), List.append(&2, Char, w1, List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(g1)), List.append(&2, Char, w0, '[' <> List.append(&2, Char, w, acc))))),
-            ']' <> List.reverse.go(&2, Char, String.to_list(D2.g.text(gc)), List.append(&2, Char, w1,
-            List.reverse.go(&2, Char, String.to_list(D2.g.text(g1)), List.append(&2, Char, w0, '[' <> List.append(&2,
-            Char, w, acc))))), Equal.cong(List<&2, Char>, List<&2, Char>, zz => List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(gc) ++ "]"), zz), List.reverse.go(&2, Char, String.to_list(Lex.text(w1)),
-            List.reverse.go(&2, Char, String.to_list(D2.g.text(g1)), List.append(&2, Char, w0, '[' <> List.append(&2,
-            Char, w, acc)))), List.append(&2, Char, w1, List.reverse.go(&2, Char, String.to_list(D2.g.text(g1)),
-            List.append(&2, Char, w0, '[' <> List.append(&2, Char, w, acc)))), text_rc(w1, "", List.reverse.go(&2,
-            Char, String.to_list(D2.g.text(g1)), List.append(&2, Char, w0, '[' <> List.append(&2, Char, w, acc))))),
-            Equal.trans(List<&2, Char>, List.reverse.go(&2, Char, String.to_list(D2.g.text(gc) ++ "]"),
-            List.append(&2, Char, w1, List.reverse.go(&2, Char, String.to_list(D2.g.text(g1)), List.append(&2, Char,
-            w0, '[' <> List.append(&2, Char, w, acc))))), List.reverse.go(&2, Char, String.to_list("]"),
-            List.reverse.go(&2, Char, String.to_list(D2.g.text(gc)), List.append(&2, Char, w1, List.reverse.go(&2,
-            Char, String.to_list(D2.g.text(g1)), List.append(&2, Char, w0, '[' <> List.append(&2, Char, w, acc)))))),
-            ']' <> List.reverse.go(&2, Char, String.to_list(D2.g.text(gc)), List.append(&2, Char, w1,
-            List.reverse.go(&2, Char, String.to_list(D2.g.text(g1)), List.append(&2, Char, w0, '[' <> List.append(&2,
-            Char, w, acc))))), srev_app(D2.g.text(gc), "]", List.append(&2, Char, w1, List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(g1)), List.append(&2, Char, w0, '[' <> List.append(&2, Char, w, acc))))),
-            {==}))))))))))))))))))))))
+          arr_some(List.append(&2, Lex.Tok, M13.tj_r(x1, V.WVal{}), btk(x2, V.WArr{}, rr)), btk(x2, V.WArr{}, rr), rr,
+            fits, acc,
+            +ff => +aa => tt => oo => bld(x1, V.WVal{}, ff, btk(x2, V.WArr{}, rr), aa, M6.stop_l(V.wf(x1), V.wf.go(x2,
+              V.WArr{}), hw), tt, oo),
+            +ff => +aa => tt => oo => bld(x2, V.WArr{}, ff, rr, aa, M6.stop_r(V.wf(x1), V.wf.go(x2, V.WArr{}), hw), tt,
+              oo),
+            take_oa(fits, List.append(&2, Lex.Tok, M13.tj_r(x1, V.WVal{}), btk(x2, V.WArr{}, rr)), acc,
+              Equal.trans(List<&2, Lex.Tok>,
+            M6.dens(M13.rtoks(fits)), btk(V.JArr{V.JCons{x1, x2}}, V.WVal{}, rr), Lex.TOpenArr{} <> List.append(&2,
+              Lex.Tok, M13.tj_r(x1, V.WVal{}), btk(x2, V.WArr{}, rr)),
+            ht, arr_toks(x1, x2, rr)), ho))
         case V.WArr{}:
           M6.no(bldg(V.WArr{}, fits, rr, acc), hw)
         case V.WObj{}:
@@ -4328,35 +4722,7 @@ def bld(val, sh, fits, rr, acc, hw, ht, ho):
     case V.JObj{V.JNil{}}:
       match sh:
         case V.WVal{}:
-          use_p(bldg(V.WVal{}, fits, rr, acc), fits, Lex.TCloseObj{} <> rr, acc, '{', take_oo(fits,
-            Lex.TCloseObj{} <> rr, acc, ht, ho), +w => +f1 => t1 => o1 => a1 => e1 => use_p(bldg(V.WVal{}, fits, rr,
-            acc), f1, rr, '{' <> List.append(&2, Char, w, acc), '}', take_co(f1, rr, '{' <> List.append(&2, Char, w,
-            acc), t1, o1), +w0 => +f2 => t2 => o2 => a2 => e2 => (w, (D2.GObj0{Lex.text(w0)}, (f2, (t2, (o2, (a1,
-            (aw_text(w0, "", a2, {==}), Equal.trans(List<&2, Char>, M6.fr(fits, acc), M6.fr(f1, '{' <> List.append(&2,
-                Char,
-            w, acc)), M6.fr(f2, List.reverse.go(&2, Char, String.to_list("{" ++ Lex.text(w0) ++ "}"), List.append(&2,
-            Char, w, acc))), e1, Equal.trans(List<&2, Char>, M6.fr(f1, '{' <> List.append(&2, Char, w, acc)), M6.fr(f2,
-            '}' <> List.append(&2, Char, w0, '{' <> List.append(&2, Char, w, acc))), M6.fr(f2, List.reverse.go(&2, Char,
-            String.to_list("{" ++ Lex.text(w0) ++ "}"), List.append(&2, Char, w, acc))), e2, Equal.cong(List<&2, Char>,
-            List<&2, Char>, zz => M6.fr(f2, zz), '}' <> List.append(&2, Char, w0, '{' <> List.append(&2, Char, w, acc)),
-            List.reverse.go(&2, Char, String.to_list("{" ++ Lex.text(w0) ++ "}"), List.append(&2, Char, w, acc)),
-            Equal.sym(List<&2, Char>, List.reverse.go(&2, Char, String.to_list("{" ++ Lex.text(w0) ++ "}"),
-            List.append(&2, Char, w, acc)), '}' <> List.append(&2, Char, w0, '{' <> List.append(&2, Char, w, acc)),
-            Equal.trans(List<&2, Char>, List.reverse.go(&2, Char, String.to_list("{" ++ Lex.text(w0) ++ "}"),
-            List.append(&2, Char, w, acc)), List.reverse.go(&2, Char, String.to_list(Lex.text(w0) ++ "}"),
-            '{' <> List.append(&2, Char, w, acc)), '}' <> List.append(&2, Char, w0, '{' <> List.append(&2, Char, w,
-            acc)), {==}, Equal.trans(List<&2, Char>, List.reverse.go(&2, Char, String.to_list(Lex.text(w0) ++ "}"),
-            '{' <> List.append(&2, Char, w, acc)), List.reverse.go(&2, Char, String.to_list("}"), List.reverse.go(&2,
-            Char, String.to_list(Lex.text(w0)), '{' <> List.append(&2, Char, w, acc))), '}' <> List.append(&2, Char,
-            w0, '{' <> List.append(&2, Char, w, acc)), srev_app(Lex.text(w0), "}", '{' <> List.append(&2, Char, w,
-            acc)), Equal.trans(List<&2, Char>, List.reverse.go(&2, Char, String.to_list("}"), List.reverse.go(&2, Char,
-            String.to_list(Lex.text(w0)), '{' <> List.append(&2, Char, w, acc))), List.reverse.go(&2, Char,
-            String.to_list("}"), List.append(&2, Char, w0, '{' <> List.append(&2, Char, w, acc))),
-            '}' <> List.append(&2, Char, w0, '{' <> List.append(&2, Char, w, acc)), Equal.cong(List<&2, Char>, List<&2,
-            Char>, zz => List.reverse.go(&2, Char, String.to_list("}"), zz), List.reverse.go(&2, Char,
-            String.to_list(Lex.text(w0)), '{' <> List.append(&2, Char, w, acc)), List.append(&2, Char, w0,
-            '{' <> List.append(&2, Char, w, acc)), text_rc(w0, "", '{' <> List.append(&2, Char, w, acc))),
-            {==}))))))))))))))))
+          obj_none(rr, fits, acc, take_oo(fits, Lex.TCloseObj{} <> rr, acc, ht, ho))
         case V.WArr{}:
           M6.no(bldg(V.WArr{}, fits, rr, acc), hw)
         case V.WObj{}:
@@ -4372,313 +4738,19 @@ def bld(val, sh, fits, rr, acc, hw, ht, ho):
     case V.JObj{V.JPair{+x1, +x2, +x3}}:
       match sh:
         case V.WVal{}:
-          use_p(bldg(V.WVal{}, fits, rr, acc), fits, List.append(&2, Lex.Tok, List.append(&2, Lex.Tok,
-              M13.tj_r(V.JPair{x1,
-            x2, x3}, V.WObj{}), [Lex.TCloseObj{}]), rr), acc, '{', take_oo(fits, List.append(&2, Lex.Tok,
-            List.append(&2, Lex.Tok, M13.tj_r(V.JPair{x1, x2, x3}, V.WObj{}), [Lex.TCloseObj{}]), rr), acc, ht, ho),
-            +w => +f1 => t1 => o1 => a1 => e1 => use_s(bldg(V.WVal{}, fits, rr, acc), f1, x1,
-            Lex.TColon{} <> List.append(&2, Lex.Tok, M13.tj_r(x2, V.WVal{}), List.append(&2, Lex.Tok, otk(x3),
-            Lex.TCloseObj{} <> rr)), '{' <> List.append(&2, Char, w, acc), take_s(f1, x1,
-            Lex.TColon{} <> List.append(&2, Lex.Tok, M13.tj_r(x2, V.WVal{}), List.append(&2, Lex.Tok, otk(x3),
-            Lex.TCloseObj{} <> rr)), '{' <> List.append(&2, Char, w, acc), Equal.trans(List<&2, Lex.Tok>,
-            M6.dens(M13.rtoks(f1)), List.append(&2, Lex.Tok, List.append(&2, Lex.Tok, M13.tj_r(V.JPair{x1, x2, x3},
-                V.WObj{}),
-            [Lex.TCloseObj{}]), rr), Lex.TStr{x1} <> Lex.TColon{} <> List.append(&2, Lex.Tok, M13.tj_r(x2, V.WVal{}),
-            List.append(&2, Lex.Tok, otk(x3), Lex.TCloseObj{} <> rr)), t1, Equal.trans(List<&2, Lex.Tok>,
-            List.append(&2, Lex.Tok, List.append(&2, Lex.Tok, M13.tj_r(V.JPair{x1, x2, x3}, V.WObj{}),
-                [Lex.TCloseObj{}]),
-            rr), List.append(&2, Lex.Tok, M13.tj_r(V.JPair{x1, x2, x3}, V.WObj{}), Lex.TCloseObj{} <> rr),
-            Lex.TStr{x1} <> Lex.TColon{} <> List.append(&2, Lex.Tok, M13.tj_r(x2, V.WVal{}), List.append(&2, Lex.Tok,
-            otk(x3), Lex.TCloseObj{} <> rr)), M9.lapp_assoc(M13.tj_r(V.JPair{x1, x2, x3}, V.WObj{}), [Lex.TCloseObj{}],
-                rr),
-            ptoks(x1, x2, x3, Lex.TCloseObj{} <> rr))), o1),
-            +w0 => +ps => +f2 => t2 => o2 => a2 => okp => _esp => e2 => use_p(bldg(V.WVal{}, fits, rr, acc), f2,
-            List.append(&2, Lex.Tok, M13.tj_r(x2, V.WVal{}), List.append(&2, Lex.Tok, otk(x3), Lex.TCloseObj{} <> rr)),
-            '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0,
-            '{' <> List.append(&2, Char, w, acc))), ':', take_col(f2, List.append(&2, Lex.Tok, M13.tj_r(x2, V.WVal{}),
-            List.append(&2, Lex.Tok, otk(x3), Lex.TCloseObj{} <> rr)), '"' <> List.reverse.go(&2, Char,
-            String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0, '{' <> List.append(&2, Char, w, acc))),
-            t2, o2), +w1 => +f3 => t3 => o3 => a3 => e3 => use_bv(bldg(V.WVal{}, fits, rr, acc), f3, List.append(&2,
-            Lex.Tok, otk(x3), Lex.TCloseObj{} <> rr), ':' <> List.append(&2, Char, w1, '"' <> List.reverse.go(&2, Char,
-            String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0, '{' <> List.append(&2, Char, w, acc)))),
-            bld(x2, V.WVal{}, f3, List.append(&2, Lex.Tok, otk(x3), Lex.TCloseObj{} <> rr), ':' <> List.append(&2,
-            Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0,
-            '{' <> List.append(&2, Char, w, acc)))), M6.stop_l(V.wf(x2), V.wf.go(x3, V.WObj{}), hw), t3, o3),
-            +w2 => +g1 => +f4 => t4 => o4 => a4 => k4 => e4 => use_bo(bldg(V.WVal{}, fits, rr, acc), f4, rr,
-            List.reverse.go(&2, Char, String.to_list(D2.g.text(g1)), List.append(&2, Char, w2, ':' <> List.append(&2,
-            Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0,
-            '{' <> List.append(&2, Char, w, acc)))))), bld(x3, V.WObj{}, f4, rr, List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(g1)), List.append(&2, Char, w2, ':' <> List.append(&2, Char, w1,
-            '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0,
-            '{' <> List.append(&2, Char, w, acc)))))), M6.stop_r(V.wf(x2), V.wf.go(x3, V.WObj{}), hw), t4, o4),
-            +w3 => +gc => +f5 => t5 => o5 => a5 => k5 => e5 => (w, (D2.GObj{Lex.text(w0), ps, Lex.text(w1),
-            Lex.text(w2), g1, Lex.text(w3), gc}, (f5, (t5, (o5, (a1, (M6.and2(D1.all_ws(Lex.text(w0)),
-            Bool.and(D2.spell_ok(ps), Bool.and(D1.all_ws(Lex.text(w1)), Bool.and(D1.all_ws(Lex.text(w2)),
-            Bool.and(D2.g.ok(g1, D2.GKVal{}), Bool.and(D1.all_ws(Lex.text(w3)), D2.g.ok(gc, D2.GKObj{})))))),
-            aw_text(w0, "", a2, {==}), M6.and2(D2.spell_ok(ps), Bool.and(D1.all_ws(Lex.text(w1)),
-            Bool.and(D1.all_ws(Lex.text(w2)), Bool.and(D2.g.ok(g1, D2.GKVal{}),
-            Bool.and(D1.all_ws(Lex.text(w3)), D2.g.ok(gc, D2.GKObj{}))))), okp, M6.and2(D1.all_ws(Lex.text(w1)),
-            Bool.and(D1.all_ws(Lex.text(w2)), Bool.and(D2.g.ok(g1, D2.GKVal{}),
-            Bool.and(D1.all_ws(Lex.text(w3)), D2.g.ok(gc, D2.GKObj{})))), aw_text(w1, "", a3, {==}),
-            M6.and2(D1.all_ws(Lex.text(w2)), Bool.and(D2.g.ok(g1, D2.GKVal{}), Bool.and(D1.all_ws(Lex.text(w3)),
-            D2.g.ok(gc, D2.GKObj{}))), aw_text(w2, "", a4, {==}), M6.and2(D2.g.ok(g1, D2.GKVal{}),
-            Bool.and(D1.all_ws(Lex.text(w3)), D2.g.ok(gc, D2.GKObj{})), k4, M6.and2(D1.all_ws(Lex.text(w3)),
-            D2.g.ok(gc, D2.GKObj{}), aw_text(w3, "", a5, {==}), k5)))))), Equal.trans(List<&2, Char>, M6.fr(fits,
-            acc), M6.fr(f1, '{' <> List.append(&2, Char, w, acc)), M6.fr(f5, List.reverse.go(&2, Char,
-            String.to_list("{" ++ Lex.text(w0) ++ "\"" ++ D2.spell(ps) ++ "\"" ++ Lex.text(w1) ++ ":" ++
-            Lex.text(w2) ++ D2.g.text(g1) ++ Lex.text(w3) ++ D2.g.text(gc) ++ "}"), List.append(&2, Char, w,
-            acc))), e1, Equal.trans(List<&2, Char>, M6.fr(f1, '{' <> List.append(&2, Char, w, acc)), M6.fr(f2,
-            '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0,
-            '{' <> List.append(&2, Char, w, acc)))), M6.fr(f5, List.reverse.go(&2, Char,
-            String.to_list("{" ++ Lex.text(w0) ++ "\"" ++ D2.spell(ps) ++ "\"" ++ Lex.text(w1) ++ ":" ++
-            Lex.text(w2) ++ D2.g.text(g1) ++ Lex.text(w3) ++ D2.g.text(gc) ++ "}"), List.append(&2, Char, w,
-            acc))), e2, Equal.trans(List<&2, Char>, M6.fr(f2, '"' <> List.reverse.go(&2, Char,
-            String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0, '{' <> List.append(&2, Char, w, acc)))),
-            M6.fr(f3, ':' <> List.append(&2, Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)),
-            '"' <> List.append(&2, Char, w0, '{' <> List.append(&2, Char, w, acc))))), M6.fr(f5, List.reverse.go(&2,
-                Char,
-            String.to_list("{" ++ Lex.text(w0) ++ "\"" ++ D2.spell(ps) ++ "\"" ++ Lex.text(w1) ++ ":" ++
-            Lex.text(w2) ++ D2.g.text(g1) ++ Lex.text(w3) ++ D2.g.text(gc) ++ "}"), List.append(&2, Char, w,
-            acc))), e3, Equal.trans(List<&2, Char>, M6.fr(f3, ':' <> List.append(&2, Char, w1,
-                '"' <> List.reverse.go(&2,
-            Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0, '{' <> List.append(&2, Char, w,
-            acc))))), M6.fr(f4, List.reverse.go(&2, Char, String.to_list(D2.g.text(g1)), List.append(&2, Char, w2,
-            ':' <> List.append(&2, Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)),
-            '"' <> List.append(&2, Char, w0, '{' <> List.append(&2, Char, w, acc))))))), M6.fr(f5, List.reverse.go(&2,
-            Char,
-            String.to_list("{" ++ Lex.text(w0) ++ "\"" ++ D2.spell(ps) ++ "\"" ++ Lex.text(w1) ++ ":" ++
-            Lex.text(w2) ++ D2.g.text(g1) ++ Lex.text(w3) ++ D2.g.text(gc) ++ "}"), List.append(&2, Char, w,
-            acc))), e4, Equal.trans(List<&2, Char>, M6.fr(f4, List.reverse.go(&2, Char, String.to_list(D2.g.text(g1)),
-            List.append(&2, Char, w2, ':' <> List.append(&2, Char, w1, '"' <> List.reverse.go(&2, Char,
-            String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0, '{' <> List.append(&2, Char, w,
-            acc))))))), M6.fr(f5, '}' <> List.reverse.go(&2, Char, String.to_list(D2.g.text(gc)), List.append(&2, Char,
-            w3, List.reverse.go(&2, Char, String.to_list(D2.g.text(g1)), List.append(&2, Char, w2,
-            ':' <> List.append(&2, Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)),
-            '"' <> List.append(&2, Char, w0, '{' <> List.append(&2, Char, w, acc))))))))), M6.fr(f5, List.reverse.go(&2,
-            Char,
-            String.to_list("{" ++ Lex.text(w0) ++ "\"" ++ D2.spell(ps) ++ "\"" ++ Lex.text(w1) ++ ":" ++
-            Lex.text(w2) ++ D2.g.text(g1) ++ Lex.text(w3) ++ D2.g.text(gc) ++ "}"), List.append(&2, Char, w,
-            acc))), e5, Equal.cong(List<&2, Char>, List<&2, Char>, zz => M6.fr(f5, zz), '}' <> List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(gc)), List.append(&2, Char, w3, List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(g1)), List.append(&2, Char, w2, ':' <> List.append(&2, Char, w1,
-            '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0,
-            '{' <> List.append(&2, Char, w, acc)))))))), List.reverse.go(&2, Char,
-            String.to_list("{" ++ Lex.text(w0) ++ "\"" ++ D2.spell(ps) ++ "\"" ++ Lex.text(w1) ++ ":" ++
-            Lex.text(w2) ++ D2.g.text(g1) ++ Lex.text(w3) ++ D2.g.text(gc) ++ "}"), List.append(&2, Char, w, acc)),
-            Equal.sym(List<&2, Char>, List.reverse.go(&2, Char,
-            String.to_list("{" ++ Lex.text(w0) ++ "\"" ++ D2.spell(ps) ++ "\"" ++ Lex.text(w1) ++ ":" ++
-            Lex.text(w2) ++ D2.g.text(g1) ++ Lex.text(w3) ++ D2.g.text(gc) ++ "}"), List.append(&2, Char, w, acc)),
-            '}' <> List.reverse.go(&2, Char, String.to_list(D2.g.text(gc)), List.append(&2, Char, w3,
-            List.reverse.go(&2, Char, String.to_list(D2.g.text(g1)), List.append(&2, Char, w2, ':' <> List.append(&2,
-            Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0,
-            '{' <> List.append(&2, Char, w, acc)))))))), Equal.trans(List<&2, Char>, List.reverse.go(&2, Char,
-            String.to_list("{" ++ Lex.text(w0) ++ "\"" ++ D2.spell(ps) ++ "\"" ++ Lex.text(w1) ++ ":" ++
-            Lex.text(w2) ++ D2.g.text(g1) ++ Lex.text(w3) ++ D2.g.text(gc) ++ "}"), List.append(&2, Char, w, acc)),
-            List.reverse.go(&2, Char,
-            String.to_list(Lex.text(w0) ++ "\"" ++ D2.spell(ps) ++ "\"" ++ Lex.text(w1) ++ ":" ++ Lex.text(w2) ++
-            D2.g.text(g1) ++ Lex.text(w3) ++ D2.g.text(gc) ++ "}"), '{' <> List.append(&2, Char, w, acc)),
-            '}' <> List.reverse.go(&2, Char, String.to_list(D2.g.text(gc)), List.append(&2, Char, w3,
-            List.reverse.go(&2, Char, String.to_list(D2.g.text(g1)), List.append(&2, Char, w2, ':' <> List.append(&2,
-            Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0,
-            '{' <> List.append(&2, Char, w, acc)))))))), {==}, Equal.trans(List<&2, Char>, List.reverse.go(&2, Char,
-            String.to_list(Lex.text(w0) ++ "\"" ++ D2.spell(ps) ++ "\"" ++ Lex.text(w1) ++ ":" ++ Lex.text(w2) ++
-            D2.g.text(g1) ++ Lex.text(w3) ++ D2.g.text(gc) ++ "}"), '{' <> List.append(&2, Char, w, acc)),
-            List.reverse.go(&2, Char,
-            String.to_list("\"" ++ D2.spell(ps) ++ "\"" ++ Lex.text(w1) ++ ":" ++ Lex.text(w2) ++ D2.g.text(g1) ++
-            Lex.text(w3) ++ D2.g.text(gc) ++ "}"), List.reverse.go(&2, Char, String.to_list(Lex.text(w0)),
-            '{' <> List.append(&2, Char, w, acc))), '}' <> List.reverse.go(&2, Char, String.to_list(D2.g.text(gc)),
-            List.append(&2, Char, w3, List.reverse.go(&2, Char, String.to_list(D2.g.text(g1)), List.append(&2, Char,
-            w2, ':' <> List.append(&2, Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)),
-            '"' <> List.append(&2, Char, w0, '{' <> List.append(&2, Char, w, acc)))))))), srev_app(Lex.text(w0),
-            "\"" ++ D2.spell(ps) ++ "\"" ++ Lex.text(w1) ++ ":" ++ Lex.text(w2) ++ D2.g.text(g1) ++ Lex.text(w3) ++
-            D2.g.text(gc) ++ "}", '{' <> List.append(&2, Char, w, acc)), Equal.trans(List<&2, Char>,
-            List.reverse.go(&2, Char,
-            String.to_list("\"" ++ D2.spell(ps) ++ "\"" ++ Lex.text(w1) ++ ":" ++ Lex.text(w2) ++ D2.g.text(g1) ++
-            Lex.text(w3) ++ D2.g.text(gc) ++ "}"), List.reverse.go(&2, Char, String.to_list(Lex.text(w0)),
-            '{' <> List.append(&2, Char, w, acc))), List.reverse.go(&2, Char,
-            String.to_list("\"" ++ D2.spell(ps) ++ "\"" ++ Lex.text(w1) ++ ":" ++ Lex.text(w2) ++ D2.g.text(g1) ++
-            Lex.text(w3) ++ D2.g.text(gc) ++ "}"), List.append(&2, Char, w0, '{' <> List.append(&2, Char, w, acc))),
-            '}' <> List.reverse.go(&2, Char, String.to_list(D2.g.text(gc)), List.append(&2, Char, w3,
-            List.reverse.go(&2, Char, String.to_list(D2.g.text(g1)), List.append(&2, Char, w2, ':' <> List.append(&2,
-            Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0,
-            '{' <> List.append(&2, Char, w, acc)))))))), Equal.cong(List<&2, Char>, List<&2, Char>,
-            zz => List.reverse.go(&2, Char,
-            String.to_list("\"" ++ D2.spell(ps) ++ "\"" ++ Lex.text(w1) ++ ":" ++ Lex.text(w2) ++ D2.g.text(g1) ++
-            Lex.text(w3) ++ D2.g.text(gc) ++ "}"), zz), List.reverse.go(&2, Char, String.to_list(Lex.text(w0)),
-            '{' <> List.append(&2, Char, w, acc)), List.append(&2, Char, w0, '{' <> List.append(&2, Char, w, acc)),
-            text_rc(w0, "", '{' <> List.append(&2, Char, w, acc))), Equal.trans(List<&2, Char>, List.reverse.go(&2,
-            Char,
-            String.to_list("\"" ++ D2.spell(ps) ++ "\"" ++ Lex.text(w1) ++ ":" ++ Lex.text(w2) ++ D2.g.text(g1) ++
-            Lex.text(w3) ++ D2.g.text(gc) ++ "}"), List.append(&2, Char, w0, '{' <> List.append(&2, Char, w, acc))),
-            List.reverse.go(&2, Char,
-            String.to_list(D2.spell(ps) ++ "\"" ++ Lex.text(w1) ++ ":" ++ Lex.text(w2) ++ D2.g.text(g1) ++
-            Lex.text(w3) ++ D2.g.text(gc) ++ "}"), '"' <> List.append(&2, Char, w0, '{' <> List.append(&2, Char, w,
-            acc))), '}' <> List.reverse.go(&2, Char, String.to_list(D2.g.text(gc)), List.append(&2, Char, w3,
-            List.reverse.go(&2, Char, String.to_list(D2.g.text(g1)), List.append(&2, Char, w2, ':' <> List.append(&2,
-            Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0,
-            '{' <> List.append(&2, Char, w, acc)))))))), {==}, Equal.trans(List<&2, Char>, List.reverse.go(&2, Char,
-            String.to_list(D2.spell(ps) ++ "\"" ++ Lex.text(w1) ++ ":" ++ Lex.text(w2) ++ D2.g.text(g1) ++
-            Lex.text(w3) ++ D2.g.text(gc) ++ "}"), '"' <> List.append(&2, Char, w0, '{' <> List.append(&2, Char, w,
-            acc))), List.reverse.go(&2, Char,
-            String.to_list("\"" ++ Lex.text(w1) ++ ":" ++ Lex.text(w2) ++ D2.g.text(g1) ++ Lex.text(w3) ++
-            D2.g.text(gc) ++ "}"), List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2,
-            Char, w0, '{' <> List.append(&2, Char, w, acc)))), '}' <> List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(gc)), List.append(&2, Char, w3, List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(g1)), List.append(&2, Char, w2, ':' <> List.append(&2, Char, w1,
-            '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0,
-            '{' <> List.append(&2, Char, w, acc)))))))), srev_app(D2.spell(ps),
-            "\"" ++ Lex.text(w1) ++ ":" ++ Lex.text(w2) ++ D2.g.text(g1) ++ Lex.text(w3) ++ D2.g.text(gc) ++ "}",
-            '"' <> List.append(&2, Char, w0, '{' <> List.append(&2, Char, w, acc))), Equal.trans(List<&2, Char>,
-            List.reverse.go(&2, Char,
-            String.to_list("\"" ++ Lex.text(w1) ++ ":" ++ Lex.text(w2) ++ D2.g.text(g1) ++ Lex.text(w3) ++
-            D2.g.text(gc) ++ "}"), List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2,
-            Char, w0, '{' <> List.append(&2, Char, w, acc)))), List.reverse.go(&2, Char,
-            String.to_list(Lex.text(w1) ++ ":" ++ Lex.text(w2) ++ D2.g.text(g1) ++ Lex.text(w3) ++ D2.g.text(gc) ++
-            "}"), '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0,
-            '{' <> List.append(&2, Char, w, acc)))), '}' <> List.reverse.go(&2, Char, String.to_list(D2.g.text(gc)),
-            List.append(&2, Char, w3, List.reverse.go(&2, Char, String.to_list(D2.g.text(g1)), List.append(&2, Char,
-            w2, ':' <> List.append(&2, Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)),
-            '"' <> List.append(&2, Char, w0, '{' <> List.append(&2, Char, w, acc)))))))), {==}, Equal.trans(List<&2,
-            Char>, List.reverse.go(&2, Char,
-            String.to_list(Lex.text(w1) ++ ":" ++ Lex.text(w2) ++ D2.g.text(g1) ++ Lex.text(w3) ++ D2.g.text(gc) ++
-            "}"), '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0,
-            '{' <> List.append(&2, Char, w, acc)))), List.reverse.go(&2, Char,
-            String.to_list(":" ++ Lex.text(w2) ++ D2.g.text(g1) ++ Lex.text(w3) ++ D2.g.text(gc) ++ "}"),
-            List.reverse.go(&2, Char, String.to_list(Lex.text(w1)), '"' <> List.reverse.go(&2, Char,
-            String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0, '{' <> List.append(&2, Char, w, acc))))),
-            '}' <> List.reverse.go(&2, Char, String.to_list(D2.g.text(gc)), List.append(&2, Char, w3,
-            List.reverse.go(&2, Char, String.to_list(D2.g.text(g1)), List.append(&2, Char, w2, ':' <> List.append(&2,
-            Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0,
-            '{' <> List.append(&2, Char, w, acc)))))))), srev_app(Lex.text(w1),
-            ":" ++ Lex.text(w2) ++ D2.g.text(g1) ++ Lex.text(w3) ++ D2.g.text(gc) ++ "}",
-            '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0,
-            '{' <> List.append(&2, Char, w, acc)))), Equal.trans(List<&2, Char>, List.reverse.go(&2, Char,
-            String.to_list(":" ++ Lex.text(w2) ++ D2.g.text(g1) ++ Lex.text(w3) ++ D2.g.text(gc) ++ "}"),
-            List.reverse.go(&2, Char, String.to_list(Lex.text(w1)), '"' <> List.reverse.go(&2, Char,
-            String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0, '{' <> List.append(&2, Char, w, acc))))),
-            List.reverse.go(&2, Char,
-            String.to_list(":" ++ Lex.text(w2) ++ D2.g.text(g1) ++ Lex.text(w3) ++ D2.g.text(gc) ++ "}"),
-            List.append(&2, Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)),
-            '"' <> List.append(&2, Char, w0, '{' <> List.append(&2, Char, w, acc))))), '}' <> List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(gc)), List.append(&2, Char, w3, List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(g1)), List.append(&2, Char, w2, ':' <> List.append(&2, Char, w1,
-            '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0,
-            '{' <> List.append(&2, Char, w, acc)))))))), Equal.cong(List<&2, Char>, List<&2, Char>,
-            zz => List.reverse.go(&2, Char,
-            String.to_list(":" ++ Lex.text(w2) ++ D2.g.text(g1) ++ Lex.text(w3) ++ D2.g.text(gc) ++ "}"), zz),
-            List.reverse.go(&2, Char, String.to_list(Lex.text(w1)), '"' <> List.reverse.go(&2, Char,
-            String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0, '{' <> List.append(&2, Char, w, acc)))),
-            List.append(&2, Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)),
-            '"' <> List.append(&2, Char, w0, '{' <> List.append(&2, Char, w, acc)))), text_rc(w1, "",
-            '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0,
-            '{' <> List.append(&2, Char, w, acc))))), Equal.trans(List<&2, Char>, List.reverse.go(&2, Char,
-            String.to_list(":" ++ Lex.text(w2) ++ D2.g.text(g1) ++ Lex.text(w3) ++ D2.g.text(gc) ++ "}"),
-            List.append(&2, Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)),
-            '"' <> List.append(&2, Char, w0, '{' <> List.append(&2, Char, w, acc))))), List.reverse.go(&2, Char,
-            String.to_list(Lex.text(w2) ++ D2.g.text(g1) ++ Lex.text(w3) ++ D2.g.text(gc) ++ "}"),
-            ':' <> List.append(&2, Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)),
-            '"' <> List.append(&2, Char, w0, '{' <> List.append(&2, Char, w, acc))))), '}' <> List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(gc)), List.append(&2, Char, w3, List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(g1)), List.append(&2, Char, w2, ':' <> List.append(&2, Char, w1,
-            '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0,
-            '{' <> List.append(&2, Char, w, acc)))))))), {==}, Equal.trans(List<&2, Char>, List.reverse.go(&2, Char,
-            String.to_list(Lex.text(w2) ++ D2.g.text(g1) ++ Lex.text(w3) ++ D2.g.text(gc) ++ "}"),
-            ':' <> List.append(&2, Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)),
-            '"' <> List.append(&2, Char, w0, '{' <> List.append(&2, Char, w, acc))))), List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(g1) ++ Lex.text(w3) ++ D2.g.text(gc) ++ "}"), List.reverse.go(&2, Char,
-            String.to_list(Lex.text(w2)), ':' <> List.append(&2, Char, w1, '"' <> List.reverse.go(&2, Char,
-            String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0, '{' <> List.append(&2, Char, w, acc)))))),
-            '}' <> List.reverse.go(&2, Char, String.to_list(D2.g.text(gc)), List.append(&2, Char, w3,
-            List.reverse.go(&2, Char, String.to_list(D2.g.text(g1)), List.append(&2, Char, w2, ':' <> List.append(&2,
-            Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0,
-            '{' <> List.append(&2, Char, w, acc)))))))), srev_app(Lex.text(w2),
-            D2.g.text(g1) ++ Lex.text(w3) ++ D2.g.text(gc) ++ "}", ':' <> List.append(&2, Char, w1,
-            '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0,
-            '{' <> List.append(&2, Char, w, acc))))), Equal.trans(List<&2, Char>, List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(g1) ++ Lex.text(w3) ++ D2.g.text(gc) ++ "}"), List.reverse.go(&2, Char,
-            String.to_list(Lex.text(w2)), ':' <> List.append(&2, Char, w1, '"' <> List.reverse.go(&2, Char,
-            String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0, '{' <> List.append(&2, Char, w, acc)))))),
-            List.reverse.go(&2, Char, String.to_list(D2.g.text(g1) ++ Lex.text(w3) ++ D2.g.text(gc) ++ "}"),
-            List.append(&2, Char, w2, ':' <> List.append(&2, Char, w1, '"' <> List.reverse.go(&2, Char,
-            String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0, '{' <> List.append(&2, Char, w, acc)))))),
-            '}' <> List.reverse.go(&2, Char, String.to_list(D2.g.text(gc)), List.append(&2, Char, w3,
-            List.reverse.go(&2, Char, String.to_list(D2.g.text(g1)), List.append(&2, Char, w2, ':' <> List.append(&2,
-            Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0,
-            '{' <> List.append(&2, Char, w, acc)))))))), Equal.cong(List<&2, Char>, List<&2, Char>,
-            zz => List.reverse.go(&2, Char, String.to_list(D2.g.text(g1) ++ Lex.text(w3) ++ D2.g.text(gc) ++ "}"),
-            zz), List.reverse.go(&2, Char, String.to_list(Lex.text(w2)), ':' <> List.append(&2, Char, w1,
-            '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0,
-            '{' <> List.append(&2, Char, w, acc))))), List.append(&2, Char, w2, ':' <> List.append(&2, Char, w1,
-            '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0,
-            '{' <> List.append(&2, Char, w, acc))))), text_rc(w2, "", ':' <> List.append(&2, Char, w1,
-            '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0,
-            '{' <> List.append(&2, Char, w, acc)))))), Equal.trans(List<&2, Char>, List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(g1) ++ Lex.text(w3) ++ D2.g.text(gc) ++ "}"), List.append(&2, Char, w2,
-            ':' <> List.append(&2, Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)),
-            '"' <> List.append(&2, Char, w0, '{' <> List.append(&2, Char, w, acc)))))), List.reverse.go(&2, Char,
-            String.to_list(Lex.text(w3) ++ D2.g.text(gc) ++ "}"), List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(g1)), List.append(&2, Char, w2, ':' <> List.append(&2, Char, w1,
-            '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0,
-            '{' <> List.append(&2, Char, w, acc))))))), '}' <> List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(gc)), List.append(&2, Char, w3, List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(g1)), List.append(&2, Char, w2, ':' <> List.append(&2, Char, w1,
-            '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0,
-            '{' <> List.append(&2, Char, w, acc)))))))), srev_app(D2.g.text(g1),
-            Lex.text(w3) ++ D2.g.text(gc) ++ "}", List.append(&2, Char, w2, ':' <> List.append(&2, Char, w1,
-            '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0,
-            '{' <> List.append(&2, Char, w, acc)))))), Equal.trans(List<&2, Char>, List.reverse.go(&2, Char,
-            String.to_list(Lex.text(w3) ++ D2.g.text(gc) ++ "}"), List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(g1)), List.append(&2, Char, w2, ':' <> List.append(&2, Char, w1,
-            '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0,
-            '{' <> List.append(&2, Char, w, acc))))))), List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(gc) ++ "}"), List.reverse.go(&2, Char, String.to_list(Lex.text(w3)),
-            List.reverse.go(&2, Char, String.to_list(D2.g.text(g1)), List.append(&2, Char, w2, ':' <> List.append(&2,
-            Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0,
-            '{' <> List.append(&2, Char, w, acc)))))))), '}' <> List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(gc)), List.append(&2, Char, w3, List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(g1)), List.append(&2, Char, w2, ':' <> List.append(&2, Char, w1,
-            '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0,
-            '{' <> List.append(&2, Char, w, acc)))))))), srev_app(Lex.text(w3), D2.g.text(gc) ++ "}",
-            List.reverse.go(&2, Char, String.to_list(D2.g.text(g1)), List.append(&2, Char, w2, ':' <> List.append(&2,
-            Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0,
-            '{' <> List.append(&2, Char, w, acc))))))), Equal.trans(List<&2, Char>, List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(gc) ++ "}"), List.reverse.go(&2, Char, String.to_list(Lex.text(w3)),
-            List.reverse.go(&2, Char, String.to_list(D2.g.text(g1)), List.append(&2, Char, w2, ':' <> List.append(&2,
-            Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0,
-            '{' <> List.append(&2, Char, w, acc)))))))), List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(gc) ++ "}"), List.append(&2, Char, w3, List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(g1)), List.append(&2, Char, w2, ':' <> List.append(&2, Char, w1,
-            '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0,
-            '{' <> List.append(&2, Char, w, acc)))))))), '}' <> List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(gc)), List.append(&2, Char, w3, List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(g1)), List.append(&2, Char, w2, ':' <> List.append(&2, Char, w1,
-            '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0,
-            '{' <> List.append(&2, Char, w, acc)))))))), Equal.cong(List<&2, Char>, List<&2, Char>,
-            zz => List.reverse.go(&2, Char, String.to_list(D2.g.text(gc) ++ "}"), zz), List.reverse.go(&2, Char,
-            String.to_list(Lex.text(w3)), List.reverse.go(&2, Char, String.to_list(D2.g.text(g1)), List.append(&2,
-            Char, w2, ':' <> List.append(&2, Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)),
-            '"' <> List.append(&2, Char, w0, '{' <> List.append(&2, Char, w, acc))))))), List.append(&2, Char, w3,
-            List.reverse.go(&2, Char, String.to_list(D2.g.text(g1)), List.append(&2, Char, w2, ':' <> List.append(&2,
-            Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0,
-            '{' <> List.append(&2, Char, w, acc))))))), text_rc(w3, "", List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(g1)), List.append(&2, Char, w2, ':' <> List.append(&2, Char, w1,
-            '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0,
-            '{' <> List.append(&2, Char, w, acc)))))))), Equal.trans(List<&2, Char>, List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(gc) ++ "}"), List.append(&2, Char, w3, List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(g1)), List.append(&2, Char, w2, ':' <> List.append(&2, Char, w1,
-            '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0,
-            '{' <> List.append(&2, Char, w, acc)))))))), List.reverse.go(&2, Char, String.to_list("}"),
-            List.reverse.go(&2, Char, String.to_list(D2.g.text(gc)), List.append(&2, Char, w3, List.reverse.go(&2,
-            Char, String.to_list(D2.g.text(g1)), List.append(&2, Char, w2, ':' <> List.append(&2, Char, w1,
-            '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0,
-            '{' <> List.append(&2, Char, w, acc))))))))), '}' <> List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(gc)), List.append(&2, Char, w3, List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(g1)), List.append(&2, Char, w2, ':' <> List.append(&2, Char, w1,
-            '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0,
-            '{' <> List.append(&2, Char, w, acc)))))))), srev_app(D2.g.text(gc), "}", List.append(&2, Char, w3,
-            List.reverse.go(&2, Char, String.to_list(D2.g.text(g1)), List.append(&2, Char, w2, ':' <> List.append(&2,
-            Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0,
-            '{' <> List.append(&2, Char, w, acc)))))))), {==}))))))))))))))))))))))))))))))))))
+          obj_some(x1, List.append(&2, Lex.Tok, M13.tj_r(x2, V.WVal{}), btk(x3, V.WObj{}, rr)), btk(x3, V.WObj{}, rr),
+            rr, fits, acc,
+            +ff => +aa => tt => oo => bld(x2, V.WVal{}, ff, btk(x3, V.WObj{}, rr), aa, M6.stop_l(V.wf(x2), V.wf.go(x3,
+              V.WObj{}), hw), tt, oo),
+            +ff => +aa => tt => oo => bld(x3, V.WObj{}, ff, rr, aa, M6.stop_r(V.wf(x2), V.wf.go(x3, V.WObj{}), hw), tt,
+              oo),
+            take_oo(fits, Lex.TStr{x1} <> Lex.TColon{} <> List.append(&2, Lex.Tok, M13.tj_r(x2, V.WVal{}), btk(x3,
+              V.WObj{}, rr)), acc, Equal.trans(List<&2, Lex.Tok>, M6.dens(M13.rtoks(fits)),
+            btk(V.JObj{V.JPair{x1, x2, x3}}, V.WVal{}, rr),
+              Lex.TOpenObj{} <> Lex.TStr{x1} <> Lex.TColon{} <> List.append(&2, Lex.Tok, M13.tj_r(x2, V.WVal{}),
+              btk(x3, V.WObj{}, rr)), ht,
+            obj_toks(M13.tj_r(V.JPair{x1, x2, x3}, V.WObj{}), rr, Lex.TStr{x1} <> Lex.TColon{} <> List.append(&2,
+              Lex.Tok, M13.tj_r(x2, V.WVal{}), btk(x3, V.WObj{}, rr)), ptoks(x1, x2, x3, Lex.TCloseObj{} <> rr))), ho))
         case V.WArr{}:
           M6.no(bldg(V.WArr{}, fits, rr, acc), hw)
         case V.WObj{}:
@@ -4694,314 +4766,21 @@ def bld(val, sh, fits, rr, acc, hw, ht, ho):
     case V.JObj{V.JBind{+x1, +x2, +x3, +x4}}:
       match sh:
         case V.WVal{}:
-          use_p(bldg(V.WVal{}, fits, rr, acc), fits, List.append(&2, Lex.Tok, List.append(&2, Lex.Tok,
-              M13.tj_r(V.JBind{x1,
-            x2, x3, x4}, V.WObj{}), [Lex.TCloseObj{}]), rr), acc, '{', take_oo(fits, List.append(&2, Lex.Tok,
-            List.append(&2, Lex.Tok, M13.tj_r(V.JBind{x1, x2, x3, x4}, V.WObj{}), [Lex.TCloseObj{}]), rr), acc, ht, ho),
-            +w => +f1 => t1 => o1 => a1 => e1 => use_s(bldg(V.WVal{}, fits, rr, acc), f1, V.span.str(x1, x2,
-            U32.is_zero(x2)), Lex.TColon{} <> List.append(&2, Lex.Tok, M13.tj_r(x3, V.WVal{}), List.append(&2, Lex.Tok,
-            otk(x4), Lex.TCloseObj{} <> rr)), '{' <> List.append(&2, Char, w, acc), take_s(f1, V.span.str(x1, x2,
-            U32.is_zero(x2)), Lex.TColon{} <> List.append(&2, Lex.Tok, M13.tj_r(x3, V.WVal{}), List.append(&2, Lex.Tok,
-            otk(x4), Lex.TCloseObj{} <> rr)), '{' <> List.append(&2, Char, w, acc), Equal.trans(List<&2, Lex.Tok>,
-            M6.dens(M13.rtoks(f1)), List.append(&2, Lex.Tok, List.append(&2, Lex.Tok, M13.tj_r(V.JBind{x1, x2, x3, x4},
-                V.WObj{}),
-            [Lex.TCloseObj{}]), rr), Lex.TStr{V.span.str(x1, x2, U32.is_zero(x2))} <> Lex.TColon{} <> List.append(&2,
-            Lex.Tok, M13.tj_r(x3, V.WVal{}), List.append(&2, Lex.Tok, otk(x4), Lex.TCloseObj{} <> rr)), t1,
-            Equal.trans(List<&2, Lex.Tok>, List.append(&2, Lex.Tok, List.append(&2, Lex.Tok, M13.tj_r(V.JBind{x1, x2,
-                x3,
-            x4}, V.WObj{}), [Lex.TCloseObj{}]), rr), List.append(&2, Lex.Tok, M13.tj_r(V.JBind{x1, x2, x3, x4},
-                V.WObj{}),
-            Lex.TCloseObj{} <> rr), Lex.TStr{V.span.str(x1, x2, U32.is_zero(x2))} <> Lex.TColon{} <> List.append(&2,
-            Lex.Tok, M13.tj_r(x3, V.WVal{}), List.append(&2, Lex.Tok, otk(x4), Lex.TCloseObj{} <> rr)),
-            M9.lapp_assoc(M13.tj_r(V.JBind{x1, x2, x3, x4}, V.WObj{}), [Lex.TCloseObj{}], rr), btoks(x1, x2, x3, x4,
-            Lex.TCloseObj{} <> rr))), o1),
-            +w0 => +ps => +f2 => t2 => o2 => a2 => okp => _esp => e2 => use_p(bldg(V.WVal{}, fits, rr, acc), f2,
-            List.append(&2, Lex.Tok, M13.tj_r(x3, V.WVal{}), List.append(&2, Lex.Tok, otk(x4), Lex.TCloseObj{} <> rr)),
-            '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0,
-            '{' <> List.append(&2, Char, w, acc))), ':', take_col(f2, List.append(&2, Lex.Tok, M13.tj_r(x3, V.WVal{}),
-            List.append(&2, Lex.Tok, otk(x4), Lex.TCloseObj{} <> rr)), '"' <> List.reverse.go(&2, Char,
-            String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0, '{' <> List.append(&2, Char, w, acc))),
-            t2, o2), +w1 => +f3 => t3 => o3 => a3 => e3 => use_bv(bldg(V.WVal{}, fits, rr, acc), f3, List.append(&2,
-            Lex.Tok, otk(x4), Lex.TCloseObj{} <> rr), ':' <> List.append(&2, Char, w1, '"' <> List.reverse.go(&2, Char,
-            String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0, '{' <> List.append(&2, Char, w, acc)))),
-            bld(x3, V.WVal{}, f3, List.append(&2, Lex.Tok, otk(x4), Lex.TCloseObj{} <> rr), ':' <> List.append(&2,
-            Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0,
-            '{' <> List.append(&2, Char, w, acc)))), M6.stop_l(V.wf(x3), V.wf.go(x4, V.WObj{}), hw), t3, o3),
-            +w2 => +g1 => +f4 => t4 => o4 => a4 => k4 => e4 => use_bo(bldg(V.WVal{}, fits, rr, acc), f4, rr,
-            List.reverse.go(&2, Char, String.to_list(D2.g.text(g1)), List.append(&2, Char, w2, ':' <> List.append(&2,
-            Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0,
-            '{' <> List.append(&2, Char, w, acc)))))), bld(x4, V.WObj{}, f4, rr, List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(g1)), List.append(&2, Char, w2, ':' <> List.append(&2, Char, w1,
-            '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0,
-            '{' <> List.append(&2, Char, w, acc)))))), M6.stop_r(V.wf(x3), V.wf.go(x4, V.WObj{}), hw), t4, o4),
-            +w3 => +gc => +f5 => t5 => o5 => a5 => k5 => e5 => (w, (D2.GObj{Lex.text(w0), ps, Lex.text(w1),
-            Lex.text(w2), g1, Lex.text(w3), gc}, (f5, (t5, (o5, (a1, (M6.and2(D1.all_ws(Lex.text(w0)),
-            Bool.and(D2.spell_ok(ps), Bool.and(D1.all_ws(Lex.text(w1)), Bool.and(D1.all_ws(Lex.text(w2)),
-            Bool.and(D2.g.ok(g1, D2.GKVal{}), Bool.and(D1.all_ws(Lex.text(w3)), D2.g.ok(gc, D2.GKObj{})))))),
-            aw_text(w0, "", a2, {==}), M6.and2(D2.spell_ok(ps), Bool.and(D1.all_ws(Lex.text(w1)),
-            Bool.and(D1.all_ws(Lex.text(w2)), Bool.and(D2.g.ok(g1, D2.GKVal{}),
-            Bool.and(D1.all_ws(Lex.text(w3)), D2.g.ok(gc, D2.GKObj{}))))), okp, M6.and2(D1.all_ws(Lex.text(w1)),
-            Bool.and(D1.all_ws(Lex.text(w2)), Bool.and(D2.g.ok(g1, D2.GKVal{}),
-            Bool.and(D1.all_ws(Lex.text(w3)), D2.g.ok(gc, D2.GKObj{})))), aw_text(w1, "", a3, {==}),
-            M6.and2(D1.all_ws(Lex.text(w2)), Bool.and(D2.g.ok(g1, D2.GKVal{}), Bool.and(D1.all_ws(Lex.text(w3)),
-            D2.g.ok(gc, D2.GKObj{}))), aw_text(w2, "", a4, {==}), M6.and2(D2.g.ok(g1, D2.GKVal{}),
-            Bool.and(D1.all_ws(Lex.text(w3)), D2.g.ok(gc, D2.GKObj{})), k4, M6.and2(D1.all_ws(Lex.text(w3)),
-            D2.g.ok(gc, D2.GKObj{}), aw_text(w3, "", a5, {==}), k5)))))), Equal.trans(List<&2, Char>, M6.fr(fits,
-            acc), M6.fr(f1, '{' <> List.append(&2, Char, w, acc)), M6.fr(f5, List.reverse.go(&2, Char,
-            String.to_list("{" ++ Lex.text(w0) ++ "\"" ++ D2.spell(ps) ++ "\"" ++ Lex.text(w1) ++ ":" ++
-            Lex.text(w2) ++ D2.g.text(g1) ++ Lex.text(w3) ++ D2.g.text(gc) ++ "}"), List.append(&2, Char, w,
-            acc))), e1, Equal.trans(List<&2, Char>, M6.fr(f1, '{' <> List.append(&2, Char, w, acc)), M6.fr(f2,
-            '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0,
-            '{' <> List.append(&2, Char, w, acc)))), M6.fr(f5, List.reverse.go(&2, Char,
-            String.to_list("{" ++ Lex.text(w0) ++ "\"" ++ D2.spell(ps) ++ "\"" ++ Lex.text(w1) ++ ":" ++
-            Lex.text(w2) ++ D2.g.text(g1) ++ Lex.text(w3) ++ D2.g.text(gc) ++ "}"), List.append(&2, Char, w,
-            acc))), e2, Equal.trans(List<&2, Char>, M6.fr(f2, '"' <> List.reverse.go(&2, Char,
-            String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0, '{' <> List.append(&2, Char, w, acc)))),
-            M6.fr(f3, ':' <> List.append(&2, Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)),
-            '"' <> List.append(&2, Char, w0, '{' <> List.append(&2, Char, w, acc))))), M6.fr(f5, List.reverse.go(&2,
-                Char,
-            String.to_list("{" ++ Lex.text(w0) ++ "\"" ++ D2.spell(ps) ++ "\"" ++ Lex.text(w1) ++ ":" ++
-            Lex.text(w2) ++ D2.g.text(g1) ++ Lex.text(w3) ++ D2.g.text(gc) ++ "}"), List.append(&2, Char, w,
-            acc))), e3, Equal.trans(List<&2, Char>, M6.fr(f3, ':' <> List.append(&2, Char, w1,
-                '"' <> List.reverse.go(&2,
-            Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0, '{' <> List.append(&2, Char, w,
-            acc))))), M6.fr(f4, List.reverse.go(&2, Char, String.to_list(D2.g.text(g1)), List.append(&2, Char, w2,
-            ':' <> List.append(&2, Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)),
-            '"' <> List.append(&2, Char, w0, '{' <> List.append(&2, Char, w, acc))))))), M6.fr(f5, List.reverse.go(&2,
-            Char,
-            String.to_list("{" ++ Lex.text(w0) ++ "\"" ++ D2.spell(ps) ++ "\"" ++ Lex.text(w1) ++ ":" ++
-            Lex.text(w2) ++ D2.g.text(g1) ++ Lex.text(w3) ++ D2.g.text(gc) ++ "}"), List.append(&2, Char, w,
-            acc))), e4, Equal.trans(List<&2, Char>, M6.fr(f4, List.reverse.go(&2, Char, String.to_list(D2.g.text(g1)),
-            List.append(&2, Char, w2, ':' <> List.append(&2, Char, w1, '"' <> List.reverse.go(&2, Char,
-            String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0, '{' <> List.append(&2, Char, w,
-            acc))))))), M6.fr(f5, '}' <> List.reverse.go(&2, Char, String.to_list(D2.g.text(gc)), List.append(&2, Char,
-            w3, List.reverse.go(&2, Char, String.to_list(D2.g.text(g1)), List.append(&2, Char, w2,
-            ':' <> List.append(&2, Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)),
-            '"' <> List.append(&2, Char, w0, '{' <> List.append(&2, Char, w, acc))))))))), M6.fr(f5, List.reverse.go(&2,
-            Char,
-            String.to_list("{" ++ Lex.text(w0) ++ "\"" ++ D2.spell(ps) ++ "\"" ++ Lex.text(w1) ++ ":" ++
-            Lex.text(w2) ++ D2.g.text(g1) ++ Lex.text(w3) ++ D2.g.text(gc) ++ "}"), List.append(&2, Char, w,
-            acc))), e5, Equal.cong(List<&2, Char>, List<&2, Char>, zz => M6.fr(f5, zz), '}' <> List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(gc)), List.append(&2, Char, w3, List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(g1)), List.append(&2, Char, w2, ':' <> List.append(&2, Char, w1,
-            '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0,
-            '{' <> List.append(&2, Char, w, acc)))))))), List.reverse.go(&2, Char,
-            String.to_list("{" ++ Lex.text(w0) ++ "\"" ++ D2.spell(ps) ++ "\"" ++ Lex.text(w1) ++ ":" ++
-            Lex.text(w2) ++ D2.g.text(g1) ++ Lex.text(w3) ++ D2.g.text(gc) ++ "}"), List.append(&2, Char, w, acc)),
-            Equal.sym(List<&2, Char>, List.reverse.go(&2, Char,
-            String.to_list("{" ++ Lex.text(w0) ++ "\"" ++ D2.spell(ps) ++ "\"" ++ Lex.text(w1) ++ ":" ++
-            Lex.text(w2) ++ D2.g.text(g1) ++ Lex.text(w3) ++ D2.g.text(gc) ++ "}"), List.append(&2, Char, w, acc)),
-            '}' <> List.reverse.go(&2, Char, String.to_list(D2.g.text(gc)), List.append(&2, Char, w3,
-            List.reverse.go(&2, Char, String.to_list(D2.g.text(g1)), List.append(&2, Char, w2, ':' <> List.append(&2,
-            Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0,
-            '{' <> List.append(&2, Char, w, acc)))))))), Equal.trans(List<&2, Char>, List.reverse.go(&2, Char,
-            String.to_list("{" ++ Lex.text(w0) ++ "\"" ++ D2.spell(ps) ++ "\"" ++ Lex.text(w1) ++ ":" ++
-            Lex.text(w2) ++ D2.g.text(g1) ++ Lex.text(w3) ++ D2.g.text(gc) ++ "}"), List.append(&2, Char, w, acc)),
-            List.reverse.go(&2, Char,
-            String.to_list(Lex.text(w0) ++ "\"" ++ D2.spell(ps) ++ "\"" ++ Lex.text(w1) ++ ":" ++ Lex.text(w2) ++
-            D2.g.text(g1) ++ Lex.text(w3) ++ D2.g.text(gc) ++ "}"), '{' <> List.append(&2, Char, w, acc)),
-            '}' <> List.reverse.go(&2, Char, String.to_list(D2.g.text(gc)), List.append(&2, Char, w3,
-            List.reverse.go(&2, Char, String.to_list(D2.g.text(g1)), List.append(&2, Char, w2, ':' <> List.append(&2,
-            Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0,
-            '{' <> List.append(&2, Char, w, acc)))))))), {==}, Equal.trans(List<&2, Char>, List.reverse.go(&2, Char,
-            String.to_list(Lex.text(w0) ++ "\"" ++ D2.spell(ps) ++ "\"" ++ Lex.text(w1) ++ ":" ++ Lex.text(w2) ++
-            D2.g.text(g1) ++ Lex.text(w3) ++ D2.g.text(gc) ++ "}"), '{' <> List.append(&2, Char, w, acc)),
-            List.reverse.go(&2, Char,
-            String.to_list("\"" ++ D2.spell(ps) ++ "\"" ++ Lex.text(w1) ++ ":" ++ Lex.text(w2) ++ D2.g.text(g1) ++
-            Lex.text(w3) ++ D2.g.text(gc) ++ "}"), List.reverse.go(&2, Char, String.to_list(Lex.text(w0)),
-            '{' <> List.append(&2, Char, w, acc))), '}' <> List.reverse.go(&2, Char, String.to_list(D2.g.text(gc)),
-            List.append(&2, Char, w3, List.reverse.go(&2, Char, String.to_list(D2.g.text(g1)), List.append(&2, Char,
-            w2, ':' <> List.append(&2, Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)),
-            '"' <> List.append(&2, Char, w0, '{' <> List.append(&2, Char, w, acc)))))))), srev_app(Lex.text(w0),
-            "\"" ++ D2.spell(ps) ++ "\"" ++ Lex.text(w1) ++ ":" ++ Lex.text(w2) ++ D2.g.text(g1) ++ Lex.text(w3) ++
-            D2.g.text(gc) ++ "}", '{' <> List.append(&2, Char, w, acc)), Equal.trans(List<&2, Char>,
-            List.reverse.go(&2, Char,
-            String.to_list("\"" ++ D2.spell(ps) ++ "\"" ++ Lex.text(w1) ++ ":" ++ Lex.text(w2) ++ D2.g.text(g1) ++
-            Lex.text(w3) ++ D2.g.text(gc) ++ "}"), List.reverse.go(&2, Char, String.to_list(Lex.text(w0)),
-            '{' <> List.append(&2, Char, w, acc))), List.reverse.go(&2, Char,
-            String.to_list("\"" ++ D2.spell(ps) ++ "\"" ++ Lex.text(w1) ++ ":" ++ Lex.text(w2) ++ D2.g.text(g1) ++
-            Lex.text(w3) ++ D2.g.text(gc) ++ "}"), List.append(&2, Char, w0, '{' <> List.append(&2, Char, w, acc))),
-            '}' <> List.reverse.go(&2, Char, String.to_list(D2.g.text(gc)), List.append(&2, Char, w3,
-            List.reverse.go(&2, Char, String.to_list(D2.g.text(g1)), List.append(&2, Char, w2, ':' <> List.append(&2,
-            Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0,
-            '{' <> List.append(&2, Char, w, acc)))))))), Equal.cong(List<&2, Char>, List<&2, Char>,
-            zz => List.reverse.go(&2, Char,
-            String.to_list("\"" ++ D2.spell(ps) ++ "\"" ++ Lex.text(w1) ++ ":" ++ Lex.text(w2) ++ D2.g.text(g1) ++
-            Lex.text(w3) ++ D2.g.text(gc) ++ "}"), zz), List.reverse.go(&2, Char, String.to_list(Lex.text(w0)),
-            '{' <> List.append(&2, Char, w, acc)), List.append(&2, Char, w0, '{' <> List.append(&2, Char, w, acc)),
-            text_rc(w0, "", '{' <> List.append(&2, Char, w, acc))), Equal.trans(List<&2, Char>, List.reverse.go(&2,
-            Char,
-            String.to_list("\"" ++ D2.spell(ps) ++ "\"" ++ Lex.text(w1) ++ ":" ++ Lex.text(w2) ++ D2.g.text(g1) ++
-            Lex.text(w3) ++ D2.g.text(gc) ++ "}"), List.append(&2, Char, w0, '{' <> List.append(&2, Char, w, acc))),
-            List.reverse.go(&2, Char,
-            String.to_list(D2.spell(ps) ++ "\"" ++ Lex.text(w1) ++ ":" ++ Lex.text(w2) ++ D2.g.text(g1) ++
-            Lex.text(w3) ++ D2.g.text(gc) ++ "}"), '"' <> List.append(&2, Char, w0, '{' <> List.append(&2, Char, w,
-            acc))), '}' <> List.reverse.go(&2, Char, String.to_list(D2.g.text(gc)), List.append(&2, Char, w3,
-            List.reverse.go(&2, Char, String.to_list(D2.g.text(g1)), List.append(&2, Char, w2, ':' <> List.append(&2,
-            Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0,
-            '{' <> List.append(&2, Char, w, acc)))))))), {==}, Equal.trans(List<&2, Char>, List.reverse.go(&2, Char,
-            String.to_list(D2.spell(ps) ++ "\"" ++ Lex.text(w1) ++ ":" ++ Lex.text(w2) ++ D2.g.text(g1) ++
-            Lex.text(w3) ++ D2.g.text(gc) ++ "}"), '"' <> List.append(&2, Char, w0, '{' <> List.append(&2, Char, w,
-            acc))), List.reverse.go(&2, Char,
-            String.to_list("\"" ++ Lex.text(w1) ++ ":" ++ Lex.text(w2) ++ D2.g.text(g1) ++ Lex.text(w3) ++
-            D2.g.text(gc) ++ "}"), List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2,
-            Char, w0, '{' <> List.append(&2, Char, w, acc)))), '}' <> List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(gc)), List.append(&2, Char, w3, List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(g1)), List.append(&2, Char, w2, ':' <> List.append(&2, Char, w1,
-            '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0,
-            '{' <> List.append(&2, Char, w, acc)))))))), srev_app(D2.spell(ps),
-            "\"" ++ Lex.text(w1) ++ ":" ++ Lex.text(w2) ++ D2.g.text(g1) ++ Lex.text(w3) ++ D2.g.text(gc) ++ "}",
-            '"' <> List.append(&2, Char, w0, '{' <> List.append(&2, Char, w, acc))), Equal.trans(List<&2, Char>,
-            List.reverse.go(&2, Char,
-            String.to_list("\"" ++ Lex.text(w1) ++ ":" ++ Lex.text(w2) ++ D2.g.text(g1) ++ Lex.text(w3) ++
-            D2.g.text(gc) ++ "}"), List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2,
-            Char, w0, '{' <> List.append(&2, Char, w, acc)))), List.reverse.go(&2, Char,
-            String.to_list(Lex.text(w1) ++ ":" ++ Lex.text(w2) ++ D2.g.text(g1) ++ Lex.text(w3) ++ D2.g.text(gc) ++
-            "}"), '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0,
-            '{' <> List.append(&2, Char, w, acc)))), '}' <> List.reverse.go(&2, Char, String.to_list(D2.g.text(gc)),
-            List.append(&2, Char, w3, List.reverse.go(&2, Char, String.to_list(D2.g.text(g1)), List.append(&2, Char,
-            w2, ':' <> List.append(&2, Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)),
-            '"' <> List.append(&2, Char, w0, '{' <> List.append(&2, Char, w, acc)))))))), {==}, Equal.trans(List<&2,
-            Char>, List.reverse.go(&2, Char,
-            String.to_list(Lex.text(w1) ++ ":" ++ Lex.text(w2) ++ D2.g.text(g1) ++ Lex.text(w3) ++ D2.g.text(gc) ++
-            "}"), '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0,
-            '{' <> List.append(&2, Char, w, acc)))), List.reverse.go(&2, Char,
-            String.to_list(":" ++ Lex.text(w2) ++ D2.g.text(g1) ++ Lex.text(w3) ++ D2.g.text(gc) ++ "}"),
-            List.reverse.go(&2, Char, String.to_list(Lex.text(w1)), '"' <> List.reverse.go(&2, Char,
-            String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0, '{' <> List.append(&2, Char, w, acc))))),
-            '}' <> List.reverse.go(&2, Char, String.to_list(D2.g.text(gc)), List.append(&2, Char, w3,
-            List.reverse.go(&2, Char, String.to_list(D2.g.text(g1)), List.append(&2, Char, w2, ':' <> List.append(&2,
-            Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0,
-            '{' <> List.append(&2, Char, w, acc)))))))), srev_app(Lex.text(w1),
-            ":" ++ Lex.text(w2) ++ D2.g.text(g1) ++ Lex.text(w3) ++ D2.g.text(gc) ++ "}",
-            '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0,
-            '{' <> List.append(&2, Char, w, acc)))), Equal.trans(List<&2, Char>, List.reverse.go(&2, Char,
-            String.to_list(":" ++ Lex.text(w2) ++ D2.g.text(g1) ++ Lex.text(w3) ++ D2.g.text(gc) ++ "}"),
-            List.reverse.go(&2, Char, String.to_list(Lex.text(w1)), '"' <> List.reverse.go(&2, Char,
-            String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0, '{' <> List.append(&2, Char, w, acc))))),
-            List.reverse.go(&2, Char,
-            String.to_list(":" ++ Lex.text(w2) ++ D2.g.text(g1) ++ Lex.text(w3) ++ D2.g.text(gc) ++ "}"),
-            List.append(&2, Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)),
-            '"' <> List.append(&2, Char, w0, '{' <> List.append(&2, Char, w, acc))))), '}' <> List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(gc)), List.append(&2, Char, w3, List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(g1)), List.append(&2, Char, w2, ':' <> List.append(&2, Char, w1,
-            '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0,
-            '{' <> List.append(&2, Char, w, acc)))))))), Equal.cong(List<&2, Char>, List<&2, Char>,
-            zz => List.reverse.go(&2, Char,
-            String.to_list(":" ++ Lex.text(w2) ++ D2.g.text(g1) ++ Lex.text(w3) ++ D2.g.text(gc) ++ "}"), zz),
-            List.reverse.go(&2, Char, String.to_list(Lex.text(w1)), '"' <> List.reverse.go(&2, Char,
-            String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0, '{' <> List.append(&2, Char, w, acc)))),
-            List.append(&2, Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)),
-            '"' <> List.append(&2, Char, w0, '{' <> List.append(&2, Char, w, acc)))), text_rc(w1, "",
-            '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0,
-            '{' <> List.append(&2, Char, w, acc))))), Equal.trans(List<&2, Char>, List.reverse.go(&2, Char,
-            String.to_list(":" ++ Lex.text(w2) ++ D2.g.text(g1) ++ Lex.text(w3) ++ D2.g.text(gc) ++ "}"),
-            List.append(&2, Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)),
-            '"' <> List.append(&2, Char, w0, '{' <> List.append(&2, Char, w, acc))))), List.reverse.go(&2, Char,
-            String.to_list(Lex.text(w2) ++ D2.g.text(g1) ++ Lex.text(w3) ++ D2.g.text(gc) ++ "}"),
-            ':' <> List.append(&2, Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)),
-            '"' <> List.append(&2, Char, w0, '{' <> List.append(&2, Char, w, acc))))), '}' <> List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(gc)), List.append(&2, Char, w3, List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(g1)), List.append(&2, Char, w2, ':' <> List.append(&2, Char, w1,
-            '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0,
-            '{' <> List.append(&2, Char, w, acc)))))))), {==}, Equal.trans(List<&2, Char>, List.reverse.go(&2, Char,
-            String.to_list(Lex.text(w2) ++ D2.g.text(g1) ++ Lex.text(w3) ++ D2.g.text(gc) ++ "}"),
-            ':' <> List.append(&2, Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)),
-            '"' <> List.append(&2, Char, w0, '{' <> List.append(&2, Char, w, acc))))), List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(g1) ++ Lex.text(w3) ++ D2.g.text(gc) ++ "}"), List.reverse.go(&2, Char,
-            String.to_list(Lex.text(w2)), ':' <> List.append(&2, Char, w1, '"' <> List.reverse.go(&2, Char,
-            String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0, '{' <> List.append(&2, Char, w, acc)))))),
-            '}' <> List.reverse.go(&2, Char, String.to_list(D2.g.text(gc)), List.append(&2, Char, w3,
-            List.reverse.go(&2, Char, String.to_list(D2.g.text(g1)), List.append(&2, Char, w2, ':' <> List.append(&2,
-            Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0,
-            '{' <> List.append(&2, Char, w, acc)))))))), srev_app(Lex.text(w2),
-            D2.g.text(g1) ++ Lex.text(w3) ++ D2.g.text(gc) ++ "}", ':' <> List.append(&2, Char, w1,
-            '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0,
-            '{' <> List.append(&2, Char, w, acc))))), Equal.trans(List<&2, Char>, List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(g1) ++ Lex.text(w3) ++ D2.g.text(gc) ++ "}"), List.reverse.go(&2, Char,
-            String.to_list(Lex.text(w2)), ':' <> List.append(&2, Char, w1, '"' <> List.reverse.go(&2, Char,
-            String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0, '{' <> List.append(&2, Char, w, acc)))))),
-            List.reverse.go(&2, Char, String.to_list(D2.g.text(g1) ++ Lex.text(w3) ++ D2.g.text(gc) ++ "}"),
-            List.append(&2, Char, w2, ':' <> List.append(&2, Char, w1, '"' <> List.reverse.go(&2, Char,
-            String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0, '{' <> List.append(&2, Char, w, acc)))))),
-            '}' <> List.reverse.go(&2, Char, String.to_list(D2.g.text(gc)), List.append(&2, Char, w3,
-            List.reverse.go(&2, Char, String.to_list(D2.g.text(g1)), List.append(&2, Char, w2, ':' <> List.append(&2,
-            Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0,
-            '{' <> List.append(&2, Char, w, acc)))))))), Equal.cong(List<&2, Char>, List<&2, Char>,
-            zz => List.reverse.go(&2, Char, String.to_list(D2.g.text(g1) ++ Lex.text(w3) ++ D2.g.text(gc) ++ "}"),
-            zz), List.reverse.go(&2, Char, String.to_list(Lex.text(w2)), ':' <> List.append(&2, Char, w1,
-            '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0,
-            '{' <> List.append(&2, Char, w, acc))))), List.append(&2, Char, w2, ':' <> List.append(&2, Char, w1,
-            '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0,
-            '{' <> List.append(&2, Char, w, acc))))), text_rc(w2, "", ':' <> List.append(&2, Char, w1,
-            '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0,
-            '{' <> List.append(&2, Char, w, acc)))))), Equal.trans(List<&2, Char>, List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(g1) ++ Lex.text(w3) ++ D2.g.text(gc) ++ "}"), List.append(&2, Char, w2,
-            ':' <> List.append(&2, Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)),
-            '"' <> List.append(&2, Char, w0, '{' <> List.append(&2, Char, w, acc)))))), List.reverse.go(&2, Char,
-            String.to_list(Lex.text(w3) ++ D2.g.text(gc) ++ "}"), List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(g1)), List.append(&2, Char, w2, ':' <> List.append(&2, Char, w1,
-            '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0,
-            '{' <> List.append(&2, Char, w, acc))))))), '}' <> List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(gc)), List.append(&2, Char, w3, List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(g1)), List.append(&2, Char, w2, ':' <> List.append(&2, Char, w1,
-            '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0,
-            '{' <> List.append(&2, Char, w, acc)))))))), srev_app(D2.g.text(g1),
-            Lex.text(w3) ++ D2.g.text(gc) ++ "}", List.append(&2, Char, w2, ':' <> List.append(&2, Char, w1,
-            '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0,
-            '{' <> List.append(&2, Char, w, acc)))))), Equal.trans(List<&2, Char>, List.reverse.go(&2, Char,
-            String.to_list(Lex.text(w3) ++ D2.g.text(gc) ++ "}"), List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(g1)), List.append(&2, Char, w2, ':' <> List.append(&2, Char, w1,
-            '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0,
-            '{' <> List.append(&2, Char, w, acc))))))), List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(gc) ++ "}"), List.reverse.go(&2, Char, String.to_list(Lex.text(w3)),
-            List.reverse.go(&2, Char, String.to_list(D2.g.text(g1)), List.append(&2, Char, w2, ':' <> List.append(&2,
-            Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0,
-            '{' <> List.append(&2, Char, w, acc)))))))), '}' <> List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(gc)), List.append(&2, Char, w3, List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(g1)), List.append(&2, Char, w2, ':' <> List.append(&2, Char, w1,
-            '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0,
-            '{' <> List.append(&2, Char, w, acc)))))))), srev_app(Lex.text(w3), D2.g.text(gc) ++ "}",
-            List.reverse.go(&2, Char, String.to_list(D2.g.text(g1)), List.append(&2, Char, w2, ':' <> List.append(&2,
-            Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0,
-            '{' <> List.append(&2, Char, w, acc))))))), Equal.trans(List<&2, Char>, List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(gc) ++ "}"), List.reverse.go(&2, Char, String.to_list(Lex.text(w3)),
-            List.reverse.go(&2, Char, String.to_list(D2.g.text(g1)), List.append(&2, Char, w2, ':' <> List.append(&2,
-            Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0,
-            '{' <> List.append(&2, Char, w, acc)))))))), List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(gc) ++ "}"), List.append(&2, Char, w3, List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(g1)), List.append(&2, Char, w2, ':' <> List.append(&2, Char, w1,
-            '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0,
-            '{' <> List.append(&2, Char, w, acc)))))))), '}' <> List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(gc)), List.append(&2, Char, w3, List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(g1)), List.append(&2, Char, w2, ':' <> List.append(&2, Char, w1,
-            '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0,
-            '{' <> List.append(&2, Char, w, acc)))))))), Equal.cong(List<&2, Char>, List<&2, Char>,
-            zz => List.reverse.go(&2, Char, String.to_list(D2.g.text(gc) ++ "}"), zz), List.reverse.go(&2, Char,
-            String.to_list(Lex.text(w3)), List.reverse.go(&2, Char, String.to_list(D2.g.text(g1)), List.append(&2,
-            Char, w2, ':' <> List.append(&2, Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)),
-            '"' <> List.append(&2, Char, w0, '{' <> List.append(&2, Char, w, acc))))))), List.append(&2, Char, w3,
-            List.reverse.go(&2, Char, String.to_list(D2.g.text(g1)), List.append(&2, Char, w2, ':' <> List.append(&2,
-            Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0,
-            '{' <> List.append(&2, Char, w, acc))))))), text_rc(w3, "", List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(g1)), List.append(&2, Char, w2, ':' <> List.append(&2, Char, w1,
-            '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0,
-            '{' <> List.append(&2, Char, w, acc)))))))), Equal.trans(List<&2, Char>, List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(gc) ++ "}"), List.append(&2, Char, w3, List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(g1)), List.append(&2, Char, w2, ':' <> List.append(&2, Char, w1,
-            '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0,
-            '{' <> List.append(&2, Char, w, acc)))))))), List.reverse.go(&2, Char, String.to_list("}"),
-            List.reverse.go(&2, Char, String.to_list(D2.g.text(gc)), List.append(&2, Char, w3, List.reverse.go(&2,
-            Char, String.to_list(D2.g.text(g1)), List.append(&2, Char, w2, ':' <> List.append(&2, Char, w1,
-            '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0,
-            '{' <> List.append(&2, Char, w, acc))))))))), '}' <> List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(gc)), List.append(&2, Char, w3, List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(g1)), List.append(&2, Char, w2, ':' <> List.append(&2, Char, w1,
-            '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0,
-            '{' <> List.append(&2, Char, w, acc)))))))), srev_app(D2.g.text(gc), "}", List.append(&2, Char, w3,
-            List.reverse.go(&2, Char, String.to_list(D2.g.text(g1)), List.append(&2, Char, w2, ':' <> List.append(&2,
-            Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w0,
-            '{' <> List.append(&2, Char, w, acc)))))))), {==}))))))))))))))))))))))))))))))))))
+          obj_some(V.span.str(x1, x2, U32.is_zero(x2)), List.append(&2, Lex.Tok, M13.tj_r(x3, V.WVal{}), btk(x4,
+            V.WObj{}, rr)), btk(x4, V.WObj{}, rr), rr, fits, acc,
+            +ff => +aa => tt => oo => bld(x3, V.WVal{}, ff, btk(x4, V.WObj{}, rr), aa, M6.stop_l(V.wf(x3), V.wf.go(x4,
+              V.WObj{}), hw), tt, oo),
+            +ff => +aa => tt => oo => bld(x4, V.WObj{}, ff, rr, aa, M6.stop_r(V.wf(x3), V.wf.go(x4, V.WObj{}), hw), tt,
+              oo),
+            take_oo(fits, Lex.TStr{V.span.str(x1, x2, U32.is_zero(x2))} <> Lex.TColon{} <> List.append(&2, Lex.Tok,
+              M13.tj_r(x3, V.WVal{}), btk(x4, V.WObj{}, rr)), acc, Equal.trans(List<&2, Lex.Tok>,
+              M6.dens(M13.rtoks(fits)),
+            btk(V.JObj{V.JBind{x1, x2, x3, x4}}, V.WVal{}, rr), Lex.TOpenObj{} <> Lex.TStr{V.span.str(x1, x2,
+              U32.is_zero(x2))} <> Lex.TColon{} <> List.append(&2, Lex.Tok, M13.tj_r(x3, V.WVal{}), btk(x4, V.WObj{},
+              rr)), ht,
+            obj_toks(M13.tj_r(V.JBind{x1, x2, x3, x4}, V.WObj{}), rr, Lex.TStr{V.span.str(x1, x2,
+              U32.is_zero(x2))} <> Lex.TColon{} <> List.append(&2, Lex.Tok, M13.tj_r(x3, V.WVal{}), btk(x4, V.WObj{},
+              rr)), btoks(x1, x2, x3, x4, Lex.TCloseObj{} <> rr))), ho))
         case V.WArr{}:
           M6.no(bldg(V.WArr{}, fits, rr, acc), hw)
         case V.WObj{}:
@@ -5011,107 +4790,28 @@ def bld(val, sh, fits, rr, acc, hw, ht, ho):
         case V.WVal{}:
           M6.no(bldg(V.WVal{}, fits, rr, acc), hw)
         case V.WArr{}:
-          use_p(bldg(V.WArr{}, fits, rr, acc), fits, rr, acc, ']', take_ca(fits, rr, acc, ht, ho),
-            +w => +f1 => t1 => o1 => a1 => e1 => (w, (D2.GEnd{}, (f1, (t1, (o1, (a1, ({==}, e1))))))))
+          arr_end(rr, fits, acc, take_ca(fits, rr, acc, ht, ho))
         case V.WObj{}:
-          use_p(bldg(V.WObj{}, fits, rr, acc), fits, rr, acc, '}', take_co(fits, rr, acc, ht, ho),
-            +w => +f1 => t1 => o1 => a1 => e1 => (w, (D2.GEnd{}, (f1, (t1, (o1, (a1, ({==}, e1))))))))
+          obj_end(rr, fits, acc, take_co(fits, rr, acc, ht, ho))
     case V.JCons{+x1, +x2}:
       match sh:
         case V.WVal{}:
           M6.no(bldg(V.WVal{}, fits, rr, acc), hw)
         case V.WArr{}:
-          use_p(bldg(V.WArr{}, fits, rr, acc), fits, List.append(&2, Lex.Tok, M13.tj_r(V.JCons{x1, x2}, V.WArr{}),
-            Lex.TCloseArr{} <> rr), acc, ',', take_com(fits, List.append(&2, Lex.Tok, M13.tj_r(V.JCons{x1, x2},
-                V.WArr{}),
-            Lex.TCloseArr{} <> rr), acc, ht, ho), +w => +f1 => t1 => o1 => a1 => e1 => use_bv(bldg(V.WArr{}, fits, rr,
-            acc), f1, List.append(&2, Lex.Tok, ctk(x2), Lex.TCloseArr{} <> rr), ',' <> List.append(&2, Char, w, acc),
-            bld(x1, V.WVal{}, f1, List.append(&2, Lex.Tok, ctk(x2), Lex.TCloseArr{} <> rr), ',' <> List.append(&2,
-            Char, w, acc), M6.stop_l(V.wf(x1), V.wf.go(x2, V.WArr{}), hw), Equal.trans(List<&2, Lex.Tok>,
-                M6.dens(M13.rtoks(f1)),
-            List.append(&2, Lex.Tok, M13.tj_r(V.JCons{x1, x2}, V.WArr{}), Lex.TCloseArr{} <> rr), List.append(&2,
-                Lex.Tok,
-            M13.tj_r(x1, V.WVal{}), List.append(&2, Lex.Tok, ctk(x2), Lex.TCloseArr{} <> rr)), t1, ctoks(x1, x2,
-            Lex.TCloseArr{} <> rr)), o1), +w2 => +g2 => +f2 => t2 => o2 => a2 => k2 => e2 => use_ba(bldg(V.WArr{},
-            fits, rr, acc), f2, rr, List.reverse.go(&2, Char, String.to_list(D2.g.text(g2)), List.append(&2, Char,
-            w2, ',' <> List.append(&2, Char, w, acc))), bld(x2, V.WArr{}, f2, rr, List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(g2)), List.append(&2, Char, w2, ',' <> List.append(&2, Char, w, acc))),
-            M6.stop_r(V.wf(x1), V.wf.go(x2, V.WArr{}), hw), t2, o2),
-            +wb => +gr => +f3 => t3 => o3 => a3 => k3 => e3 => (w, (D2.GNext{Lex.text(w2), g2, Lex.text(wb), gr},
-            (f3, (t3, (o3, (a1, (M6.and2(D1.all_ws(Lex.text(w2)), Bool.and(D2.g.ok(g2, D2.GKVal{}),
-            Bool.and(D1.all_ws(Lex.text(wb)), D2.g.ok(gr, D2.GKArr{}))), aw_text(w2, "", a2, {==}),
-            M6.and2(D2.g.ok(g2, D2.GKVal{}), Bool.and(D1.all_ws(Lex.text(wb)), D2.g.ok(gr, D2.GKArr{})), k2,
-            M6.and2(D1.all_ws(Lex.text(wb)), D2.g.ok(gr, D2.GKArr{}), aw_text(wb, "", a3, {==}), k3))),
-            Equal.trans(List<&2, Char>, M6.fr(fits, acc), M6.fr(f1, ',' <> List.append(&2, Char, w, acc)), M6.fr(f3,
-            ']' <> List.reverse.go(&2, Char,
-            String.to_list("," ++ Lex.text(w2) ++ D2.g.text(g2) ++ Lex.text(wb) ++ D2.g.text(gr)), List.append(&2,
-            Char, w, acc))), e1, Equal.trans(List<&2, Char>, M6.fr(f1, ',' <> List.append(&2, Char, w, acc)), M6.fr(f2,
-            List.reverse.go(&2, Char, String.to_list(D2.g.text(g2)), List.append(&2, Char, w2, ',' <> List.append(&2,
-            Char, w, acc)))), M6.fr(f3, ']' <> List.reverse.go(&2, Char,
-            String.to_list("," ++ Lex.text(w2) ++ D2.g.text(g2) ++ Lex.text(wb) ++ D2.g.text(gr)), List.append(&2,
-            Char, w, acc))), e2, Equal.trans(List<&2, Char>, M6.fr(f2, List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(g2)), List.append(&2, Char, w2, ',' <> List.append(&2, Char, w, acc)))), M6.fr(f3,
-            ']' <> List.reverse.go(&2, Char, String.to_list(D2.g.text(gr)), List.append(&2, Char, wb,
-            List.reverse.go(&2, Char, String.to_list(D2.g.text(g2)), List.append(&2, Char, w2, ',' <> List.append(&2,
-            Char, w, acc)))))), M6.fr(f3, ']' <> List.reverse.go(&2, Char,
-            String.to_list("," ++ Lex.text(w2) ++ D2.g.text(g2) ++ Lex.text(wb) ++ D2.g.text(gr)), List.append(&2,
-            Char, w, acc))), e3, Equal.cong(List<&2, Char>, List<&2, Char>, zz => M6.fr(f3, ']' <> zz),
-            List.reverse.go(&2, Char, String.to_list(D2.g.text(gr)), List.append(&2, Char, wb, List.reverse.go(&2,
-            Char, String.to_list(D2.g.text(g2)), List.append(&2, Char, w2, ',' <> List.append(&2, Char, w, acc))))),
-            List.reverse.go(&2, Char,
-            String.to_list("," ++ Lex.text(w2) ++ D2.g.text(g2) ++ Lex.text(wb) ++ D2.g.text(gr)), List.append(&2,
-            Char, w, acc)), Equal.sym(List<&2, Char>, List.reverse.go(&2, Char,
-            String.to_list("," ++ Lex.text(w2) ++ D2.g.text(g2) ++ Lex.text(wb) ++ D2.g.text(gr)), List.append(&2,
-            Char, w, acc)), List.reverse.go(&2, Char, String.to_list(D2.g.text(gr)), List.append(&2, Char, wb,
-            List.reverse.go(&2, Char, String.to_list(D2.g.text(g2)), List.append(&2, Char, w2, ',' <> List.append(&2,
-            Char, w, acc))))), Equal.trans(List<&2, Char>, List.reverse.go(&2, Char,
-            String.to_list("," ++ Lex.text(w2) ++ D2.g.text(g2) ++ Lex.text(wb) ++ D2.g.text(gr)), List.append(&2,
-            Char, w, acc)), List.reverse.go(&2, Char,
-            String.to_list(Lex.text(w2) ++ D2.g.text(g2) ++ Lex.text(wb) ++ D2.g.text(gr)), ',' <> List.append(&2,
-            Char, w, acc)), List.reverse.go(&2, Char, String.to_list(D2.g.text(gr)), List.append(&2, Char, wb,
-            List.reverse.go(&2, Char, String.to_list(D2.g.text(g2)), List.append(&2, Char, w2, ',' <> List.append(&2,
-            Char, w, acc))))), {==}, Equal.trans(List<&2, Char>, List.reverse.go(&2, Char,
-            String.to_list(Lex.text(w2) ++ D2.g.text(g2) ++ Lex.text(wb) ++ D2.g.text(gr)), ',' <> List.append(&2,
-            Char, w, acc)), List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(g2) ++ Lex.text(wb) ++ D2.g.text(gr)), List.reverse.go(&2, Char,
-            String.to_list(Lex.text(w2)), ',' <> List.append(&2, Char, w, acc))), List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(gr)), List.append(&2, Char, wb, List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(g2)), List.append(&2, Char, w2, ',' <> List.append(&2, Char, w, acc))))),
-            srev_app(Lex.text(w2), D2.g.text(g2) ++ Lex.text(wb) ++ D2.g.text(gr), ',' <> List.append(&2, Char, w,
-            acc)), Equal.trans(List<&2, Char>, List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(g2) ++ Lex.text(wb) ++ D2.g.text(gr)), List.reverse.go(&2, Char,
-            String.to_list(Lex.text(w2)), ',' <> List.append(&2, Char, w, acc))), List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(g2) ++ Lex.text(wb) ++ D2.g.text(gr)), List.append(&2, Char, w2,
-            ',' <> List.append(&2, Char, w, acc))), List.reverse.go(&2, Char, String.to_list(D2.g.text(gr)),
-            List.append(&2, Char, wb, List.reverse.go(&2, Char, String.to_list(D2.g.text(g2)), List.append(&2, Char,
-            w2, ',' <> List.append(&2, Char, w, acc))))), Equal.cong(List<&2, Char>, List<&2, Char>,
-            zz => List.reverse.go(&2, Char, String.to_list(D2.g.text(g2) ++ Lex.text(wb) ++ D2.g.text(gr)), zz),
-            List.reverse.go(&2, Char, String.to_list(Lex.text(w2)), ',' <> List.append(&2, Char, w, acc)),
-            List.append(&2, Char, w2, ',' <> List.append(&2, Char, w, acc)), text_rc(w2, "", ',' <> List.append(&2,
-            Char, w, acc))), Equal.trans(List<&2, Char>, List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(g2) ++ Lex.text(wb) ++ D2.g.text(gr)), List.append(&2, Char, w2,
-            ',' <> List.append(&2, Char, w, acc))), List.reverse.go(&2, Char,
-            String.to_list(Lex.text(wb) ++ D2.g.text(gr)), List.reverse.go(&2, Char, String.to_list(D2.g.text(g2)),
-            List.append(&2, Char, w2, ',' <> List.append(&2, Char, w, acc)))), List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(gr)), List.append(&2, Char, wb, List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(g2)), List.append(&2, Char, w2, ',' <> List.append(&2, Char, w, acc))))),
-            srev_app(D2.g.text(g2), Lex.text(wb) ++ D2.g.text(gr), List.append(&2, Char, w2, ',' <> List.append(&2,
-            Char, w, acc))), Equal.trans(List<&2, Char>, List.reverse.go(&2, Char,
-            String.to_list(Lex.text(wb) ++ D2.g.text(gr)), List.reverse.go(&2, Char, String.to_list(D2.g.text(g2)),
-            List.append(&2, Char, w2, ',' <> List.append(&2, Char, w, acc)))), List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(gr)), List.reverse.go(&2, Char, String.to_list(Lex.text(wb)),
-            List.reverse.go(&2, Char, String.to_list(D2.g.text(g2)), List.append(&2, Char, w2, ',' <> List.append(&2,
-            Char, w, acc))))), List.reverse.go(&2, Char, String.to_list(D2.g.text(gr)), List.append(&2, Char, wb,
-            List.reverse.go(&2, Char, String.to_list(D2.g.text(g2)), List.append(&2, Char, w2, ',' <> List.append(&2,
-            Char, w, acc))))), srev_app(Lex.text(wb), D2.g.text(gr), List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(g2)), List.append(&2, Char, w2, ',' <> List.append(&2, Char, w, acc)))),
-            Equal.cong(List<&2, Char>, List<&2, Char>, zz => List.reverse.go(&2, Char, String.to_list(D2.g.text(gr)),
-            zz), List.reverse.go(&2, Char, String.to_list(Lex.text(wb)), List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(g2)), List.append(&2, Char, w2, ',' <> List.append(&2, Char, w, acc)))),
-            List.append(&2, Char, wb, List.reverse.go(&2, Char, String.to_list(D2.g.text(g2)), List.append(&2, Char,
-            w2, ',' <> List.append(&2, Char, w, acc)))), text_rc(wb, "", List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(g2)), List.append(&2, Char, w2, ',' <> List.append(&2, Char, w,
-            acc)))))))))))))))))))))))))
+          arr_more(List.append(&2, Lex.Tok, M13.tj_r(x1, V.WVal{}), btk(x2, V.WArr{}, rr)), btk(x2, V.WArr{}, rr), rr,
+            fits, acc,
+            +ff => +aa => tt => oo => bld(x1, V.WVal{}, ff, btk(x2, V.WArr{}, rr), aa, M6.stop_l(V.wf(x1), V.wf.go(x2,
+              V.WArr{}), hw), tt, oo),
+            +ff => +aa => tt => oo => bld(x2, V.WArr{}, ff, rr, aa, M6.stop_r(V.wf(x1), V.wf.go(x2, V.WArr{}), hw), tt,
+              oo),
+            take_com(fits, List.append(&2, Lex.Tok, M13.tj_r(x1, V.WVal{}), btk(x2, V.WArr{}, rr)), acc,
+              Equal.trans(List<&2, Lex.Tok>,
+            M6.dens(M13.rtoks(fits)), btk(V.JCons{x1, x2}, V.WArr{}, rr), Lex.TComma{} <> List.append(&2, Lex.Tok,
+              M13.tj_r(x1, V.WVal{}), btk(x2, V.WArr{}, rr)), ht,
+            Equal.cong(List<&2, Lex.Tok>, List<&2, Lex.Tok>, zz => Lex.TComma{} <> zz, List.append(&2, Lex.Tok,
+              M13.tj_r(V.JCons{x1, x2},
+            V.WArr{}), Lex.TCloseArr{} <> rr), List.append(&2, Lex.Tok, M13.tj_r(x1, V.WVal{}), btk(x2, V.WArr{}, rr)),
+              ctoks(x1, x2, Lex.TCloseArr{} <> rr))), ho))
         case V.WObj{}:
           M6.no(bldg(V.WObj{}, fits, rr, acc), hw)
     case V.JPair{+x1, +x2, +x3}:
@@ -5121,293 +4821,25 @@ def bld(val, sh, fits, rr, acc, hw, ht, ho):
         case V.WArr{}:
           M6.no(bldg(V.WArr{}, fits, rr, acc), hw)
         case V.WObj{}:
-          use_p(bldg(V.WObj{}, fits, rr, acc), fits, List.append(&2, Lex.Tok, M13.tj_r(V.JPair{x1, x2, x3}, V.WObj{}),
-            Lex.TCloseObj{} <> rr), acc, ',', take_com(fits, List.append(&2, Lex.Tok, M13.tj_r(V.JPair{x1, x2, x3},
-            V.WObj{}), Lex.TCloseObj{} <> rr), acc, ht, ho), +w => +f1 => t1 => o1 => a1 => e1 => use_s(bldg(V.WObj{},
-            fits, rr, acc), f1, x1, Lex.TColon{} <> List.append(&2, Lex.Tok, M13.tj_r(x2, V.WVal{}), List.append(&2,
-            Lex.Tok, otk(x3), Lex.TCloseObj{} <> rr)), ',' <> List.append(&2, Char, w, acc), take_s(f1, x1,
-            Lex.TColon{} <> List.append(&2, Lex.Tok, M13.tj_r(x2, V.WVal{}), List.append(&2, Lex.Tok, otk(x3),
-            Lex.TCloseObj{} <> rr)), ',' <> List.append(&2, Char, w, acc), Equal.trans(List<&2, Lex.Tok>,
-            M6.dens(M13.rtoks(f1)), List.append(&2, Lex.Tok, M13.tj_r(V.JPair{x1, x2, x3}, V.WObj{}),
-                Lex.TCloseObj{} <> rr),
-            Lex.TStr{x1} <> Lex.TColon{} <> List.append(&2, Lex.Tok, M13.tj_r(x2, V.WVal{}), List.append(&2, Lex.Tok,
-            otk(x3), Lex.TCloseObj{} <> rr)), t1, ptoks(x1, x2, x3, Lex.TCloseObj{} <> rr)), o1),
-            +w4 => +ps => +f2 => t2 => o2 => a2 => okp => _esp => e2 => use_p(bldg(V.WObj{}, fits, rr, acc), f2,
-            List.append(&2, Lex.Tok, M13.tj_r(x2, V.WVal{}), List.append(&2, Lex.Tok, otk(x3), Lex.TCloseObj{} <> rr)),
-            '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w4,
-            ',' <> List.append(&2, Char, w, acc))), ':', take_col(f2, List.append(&2, Lex.Tok, M13.tj_r(x2, V.WVal{}),
-            List.append(&2, Lex.Tok, otk(x3), Lex.TCloseObj{} <> rr)), '"' <> List.reverse.go(&2, Char,
-            String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w4, ',' <> List.append(&2, Char, w, acc))),
-            t2, o2), +w1 => +f3 => t3 => o3 => a3 => e3 => use_bv(bldg(V.WObj{}, fits, rr, acc), f3, List.append(&2,
-            Lex.Tok, otk(x3), Lex.TCloseObj{} <> rr), ':' <> List.append(&2, Char, w1, '"' <> List.reverse.go(&2, Char,
-            String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w4, ',' <> List.append(&2, Char, w, acc)))),
-            bld(x2, V.WVal{}, f3, List.append(&2, Lex.Tok, otk(x3), Lex.TCloseObj{} <> rr), ':' <> List.append(&2,
-            Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w4,
-            ',' <> List.append(&2, Char, w, acc)))), M6.stop_l(V.wf(x2), V.wf.go(x3, V.WObj{}), hw), t3, o3),
-            +w2 => +g2 => +f4 => t4 => o4 => a4 => k4 => e4 => use_bo(bldg(V.WObj{}, fits, rr, acc), f4, rr,
-            List.reverse.go(&2, Char, String.to_list(D2.g.text(g2)), List.append(&2, Char, w2, ':' <> List.append(&2,
-            Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w4,
-            ',' <> List.append(&2, Char, w, acc)))))), bld(x3, V.WObj{}, f4, rr, List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(g2)), List.append(&2, Char, w2, ':' <> List.append(&2, Char, w1,
-            '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w4,
-            ',' <> List.append(&2, Char, w, acc)))))), M6.stop_r(V.wf(x2), V.wf.go(x3, V.WObj{}), hw), t4, o4),
-            +w3 => +gr => +f5 => t5 => o5 => a5 => k5 => e5 => (w, (D2.GNextM{Lex.text(w4), ps, Lex.text(w1),
-            Lex.text(w2), g2, Lex.text(w3), gr}, (f5, (t5, (o5, (a1, (M6.and2(D1.all_ws(Lex.text(w4)),
-            Bool.and(D2.spell_ok(ps), Bool.and(D1.all_ws(Lex.text(w1)), Bool.and(D1.all_ws(Lex.text(w2)),
-            Bool.and(D2.g.ok(g2, D2.GKVal{}), Bool.and(D1.all_ws(Lex.text(w3)), D2.g.ok(gr, D2.GKObj{})))))),
-            aw_text(w4, "", a2, {==}), M6.and2(D2.spell_ok(ps), Bool.and(D1.all_ws(Lex.text(w1)),
-            Bool.and(D1.all_ws(Lex.text(w2)), Bool.and(D2.g.ok(g2, D2.GKVal{}),
-            Bool.and(D1.all_ws(Lex.text(w3)), D2.g.ok(gr, D2.GKObj{}))))), okp, M6.and2(D1.all_ws(Lex.text(w1)),
-            Bool.and(D1.all_ws(Lex.text(w2)), Bool.and(D2.g.ok(g2, D2.GKVal{}),
-            Bool.and(D1.all_ws(Lex.text(w3)), D2.g.ok(gr, D2.GKObj{})))), aw_text(w1, "", a3, {==}),
-            M6.and2(D1.all_ws(Lex.text(w2)), Bool.and(D2.g.ok(g2, D2.GKVal{}), Bool.and(D1.all_ws(Lex.text(w3)),
-            D2.g.ok(gr, D2.GKObj{}))), aw_text(w2, "", a4, {==}), M6.and2(D2.g.ok(g2, D2.GKVal{}),
-            Bool.and(D1.all_ws(Lex.text(w3)), D2.g.ok(gr, D2.GKObj{})), k4, M6.and2(D1.all_ws(Lex.text(w3)),
-            D2.g.ok(gr, D2.GKObj{}), aw_text(w3, "", a5, {==}), k5)))))), Equal.trans(List<&2, Char>, M6.fr(fits,
-            acc), M6.fr(f1, ',' <> List.append(&2, Char, w, acc)), M6.fr(f5, '}' <> List.reverse.go(&2, Char,
-            String.to_list("," ++ Lex.text(w4) ++ "\"" ++ D2.spell(ps) ++ "\"" ++ Lex.text(w1) ++ ":" ++
-            Lex.text(w2) ++ D2.g.text(g2) ++ Lex.text(w3) ++ D2.g.text(gr)), List.append(&2, Char, w, acc))), e1,
-            Equal.trans(List<&2, Char>, M6.fr(f1, ',' <> List.append(&2, Char, w, acc)), M6.fr(f2,
-                '"' <> List.reverse.go(&2,
-            Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w4, ',' <> List.append(&2, Char, w,
-            acc)))), M6.fr(f5, '}' <> List.reverse.go(&2, Char,
-            String.to_list("," ++ Lex.text(w4) ++ "\"" ++ D2.spell(ps) ++ "\"" ++ Lex.text(w1) ++ ":" ++
-            Lex.text(w2) ++ D2.g.text(g2) ++ Lex.text(w3) ++ D2.g.text(gr)), List.append(&2, Char, w, acc))), e2,
-            Equal.trans(List<&2, Char>, M6.fr(f2, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)),
-            '"' <> List.append(&2, Char, w4, ',' <> List.append(&2, Char, w, acc)))), M6.fr(f3, ':' <> List.append(&2,
-            Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w4,
-            ',' <> List.append(&2, Char, w, acc))))), M6.fr(f5, '}' <> List.reverse.go(&2, Char,
-            String.to_list("," ++ Lex.text(w4) ++ "\"" ++ D2.spell(ps) ++ "\"" ++ Lex.text(w1) ++ ":" ++
-            Lex.text(w2) ++ D2.g.text(g2) ++ Lex.text(w3) ++ D2.g.text(gr)), List.append(&2, Char, w, acc))), e3,
-            Equal.trans(List<&2, Char>, M6.fr(f3, ':' <> List.append(&2, Char, w1, '"' <> List.reverse.go(&2, Char,
-            String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w4, ',' <> List.append(&2, Char, w, acc))))),
-            M6.fr(f4, List.reverse.go(&2, Char, String.to_list(D2.g.text(g2)), List.append(&2, Char, w2,
-            ':' <> List.append(&2, Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)),
-            '"' <> List.append(&2, Char, w4, ',' <> List.append(&2, Char, w, acc))))))), M6.fr(f5,
-            '}' <> List.reverse.go(&2, Char,
-            String.to_list("," ++ Lex.text(w4) ++ "\"" ++ D2.spell(ps) ++ "\"" ++ Lex.text(w1) ++ ":" ++
-            Lex.text(w2) ++ D2.g.text(g2) ++ Lex.text(w3) ++ D2.g.text(gr)), List.append(&2, Char, w, acc))), e4,
-            Equal.trans(List<&2, Char>, M6.fr(f4, List.reverse.go(&2, Char, String.to_list(D2.g.text(g2)),
-            List.append(&2, Char, w2, ':' <> List.append(&2, Char, w1, '"' <> List.reverse.go(&2, Char,
-            String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w4, ',' <> List.append(&2, Char, w,
-            acc))))))), M6.fr(f5, '}' <> List.reverse.go(&2, Char, String.to_list(D2.g.text(gr)), List.append(&2, Char,
-            w3, List.reverse.go(&2, Char, String.to_list(D2.g.text(g2)), List.append(&2, Char, w2,
-            ':' <> List.append(&2, Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)),
-            '"' <> List.append(&2, Char, w4, ',' <> List.append(&2, Char, w, acc))))))))), M6.fr(f5,
-            '}' <> List.reverse.go(&2, Char,
-            String.to_list("," ++ Lex.text(w4) ++ "\"" ++ D2.spell(ps) ++ "\"" ++ Lex.text(w1) ++ ":" ++
-            Lex.text(w2) ++ D2.g.text(g2) ++ Lex.text(w3) ++ D2.g.text(gr)), List.append(&2, Char, w, acc))), e5,
-            Equal.cong(List<&2, Char>, List<&2, Char>, zz => M6.fr(f5, '}' <> zz), List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(gr)), List.append(&2, Char, w3, List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(g2)), List.append(&2, Char, w2, ':' <> List.append(&2, Char, w1,
-            '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w4,
-            ',' <> List.append(&2, Char, w, acc)))))))), List.reverse.go(&2, Char,
-            String.to_list("," ++ Lex.text(w4) ++ "\"" ++ D2.spell(ps) ++ "\"" ++ Lex.text(w1) ++ ":" ++
-            Lex.text(w2) ++ D2.g.text(g2) ++ Lex.text(w3) ++ D2.g.text(gr)), List.append(&2, Char, w, acc)),
-            Equal.sym(List<&2, Char>, List.reverse.go(&2, Char,
-            String.to_list("," ++ Lex.text(w4) ++ "\"" ++ D2.spell(ps) ++ "\"" ++ Lex.text(w1) ++ ":" ++
-            Lex.text(w2) ++ D2.g.text(g2) ++ Lex.text(w3) ++ D2.g.text(gr)), List.append(&2, Char, w, acc)),
-            List.reverse.go(&2, Char, String.to_list(D2.g.text(gr)), List.append(&2, Char, w3, List.reverse.go(&2,
-            Char, String.to_list(D2.g.text(g2)), List.append(&2, Char, w2, ':' <> List.append(&2, Char, w1,
-            '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w4,
-            ',' <> List.append(&2, Char, w, acc)))))))), Equal.trans(List<&2, Char>, List.reverse.go(&2, Char,
-            String.to_list("," ++ Lex.text(w4) ++ "\"" ++ D2.spell(ps) ++ "\"" ++ Lex.text(w1) ++ ":" ++
-            Lex.text(w2) ++ D2.g.text(g2) ++ Lex.text(w3) ++ D2.g.text(gr)), List.append(&2, Char, w, acc)),
-            List.reverse.go(&2, Char,
-            String.to_list(Lex.text(w4) ++ "\"" ++ D2.spell(ps) ++ "\"" ++ Lex.text(w1) ++ ":" ++ Lex.text(w2) ++
-            D2.g.text(g2) ++ Lex.text(w3) ++ D2.g.text(gr)), ',' <> List.append(&2, Char, w, acc)),
-            List.reverse.go(&2, Char, String.to_list(D2.g.text(gr)), List.append(&2, Char, w3, List.reverse.go(&2,
-            Char, String.to_list(D2.g.text(g2)), List.append(&2, Char, w2, ':' <> List.append(&2, Char, w1,
-            '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w4,
-            ',' <> List.append(&2, Char, w, acc)))))))), {==}, Equal.trans(List<&2, Char>, List.reverse.go(&2, Char,
-            String.to_list(Lex.text(w4) ++ "\"" ++ D2.spell(ps) ++ "\"" ++ Lex.text(w1) ++ ":" ++ Lex.text(w2) ++
-            D2.g.text(g2) ++ Lex.text(w3) ++ D2.g.text(gr)), ',' <> List.append(&2, Char, w, acc)),
-            List.reverse.go(&2, Char,
-            String.to_list("\"" ++ D2.spell(ps) ++ "\"" ++ Lex.text(w1) ++ ":" ++ Lex.text(w2) ++ D2.g.text(g2) ++
-            Lex.text(w3) ++ D2.g.text(gr)), List.reverse.go(&2, Char, String.to_list(Lex.text(w4)),
-            ',' <> List.append(&2, Char, w, acc))), List.reverse.go(&2, Char, String.to_list(D2.g.text(gr)),
-            List.append(&2, Char, w3, List.reverse.go(&2, Char, String.to_list(D2.g.text(g2)), List.append(&2, Char,
-            w2, ':' <> List.append(&2, Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)),
-            '"' <> List.append(&2, Char, w4, ',' <> List.append(&2, Char, w, acc)))))))), srev_app(Lex.text(w4),
-            "\"" ++ D2.spell(ps) ++ "\"" ++ Lex.text(w1) ++ ":" ++ Lex.text(w2) ++ D2.g.text(g2) ++ Lex.text(w3) ++
-            D2.g.text(gr), ',' <> List.append(&2, Char, w, acc)), Equal.trans(List<&2, Char>, List.reverse.go(&2,
-            Char,
-            String.to_list("\"" ++ D2.spell(ps) ++ "\"" ++ Lex.text(w1) ++ ":" ++ Lex.text(w2) ++ D2.g.text(g2) ++
-            Lex.text(w3) ++ D2.g.text(gr)), List.reverse.go(&2, Char, String.to_list(Lex.text(w4)),
-            ',' <> List.append(&2, Char, w, acc))), List.reverse.go(&2, Char,
-            String.to_list("\"" ++ D2.spell(ps) ++ "\"" ++ Lex.text(w1) ++ ":" ++ Lex.text(w2) ++ D2.g.text(g2) ++
-            Lex.text(w3) ++ D2.g.text(gr)), List.append(&2, Char, w4, ',' <> List.append(&2, Char, w, acc))),
-            List.reverse.go(&2, Char, String.to_list(D2.g.text(gr)), List.append(&2, Char, w3, List.reverse.go(&2,
-            Char, String.to_list(D2.g.text(g2)), List.append(&2, Char, w2, ':' <> List.append(&2, Char, w1,
-            '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w4,
-            ',' <> List.append(&2, Char, w, acc)))))))), Equal.cong(List<&2, Char>, List<&2, Char>,
-            zz => List.reverse.go(&2, Char,
-            String.to_list("\"" ++ D2.spell(ps) ++ "\"" ++ Lex.text(w1) ++ ":" ++ Lex.text(w2) ++ D2.g.text(g2) ++
-            Lex.text(w3) ++ D2.g.text(gr)), zz), List.reverse.go(&2, Char, String.to_list(Lex.text(w4)),
-            ',' <> List.append(&2, Char, w, acc)), List.append(&2, Char, w4, ',' <> List.append(&2, Char, w, acc)),
-            text_rc(w4, "", ',' <> List.append(&2, Char, w, acc))), Equal.trans(List<&2, Char>, List.reverse.go(&2,
-            Char,
-            String.to_list("\"" ++ D2.spell(ps) ++ "\"" ++ Lex.text(w1) ++ ":" ++ Lex.text(w2) ++ D2.g.text(g2) ++
-            Lex.text(w3) ++ D2.g.text(gr)), List.append(&2, Char, w4, ',' <> List.append(&2, Char, w, acc))),
-            List.reverse.go(&2, Char,
-            String.to_list(D2.spell(ps) ++ "\"" ++ Lex.text(w1) ++ ":" ++ Lex.text(w2) ++ D2.g.text(g2) ++
-            Lex.text(w3) ++ D2.g.text(gr)), '"' <> List.append(&2, Char, w4, ',' <> List.append(&2, Char, w, acc))),
-            List.reverse.go(&2, Char, String.to_list(D2.g.text(gr)), List.append(&2, Char, w3, List.reverse.go(&2,
-            Char, String.to_list(D2.g.text(g2)), List.append(&2, Char, w2, ':' <> List.append(&2, Char, w1,
-            '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w4,
-            ',' <> List.append(&2, Char, w, acc)))))))), {==}, Equal.trans(List<&2, Char>, List.reverse.go(&2, Char,
-            String.to_list(D2.spell(ps) ++ "\"" ++ Lex.text(w1) ++ ":" ++ Lex.text(w2) ++ D2.g.text(g2) ++
-            Lex.text(w3) ++ D2.g.text(gr)), '"' <> List.append(&2, Char, w4, ',' <> List.append(&2, Char, w, acc))),
-            List.reverse.go(&2, Char,
-            String.to_list("\"" ++ Lex.text(w1) ++ ":" ++ Lex.text(w2) ++ D2.g.text(g2) ++ Lex.text(w3) ++
-            D2.g.text(gr)), List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char,
-            w4, ',' <> List.append(&2, Char, w, acc)))), List.reverse.go(&2, Char, String.to_list(D2.g.text(gr)),
-            List.append(&2, Char, w3, List.reverse.go(&2, Char, String.to_list(D2.g.text(g2)), List.append(&2, Char,
-            w2, ':' <> List.append(&2, Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)),
-            '"' <> List.append(&2, Char, w4, ',' <> List.append(&2, Char, w, acc)))))))), srev_app(D2.spell(ps),
-            "\"" ++ Lex.text(w1) ++ ":" ++ Lex.text(w2) ++ D2.g.text(g2) ++ Lex.text(w3) ++ D2.g.text(gr),
-            '"' <> List.append(&2, Char, w4, ',' <> List.append(&2, Char, w, acc))), Equal.trans(List<&2, Char>,
-            List.reverse.go(&2, Char,
-            String.to_list("\"" ++ Lex.text(w1) ++ ":" ++ Lex.text(w2) ++ D2.g.text(g2) ++ Lex.text(w3) ++
-            D2.g.text(gr)), List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char,
-            w4, ',' <> List.append(&2, Char, w, acc)))), List.reverse.go(&2, Char,
-            String.to_list(Lex.text(w1) ++ ":" ++ Lex.text(w2) ++ D2.g.text(g2) ++ Lex.text(w3) ++ D2.g.text(gr)),
-            '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w4,
-            ',' <> List.append(&2, Char, w, acc)))), List.reverse.go(&2, Char, String.to_list(D2.g.text(gr)),
-            List.append(&2, Char, w3, List.reverse.go(&2, Char, String.to_list(D2.g.text(g2)), List.append(&2, Char,
-            w2, ':' <> List.append(&2, Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)),
-            '"' <> List.append(&2, Char, w4, ',' <> List.append(&2, Char, w, acc)))))))), {==}, Equal.trans(List<&2,
-            Char>, List.reverse.go(&2, Char,
-            String.to_list(Lex.text(w1) ++ ":" ++ Lex.text(w2) ++ D2.g.text(g2) ++ Lex.text(w3) ++ D2.g.text(gr)),
-            '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w4,
-            ',' <> List.append(&2, Char, w, acc)))), List.reverse.go(&2, Char,
-            String.to_list(":" ++ Lex.text(w2) ++ D2.g.text(g2) ++ Lex.text(w3) ++ D2.g.text(gr)),
-            List.reverse.go(&2, Char, String.to_list(Lex.text(w1)), '"' <> List.reverse.go(&2, Char,
-            String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w4, ',' <> List.append(&2, Char, w, acc))))),
-            List.reverse.go(&2, Char, String.to_list(D2.g.text(gr)), List.append(&2, Char, w3, List.reverse.go(&2,
-            Char, String.to_list(D2.g.text(g2)), List.append(&2, Char, w2, ':' <> List.append(&2, Char, w1,
-            '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w4,
-            ',' <> List.append(&2, Char, w, acc)))))))), srev_app(Lex.text(w1),
-            ":" ++ Lex.text(w2) ++ D2.g.text(g2) ++ Lex.text(w3) ++ D2.g.text(gr), '"' <> List.reverse.go(&2, Char,
-            String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w4, ',' <> List.append(&2, Char, w, acc)))),
-            Equal.trans(List<&2, Char>, List.reverse.go(&2, Char,
-            String.to_list(":" ++ Lex.text(w2) ++ D2.g.text(g2) ++ Lex.text(w3) ++ D2.g.text(gr)),
-            List.reverse.go(&2, Char, String.to_list(Lex.text(w1)), '"' <> List.reverse.go(&2, Char,
-            String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w4, ',' <> List.append(&2, Char, w, acc))))),
-            List.reverse.go(&2, Char,
-            String.to_list(":" ++ Lex.text(w2) ++ D2.g.text(g2) ++ Lex.text(w3) ++ D2.g.text(gr)), List.append(&2,
-            Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w4,
-            ',' <> List.append(&2, Char, w, acc))))), List.reverse.go(&2, Char, String.to_list(D2.g.text(gr)),
-            List.append(&2, Char, w3, List.reverse.go(&2, Char, String.to_list(D2.g.text(g2)), List.append(&2, Char,
-            w2, ':' <> List.append(&2, Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)),
-            '"' <> List.append(&2, Char, w4, ',' <> List.append(&2, Char, w, acc)))))))), Equal.cong(List<&2, Char>,
-            List<&2, Char>, zz => List.reverse.go(&2, Char,
-            String.to_list(":" ++ Lex.text(w2) ++ D2.g.text(g2) ++ Lex.text(w3) ++ D2.g.text(gr)), zz),
-            List.reverse.go(&2, Char, String.to_list(Lex.text(w1)), '"' <> List.reverse.go(&2, Char,
-            String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w4, ',' <> List.append(&2, Char, w, acc)))),
-            List.append(&2, Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)),
-            '"' <> List.append(&2, Char, w4, ',' <> List.append(&2, Char, w, acc)))), text_rc(w1, "",
-            '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w4,
-            ',' <> List.append(&2, Char, w, acc))))), Equal.trans(List<&2, Char>, List.reverse.go(&2, Char,
-            String.to_list(":" ++ Lex.text(w2) ++ D2.g.text(g2) ++ Lex.text(w3) ++ D2.g.text(gr)), List.append(&2,
-            Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w4,
-            ',' <> List.append(&2, Char, w, acc))))), List.reverse.go(&2, Char,
-            String.to_list(Lex.text(w2) ++ D2.g.text(g2) ++ Lex.text(w3) ++ D2.g.text(gr)), ':' <> List.append(&2,
-            Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w4,
-            ',' <> List.append(&2, Char, w, acc))))), List.reverse.go(&2, Char, String.to_list(D2.g.text(gr)),
-            List.append(&2, Char, w3, List.reverse.go(&2, Char, String.to_list(D2.g.text(g2)), List.append(&2, Char,
-            w2, ':' <> List.append(&2, Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)),
-            '"' <> List.append(&2, Char, w4, ',' <> List.append(&2, Char, w, acc)))))))), {==}, Equal.trans(List<&2,
-            Char>, List.reverse.go(&2, Char,
-            String.to_list(Lex.text(w2) ++ D2.g.text(g2) ++ Lex.text(w3) ++ D2.g.text(gr)), ':' <> List.append(&2,
-            Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w4,
-            ',' <> List.append(&2, Char, w, acc))))), List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(g2) ++ Lex.text(w3) ++ D2.g.text(gr)), List.reverse.go(&2, Char,
-            String.to_list(Lex.text(w2)), ':' <> List.append(&2, Char, w1, '"' <> List.reverse.go(&2, Char,
-            String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w4, ',' <> List.append(&2, Char, w, acc)))))),
-            List.reverse.go(&2, Char, String.to_list(D2.g.text(gr)), List.append(&2, Char, w3, List.reverse.go(&2,
-            Char, String.to_list(D2.g.text(g2)), List.append(&2, Char, w2, ':' <> List.append(&2, Char, w1,
-            '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w4,
-            ',' <> List.append(&2, Char, w, acc)))))))), srev_app(Lex.text(w2),
-            D2.g.text(g2) ++ Lex.text(w3) ++ D2.g.text(gr), ':' <> List.append(&2, Char, w1,
-            '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w4,
-            ',' <> List.append(&2, Char, w, acc))))), Equal.trans(List<&2, Char>, List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(g2) ++ Lex.text(w3) ++ D2.g.text(gr)), List.reverse.go(&2, Char,
-            String.to_list(Lex.text(w2)), ':' <> List.append(&2, Char, w1, '"' <> List.reverse.go(&2, Char,
-            String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w4, ',' <> List.append(&2, Char, w, acc)))))),
-            List.reverse.go(&2, Char, String.to_list(D2.g.text(g2) ++ Lex.text(w3) ++ D2.g.text(gr)),
-            List.append(&2, Char, w2, ':' <> List.append(&2, Char, w1, '"' <> List.reverse.go(&2, Char,
-            String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w4, ',' <> List.append(&2, Char, w, acc)))))),
-            List.reverse.go(&2, Char, String.to_list(D2.g.text(gr)), List.append(&2, Char, w3, List.reverse.go(&2,
-            Char, String.to_list(D2.g.text(g2)), List.append(&2, Char, w2, ':' <> List.append(&2, Char, w1,
-            '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w4,
-            ',' <> List.append(&2, Char, w, acc)))))))), Equal.cong(List<&2, Char>, List<&2, Char>,
-            zz => List.reverse.go(&2, Char, String.to_list(D2.g.text(g2) ++ Lex.text(w3) ++ D2.g.text(gr)), zz),
-            List.reverse.go(&2, Char, String.to_list(Lex.text(w2)), ':' <> List.append(&2, Char, w1,
-            '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w4,
-            ',' <> List.append(&2, Char, w, acc))))), List.append(&2, Char, w2, ':' <> List.append(&2, Char, w1,
-            '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w4,
-            ',' <> List.append(&2, Char, w, acc))))), text_rc(w2, "", ':' <> List.append(&2, Char, w1,
-            '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w4,
-            ',' <> List.append(&2, Char, w, acc)))))), Equal.trans(List<&2, Char>, List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(g2) ++ Lex.text(w3) ++ D2.g.text(gr)), List.append(&2, Char, w2,
-            ':' <> List.append(&2, Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)),
-            '"' <> List.append(&2, Char, w4, ',' <> List.append(&2, Char, w, acc)))))), List.reverse.go(&2, Char,
-            String.to_list(Lex.text(w3) ++ D2.g.text(gr)), List.reverse.go(&2, Char, String.to_list(D2.g.text(g2)),
-            List.append(&2, Char, w2, ':' <> List.append(&2, Char, w1, '"' <> List.reverse.go(&2, Char,
-            String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w4, ',' <> List.append(&2, Char, w,
-            acc))))))), List.reverse.go(&2, Char, String.to_list(D2.g.text(gr)), List.append(&2, Char, w3,
-            List.reverse.go(&2, Char, String.to_list(D2.g.text(g2)), List.append(&2, Char, w2, ':' <> List.append(&2,
-            Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w4,
-            ',' <> List.append(&2, Char, w, acc)))))))), srev_app(D2.g.text(g2), Lex.text(w3) ++ D2.g.text(gr),
-            List.append(&2, Char, w2, ':' <> List.append(&2, Char, w1, '"' <> List.reverse.go(&2, Char,
-            String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w4, ',' <> List.append(&2, Char, w, acc)))))),
-            Equal.trans(List<&2, Char>, List.reverse.go(&2, Char, String.to_list(Lex.text(w3) ++ D2.g.text(gr)),
-            List.reverse.go(&2, Char, String.to_list(D2.g.text(g2)), List.append(&2, Char, w2, ':' <> List.append(&2,
-            Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w4,
-            ',' <> List.append(&2, Char, w, acc))))))), List.reverse.go(&2, Char, String.to_list(D2.g.text(gr)),
-            List.reverse.go(&2, Char, String.to_list(Lex.text(w3)), List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(g2)), List.append(&2, Char, w2, ':' <> List.append(&2, Char, w1,
-            '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w4,
-            ',' <> List.append(&2, Char, w, acc)))))))), List.reverse.go(&2, Char, String.to_list(D2.g.text(gr)),
-            List.append(&2, Char, w3, List.reverse.go(&2, Char, String.to_list(D2.g.text(g2)), List.append(&2, Char,
-            w2, ':' <> List.append(&2, Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)),
-            '"' <> List.append(&2, Char, w4, ',' <> List.append(&2, Char, w, acc)))))))), srev_app(Lex.text(w3),
-            D2.g.text(gr), List.reverse.go(&2, Char, String.to_list(D2.g.text(g2)), List.append(&2, Char, w2,
-            ':' <> List.append(&2, Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)),
-            '"' <> List.append(&2, Char, w4, ',' <> List.append(&2, Char, w, acc))))))), Equal.cong(List<&2, Char>,
-            List<&2, Char>, zz => List.reverse.go(&2, Char, String.to_list(D2.g.text(gr)), zz), List.reverse.go(&2,
-            Char, String.to_list(Lex.text(w3)), List.reverse.go(&2, Char, String.to_list(D2.g.text(g2)),
-            List.append(&2, Char, w2, ':' <> List.append(&2, Char, w1, '"' <> List.reverse.go(&2, Char,
-            String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w4, ',' <> List.append(&2, Char, w,
-            acc))))))), List.append(&2, Char, w3, List.reverse.go(&2, Char, String.to_list(D2.g.text(g2)),
-            List.append(&2, Char, w2, ':' <> List.append(&2, Char, w1, '"' <> List.reverse.go(&2, Char,
-            String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w4, ',' <> List.append(&2, Char, w,
-            acc))))))), text_rc(w3, "", List.reverse.go(&2, Char, String.to_list(D2.g.text(g2)), List.append(&2,
-            Char, w2, ':' <> List.append(&2, Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)),
-            '"' <> List.append(&2, Char, w4, ',' <> List.append(&2, Char, w, acc))))))))))))))))))))))))))))))))))))))))
+          obj_more(x1, List.append(&2, Lex.Tok, M13.tj_r(x2, V.WVal{}), btk(x3, V.WObj{}, rr)), btk(x3, V.WObj{}, rr),
+            rr, fits, acc,
+            +ff => +aa => tt => oo => bld(x2, V.WVal{}, ff, btk(x3, V.WObj{}, rr), aa, M6.stop_l(V.wf(x2), V.wf.go(x3,
+              V.WObj{}), hw), tt, oo),
+            +ff => +aa => tt => oo => bld(x3, V.WObj{}, ff, rr, aa, M6.stop_r(V.wf(x2), V.wf.go(x3, V.WObj{}), hw), tt,
+              oo),
+            take_com(fits, Lex.TStr{x1} <> Lex.TColon{} <> List.append(&2, Lex.Tok, M13.tj_r(x2, V.WVal{}), btk(x3,
+              V.WObj{}, rr)), acc, Equal.trans(List<&2, Lex.Tok>, M6.dens(M13.rtoks(fits)),
+            btk(V.JPair{x1, x2, x3}, V.WObj{}, rr), Lex.TComma{} <> Lex.TStr{x1} <> Lex.TColon{} <> List.append(&2,
+              Lex.Tok, M13.tj_r(x2, V.WVal{}), btk(x3, V.WObj{}, rr)), ht,
+            Equal.cong(List<&2, Lex.Tok>, List<&2, Lex.Tok>, zz => Lex.TComma{} <> zz, List.append(&2, Lex.Tok,
+              M13.tj_r(V.JPair{x1, x2, x3}, V.WObj{}),
+            Lex.TCloseObj{} <> rr), Lex.TStr{x1} <> Lex.TColon{} <> List.append(&2, Lex.Tok, M13.tj_r(x2, V.WVal{}),
+              btk(x3, V.WObj{}, rr)), ptoks(x1, x2, x3, Lex.TCloseObj{} <> rr))), ho))
     case V.JSpan{+x1, +x2}:
       match sh:
         case V.WVal{}:
-          use_s(bldg(V.WVal{}, fits, rr, acc), fits, V.span.str(x1, x2, U32.is_zero(x2)), rr, acc, take_s(fits,
-            V.span.str(x1, x2, U32.is_zero(x2)), rr, acc, ht, ho),
-            +w => +ps => +f1 => t1 => o1 => a1 => okp => _esp => e1 => (w, (D2.GStr{ps}, (f1, (t1, (o1, (a1, (okp,
-            Equal.trans(List<&2, Char>, M6.fr(fits, acc), M6.fr(f1, '"' <> List.reverse.go(&2, Char,
-            String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w, acc))), M6.fr(f1, List.reverse.go(&2, Char,
-            String.to_list("\"" ++ D2.spell(ps) ++ "\""), List.append(&2, Char, w, acc))), e1, Equal.cong(List<&2,
-            Char>, List<&2, Char>, zz => M6.fr(f1, zz), '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)),
-            '"' <> List.append(&2, Char, w, acc)), List.reverse.go(&2, Char,
-            String.to_list("\"" ++ D2.spell(ps) ++ "\""), List.append(&2, Char, w, acc)), Equal.sym(List<&2, Char>,
-            List.reverse.go(&2, Char, String.to_list("\"" ++ D2.spell(ps) ++ "\""), List.append(&2, Char, w, acc)),
-            '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w, acc)),
-            Equal.trans(List<&2, Char>, List.reverse.go(&2, Char, String.to_list("\"" ++ D2.spell(ps) ++ "\""),
-            List.append(&2, Char, w, acc)), List.reverse.go(&2, Char, String.to_list(D2.spell(ps) ++ "\""),
-            '"' <> List.append(&2, Char, w, acc)), '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)),
-            '"' <> List.append(&2, Char, w, acc)), {==}, Equal.trans(List<&2, Char>, List.reverse.go(&2, Char,
-            String.to_list(D2.spell(ps) ++ "\""), '"' <> List.append(&2, Char, w, acc)), List.reverse.go(&2, Char,
-            String.to_list("\""), List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2,
-            Char, w, acc))), '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2,
-            Char, w, acc)), srev_app(D2.spell(ps), "\"", '"' <> List.append(&2, Char, w, acc)), {==})))))))))))))
+          str_bld(V.span.str(x1, x2, U32.is_zero(x2)), fits, rr, acc, take_s(fits, V.span.str(x1, x2, U32.is_zero(x2)),
+            rr, acc, ht, ho))
         case V.WArr{}:
           M6.no(bldg(V.WArr{}, fits, rr, acc), hw)
         case V.WObj{}:
@@ -5419,275 +4851,23 @@ def bld(val, sh, fits, rr, acc, hw, ht, ho):
         case V.WArr{}:
           M6.no(bldg(V.WArr{}, fits, rr, acc), hw)
         case V.WObj{}:
-          use_p(bldg(V.WObj{}, fits, rr, acc), fits, List.append(&2, Lex.Tok, M13.tj_r(V.JBind{x1, x2, x3, x4},
-              V.WObj{}),
-            Lex.TCloseObj{} <> rr), acc, ',', take_com(fits, List.append(&2, Lex.Tok, M13.tj_r(V.JBind{x1, x2, x3, x4},
-            V.WObj{}), Lex.TCloseObj{} <> rr), acc, ht, ho), +w => +f1 => t1 => o1 => a1 => e1 => use_s(bldg(V.WObj{},
-            fits, rr, acc), f1, V.span.str(x1, x2, U32.is_zero(x2)), Lex.TColon{} <> List.append(&2, Lex.Tok,
-                M13.tj_r(x3,
-            V.WVal{}), List.append(&2, Lex.Tok, otk(x4), Lex.TCloseObj{} <> rr)), ',' <> List.append(&2, Char, w, acc),
-            take_s(f1, V.span.str(x1, x2, U32.is_zero(x2)), Lex.TColon{} <> List.append(&2, Lex.Tok, M13.tj_r(x3,
-            V.WVal{}), List.append(&2, Lex.Tok, otk(x4), Lex.TCloseObj{} <> rr)), ',' <> List.append(&2, Char, w, acc),
-            Equal.trans(List<&2, Lex.Tok>, M6.dens(M13.rtoks(f1)), List.append(&2, Lex.Tok, M13.tj_r(V.JBind{x1, x2,
-                x3, x4},
-            V.WObj{}), Lex.TCloseObj{} <> rr), Lex.TStr{V.span.str(x1, x2,
-            U32.is_zero(x2))} <> Lex.TColon{} <> List.append(&2, Lex.Tok, M13.tj_r(x3, V.WVal{}), List.append(&2,
-                Lex.Tok,
-            otk(x4), Lex.TCloseObj{} <> rr)), t1, btoks(x1, x2, x3, x4, Lex.TCloseObj{} <> rr)), o1),
-            +w4 => +ps => +f2 => t2 => o2 => a2 => okp => _esp => e2 => use_p(bldg(V.WObj{}, fits, rr, acc), f2,
-            List.append(&2, Lex.Tok, M13.tj_r(x3, V.WVal{}), List.append(&2, Lex.Tok, otk(x4), Lex.TCloseObj{} <> rr)),
-            '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w4,
-            ',' <> List.append(&2, Char, w, acc))), ':', take_col(f2, List.append(&2, Lex.Tok, M13.tj_r(x3, V.WVal{}),
-            List.append(&2, Lex.Tok, otk(x4), Lex.TCloseObj{} <> rr)), '"' <> List.reverse.go(&2, Char,
-            String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w4, ',' <> List.append(&2, Char, w, acc))),
-            t2, o2), +w1 => +f3 => t3 => o3 => a3 => e3 => use_bv(bldg(V.WObj{}, fits, rr, acc), f3, List.append(&2,
-            Lex.Tok, otk(x4), Lex.TCloseObj{} <> rr), ':' <> List.append(&2, Char, w1, '"' <> List.reverse.go(&2, Char,
-            String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w4, ',' <> List.append(&2, Char, w, acc)))),
-            bld(x3, V.WVal{}, f3, List.append(&2, Lex.Tok, otk(x4), Lex.TCloseObj{} <> rr), ':' <> List.append(&2,
-            Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w4,
-            ',' <> List.append(&2, Char, w, acc)))), M6.stop_l(V.wf(x3), V.wf.go(x4, V.WObj{}), hw), t3, o3),
-            +w2 => +g2 => +f4 => t4 => o4 => a4 => k4 => e4 => use_bo(bldg(V.WObj{}, fits, rr, acc), f4, rr,
-            List.reverse.go(&2, Char, String.to_list(D2.g.text(g2)), List.append(&2, Char, w2, ':' <> List.append(&2,
-            Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w4,
-            ',' <> List.append(&2, Char, w, acc)))))), bld(x4, V.WObj{}, f4, rr, List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(g2)), List.append(&2, Char, w2, ':' <> List.append(&2, Char, w1,
-            '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w4,
-            ',' <> List.append(&2, Char, w, acc)))))), M6.stop_r(V.wf(x3), V.wf.go(x4, V.WObj{}), hw), t4, o4),
-            +w3 => +gr => +f5 => t5 => o5 => a5 => k5 => e5 => (w, (D2.GNextM{Lex.text(w4), ps, Lex.text(w1),
-            Lex.text(w2), g2, Lex.text(w3), gr}, (f5, (t5, (o5, (a1, (M6.and2(D1.all_ws(Lex.text(w4)),
-            Bool.and(D2.spell_ok(ps), Bool.and(D1.all_ws(Lex.text(w1)), Bool.and(D1.all_ws(Lex.text(w2)),
-            Bool.and(D2.g.ok(g2, D2.GKVal{}), Bool.and(D1.all_ws(Lex.text(w3)), D2.g.ok(gr, D2.GKObj{})))))),
-            aw_text(w4, "", a2, {==}), M6.and2(D2.spell_ok(ps), Bool.and(D1.all_ws(Lex.text(w1)),
-            Bool.and(D1.all_ws(Lex.text(w2)), Bool.and(D2.g.ok(g2, D2.GKVal{}),
-            Bool.and(D1.all_ws(Lex.text(w3)), D2.g.ok(gr, D2.GKObj{}))))), okp, M6.and2(D1.all_ws(Lex.text(w1)),
-            Bool.and(D1.all_ws(Lex.text(w2)), Bool.and(D2.g.ok(g2, D2.GKVal{}),
-            Bool.and(D1.all_ws(Lex.text(w3)), D2.g.ok(gr, D2.GKObj{})))), aw_text(w1, "", a3, {==}),
-            M6.and2(D1.all_ws(Lex.text(w2)), Bool.and(D2.g.ok(g2, D2.GKVal{}), Bool.and(D1.all_ws(Lex.text(w3)),
-            D2.g.ok(gr, D2.GKObj{}))), aw_text(w2, "", a4, {==}), M6.and2(D2.g.ok(g2, D2.GKVal{}),
-            Bool.and(D1.all_ws(Lex.text(w3)), D2.g.ok(gr, D2.GKObj{})), k4, M6.and2(D1.all_ws(Lex.text(w3)),
-            D2.g.ok(gr, D2.GKObj{}), aw_text(w3, "", a5, {==}), k5)))))), Equal.trans(List<&2, Char>, M6.fr(fits,
-            acc), M6.fr(f1, ',' <> List.append(&2, Char, w, acc)), M6.fr(f5, '}' <> List.reverse.go(&2, Char,
-            String.to_list("," ++ Lex.text(w4) ++ "\"" ++ D2.spell(ps) ++ "\"" ++ Lex.text(w1) ++ ":" ++
-            Lex.text(w2) ++ D2.g.text(g2) ++ Lex.text(w3) ++ D2.g.text(gr)), List.append(&2, Char, w, acc))), e1,
-            Equal.trans(List<&2, Char>, M6.fr(f1, ',' <> List.append(&2, Char, w, acc)), M6.fr(f2,
-                '"' <> List.reverse.go(&2,
-            Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w4, ',' <> List.append(&2, Char, w,
-            acc)))), M6.fr(f5, '}' <> List.reverse.go(&2, Char,
-            String.to_list("," ++ Lex.text(w4) ++ "\"" ++ D2.spell(ps) ++ "\"" ++ Lex.text(w1) ++ ":" ++
-            Lex.text(w2) ++ D2.g.text(g2) ++ Lex.text(w3) ++ D2.g.text(gr)), List.append(&2, Char, w, acc))), e2,
-            Equal.trans(List<&2, Char>, M6.fr(f2, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)),
-            '"' <> List.append(&2, Char, w4, ',' <> List.append(&2, Char, w, acc)))), M6.fr(f3, ':' <> List.append(&2,
-            Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w4,
-            ',' <> List.append(&2, Char, w, acc))))), M6.fr(f5, '}' <> List.reverse.go(&2, Char,
-            String.to_list("," ++ Lex.text(w4) ++ "\"" ++ D2.spell(ps) ++ "\"" ++ Lex.text(w1) ++ ":" ++
-            Lex.text(w2) ++ D2.g.text(g2) ++ Lex.text(w3) ++ D2.g.text(gr)), List.append(&2, Char, w, acc))), e3,
-            Equal.trans(List<&2, Char>, M6.fr(f3, ':' <> List.append(&2, Char, w1, '"' <> List.reverse.go(&2, Char,
-            String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w4, ',' <> List.append(&2, Char, w, acc))))),
-            M6.fr(f4, List.reverse.go(&2, Char, String.to_list(D2.g.text(g2)), List.append(&2, Char, w2,
-            ':' <> List.append(&2, Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)),
-            '"' <> List.append(&2, Char, w4, ',' <> List.append(&2, Char, w, acc))))))), M6.fr(f5,
-            '}' <> List.reverse.go(&2, Char,
-            String.to_list("," ++ Lex.text(w4) ++ "\"" ++ D2.spell(ps) ++ "\"" ++ Lex.text(w1) ++ ":" ++
-            Lex.text(w2) ++ D2.g.text(g2) ++ Lex.text(w3) ++ D2.g.text(gr)), List.append(&2, Char, w, acc))), e4,
-            Equal.trans(List<&2, Char>, M6.fr(f4, List.reverse.go(&2, Char, String.to_list(D2.g.text(g2)),
-            List.append(&2, Char, w2, ':' <> List.append(&2, Char, w1, '"' <> List.reverse.go(&2, Char,
-            String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w4, ',' <> List.append(&2, Char, w,
-            acc))))))), M6.fr(f5, '}' <> List.reverse.go(&2, Char, String.to_list(D2.g.text(gr)), List.append(&2, Char,
-            w3, List.reverse.go(&2, Char, String.to_list(D2.g.text(g2)), List.append(&2, Char, w2,
-            ':' <> List.append(&2, Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)),
-            '"' <> List.append(&2, Char, w4, ',' <> List.append(&2, Char, w, acc))))))))), M6.fr(f5,
-            '}' <> List.reverse.go(&2, Char,
-            String.to_list("," ++ Lex.text(w4) ++ "\"" ++ D2.spell(ps) ++ "\"" ++ Lex.text(w1) ++ ":" ++
-            Lex.text(w2) ++ D2.g.text(g2) ++ Lex.text(w3) ++ D2.g.text(gr)), List.append(&2, Char, w, acc))), e5,
-            Equal.cong(List<&2, Char>, List<&2, Char>, zz => M6.fr(f5, '}' <> zz), List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(gr)), List.append(&2, Char, w3, List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(g2)), List.append(&2, Char, w2, ':' <> List.append(&2, Char, w1,
-            '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w4,
-            ',' <> List.append(&2, Char, w, acc)))))))), List.reverse.go(&2, Char,
-            String.to_list("," ++ Lex.text(w4) ++ "\"" ++ D2.spell(ps) ++ "\"" ++ Lex.text(w1) ++ ":" ++
-            Lex.text(w2) ++ D2.g.text(g2) ++ Lex.text(w3) ++ D2.g.text(gr)), List.append(&2, Char, w, acc)),
-            Equal.sym(List<&2, Char>, List.reverse.go(&2, Char,
-            String.to_list("," ++ Lex.text(w4) ++ "\"" ++ D2.spell(ps) ++ "\"" ++ Lex.text(w1) ++ ":" ++
-            Lex.text(w2) ++ D2.g.text(g2) ++ Lex.text(w3) ++ D2.g.text(gr)), List.append(&2, Char, w, acc)),
-            List.reverse.go(&2, Char, String.to_list(D2.g.text(gr)), List.append(&2, Char, w3, List.reverse.go(&2,
-            Char, String.to_list(D2.g.text(g2)), List.append(&2, Char, w2, ':' <> List.append(&2, Char, w1,
-            '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w4,
-            ',' <> List.append(&2, Char, w, acc)))))))), Equal.trans(List<&2, Char>, List.reverse.go(&2, Char,
-            String.to_list("," ++ Lex.text(w4) ++ "\"" ++ D2.spell(ps) ++ "\"" ++ Lex.text(w1) ++ ":" ++
-            Lex.text(w2) ++ D2.g.text(g2) ++ Lex.text(w3) ++ D2.g.text(gr)), List.append(&2, Char, w, acc)),
-            List.reverse.go(&2, Char,
-            String.to_list(Lex.text(w4) ++ "\"" ++ D2.spell(ps) ++ "\"" ++ Lex.text(w1) ++ ":" ++ Lex.text(w2) ++
-            D2.g.text(g2) ++ Lex.text(w3) ++ D2.g.text(gr)), ',' <> List.append(&2, Char, w, acc)),
-            List.reverse.go(&2, Char, String.to_list(D2.g.text(gr)), List.append(&2, Char, w3, List.reverse.go(&2,
-            Char, String.to_list(D2.g.text(g2)), List.append(&2, Char, w2, ':' <> List.append(&2, Char, w1,
-            '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w4,
-            ',' <> List.append(&2, Char, w, acc)))))))), {==}, Equal.trans(List<&2, Char>, List.reverse.go(&2, Char,
-            String.to_list(Lex.text(w4) ++ "\"" ++ D2.spell(ps) ++ "\"" ++ Lex.text(w1) ++ ":" ++ Lex.text(w2) ++
-            D2.g.text(g2) ++ Lex.text(w3) ++ D2.g.text(gr)), ',' <> List.append(&2, Char, w, acc)),
-            List.reverse.go(&2, Char,
-            String.to_list("\"" ++ D2.spell(ps) ++ "\"" ++ Lex.text(w1) ++ ":" ++ Lex.text(w2) ++ D2.g.text(g2) ++
-            Lex.text(w3) ++ D2.g.text(gr)), List.reverse.go(&2, Char, String.to_list(Lex.text(w4)),
-            ',' <> List.append(&2, Char, w, acc))), List.reverse.go(&2, Char, String.to_list(D2.g.text(gr)),
-            List.append(&2, Char, w3, List.reverse.go(&2, Char, String.to_list(D2.g.text(g2)), List.append(&2, Char,
-            w2, ':' <> List.append(&2, Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)),
-            '"' <> List.append(&2, Char, w4, ',' <> List.append(&2, Char, w, acc)))))))), srev_app(Lex.text(w4),
-            "\"" ++ D2.spell(ps) ++ "\"" ++ Lex.text(w1) ++ ":" ++ Lex.text(w2) ++ D2.g.text(g2) ++ Lex.text(w3) ++
-            D2.g.text(gr), ',' <> List.append(&2, Char, w, acc)), Equal.trans(List<&2, Char>, List.reverse.go(&2,
-            Char,
-            String.to_list("\"" ++ D2.spell(ps) ++ "\"" ++ Lex.text(w1) ++ ":" ++ Lex.text(w2) ++ D2.g.text(g2) ++
-            Lex.text(w3) ++ D2.g.text(gr)), List.reverse.go(&2, Char, String.to_list(Lex.text(w4)),
-            ',' <> List.append(&2, Char, w, acc))), List.reverse.go(&2, Char,
-            String.to_list("\"" ++ D2.spell(ps) ++ "\"" ++ Lex.text(w1) ++ ":" ++ Lex.text(w2) ++ D2.g.text(g2) ++
-            Lex.text(w3) ++ D2.g.text(gr)), List.append(&2, Char, w4, ',' <> List.append(&2, Char, w, acc))),
-            List.reverse.go(&2, Char, String.to_list(D2.g.text(gr)), List.append(&2, Char, w3, List.reverse.go(&2,
-            Char, String.to_list(D2.g.text(g2)), List.append(&2, Char, w2, ':' <> List.append(&2, Char, w1,
-            '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w4,
-            ',' <> List.append(&2, Char, w, acc)))))))), Equal.cong(List<&2, Char>, List<&2, Char>,
-            zz => List.reverse.go(&2, Char,
-            String.to_list("\"" ++ D2.spell(ps) ++ "\"" ++ Lex.text(w1) ++ ":" ++ Lex.text(w2) ++ D2.g.text(g2) ++
-            Lex.text(w3) ++ D2.g.text(gr)), zz), List.reverse.go(&2, Char, String.to_list(Lex.text(w4)),
-            ',' <> List.append(&2, Char, w, acc)), List.append(&2, Char, w4, ',' <> List.append(&2, Char, w, acc)),
-            text_rc(w4, "", ',' <> List.append(&2, Char, w, acc))), Equal.trans(List<&2, Char>, List.reverse.go(&2,
-            Char,
-            String.to_list("\"" ++ D2.spell(ps) ++ "\"" ++ Lex.text(w1) ++ ":" ++ Lex.text(w2) ++ D2.g.text(g2) ++
-            Lex.text(w3) ++ D2.g.text(gr)), List.append(&2, Char, w4, ',' <> List.append(&2, Char, w, acc))),
-            List.reverse.go(&2, Char,
-            String.to_list(D2.spell(ps) ++ "\"" ++ Lex.text(w1) ++ ":" ++ Lex.text(w2) ++ D2.g.text(g2) ++
-            Lex.text(w3) ++ D2.g.text(gr)), '"' <> List.append(&2, Char, w4, ',' <> List.append(&2, Char, w, acc))),
-            List.reverse.go(&2, Char, String.to_list(D2.g.text(gr)), List.append(&2, Char, w3, List.reverse.go(&2,
-            Char, String.to_list(D2.g.text(g2)), List.append(&2, Char, w2, ':' <> List.append(&2, Char, w1,
-            '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w4,
-            ',' <> List.append(&2, Char, w, acc)))))))), {==}, Equal.trans(List<&2, Char>, List.reverse.go(&2, Char,
-            String.to_list(D2.spell(ps) ++ "\"" ++ Lex.text(w1) ++ ":" ++ Lex.text(w2) ++ D2.g.text(g2) ++
-            Lex.text(w3) ++ D2.g.text(gr)), '"' <> List.append(&2, Char, w4, ',' <> List.append(&2, Char, w, acc))),
-            List.reverse.go(&2, Char,
-            String.to_list("\"" ++ Lex.text(w1) ++ ":" ++ Lex.text(w2) ++ D2.g.text(g2) ++ Lex.text(w3) ++
-            D2.g.text(gr)), List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char,
-            w4, ',' <> List.append(&2, Char, w, acc)))), List.reverse.go(&2, Char, String.to_list(D2.g.text(gr)),
-            List.append(&2, Char, w3, List.reverse.go(&2, Char, String.to_list(D2.g.text(g2)), List.append(&2, Char,
-            w2, ':' <> List.append(&2, Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)),
-            '"' <> List.append(&2, Char, w4, ',' <> List.append(&2, Char, w, acc)))))))), srev_app(D2.spell(ps),
-            "\"" ++ Lex.text(w1) ++ ":" ++ Lex.text(w2) ++ D2.g.text(g2) ++ Lex.text(w3) ++ D2.g.text(gr),
-            '"' <> List.append(&2, Char, w4, ',' <> List.append(&2, Char, w, acc))), Equal.trans(List<&2, Char>,
-            List.reverse.go(&2, Char,
-            String.to_list("\"" ++ Lex.text(w1) ++ ":" ++ Lex.text(w2) ++ D2.g.text(g2) ++ Lex.text(w3) ++
-            D2.g.text(gr)), List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char,
-            w4, ',' <> List.append(&2, Char, w, acc)))), List.reverse.go(&2, Char,
-            String.to_list(Lex.text(w1) ++ ":" ++ Lex.text(w2) ++ D2.g.text(g2) ++ Lex.text(w3) ++ D2.g.text(gr)),
-            '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w4,
-            ',' <> List.append(&2, Char, w, acc)))), List.reverse.go(&2, Char, String.to_list(D2.g.text(gr)),
-            List.append(&2, Char, w3, List.reverse.go(&2, Char, String.to_list(D2.g.text(g2)), List.append(&2, Char,
-            w2, ':' <> List.append(&2, Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)),
-            '"' <> List.append(&2, Char, w4, ',' <> List.append(&2, Char, w, acc)))))))), {==}, Equal.trans(List<&2,
-            Char>, List.reverse.go(&2, Char,
-            String.to_list(Lex.text(w1) ++ ":" ++ Lex.text(w2) ++ D2.g.text(g2) ++ Lex.text(w3) ++ D2.g.text(gr)),
-            '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w4,
-            ',' <> List.append(&2, Char, w, acc)))), List.reverse.go(&2, Char,
-            String.to_list(":" ++ Lex.text(w2) ++ D2.g.text(g2) ++ Lex.text(w3) ++ D2.g.text(gr)),
-            List.reverse.go(&2, Char, String.to_list(Lex.text(w1)), '"' <> List.reverse.go(&2, Char,
-            String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w4, ',' <> List.append(&2, Char, w, acc))))),
-            List.reverse.go(&2, Char, String.to_list(D2.g.text(gr)), List.append(&2, Char, w3, List.reverse.go(&2,
-            Char, String.to_list(D2.g.text(g2)), List.append(&2, Char, w2, ':' <> List.append(&2, Char, w1,
-            '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w4,
-            ',' <> List.append(&2, Char, w, acc)))))))), srev_app(Lex.text(w1),
-            ":" ++ Lex.text(w2) ++ D2.g.text(g2) ++ Lex.text(w3) ++ D2.g.text(gr), '"' <> List.reverse.go(&2, Char,
-            String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w4, ',' <> List.append(&2, Char, w, acc)))),
-            Equal.trans(List<&2, Char>, List.reverse.go(&2, Char,
-            String.to_list(":" ++ Lex.text(w2) ++ D2.g.text(g2) ++ Lex.text(w3) ++ D2.g.text(gr)),
-            List.reverse.go(&2, Char, String.to_list(Lex.text(w1)), '"' <> List.reverse.go(&2, Char,
-            String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w4, ',' <> List.append(&2, Char, w, acc))))),
-            List.reverse.go(&2, Char,
-            String.to_list(":" ++ Lex.text(w2) ++ D2.g.text(g2) ++ Lex.text(w3) ++ D2.g.text(gr)), List.append(&2,
-            Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w4,
-            ',' <> List.append(&2, Char, w, acc))))), List.reverse.go(&2, Char, String.to_list(D2.g.text(gr)),
-            List.append(&2, Char, w3, List.reverse.go(&2, Char, String.to_list(D2.g.text(g2)), List.append(&2, Char,
-            w2, ':' <> List.append(&2, Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)),
-            '"' <> List.append(&2, Char, w4, ',' <> List.append(&2, Char, w, acc)))))))), Equal.cong(List<&2, Char>,
-            List<&2, Char>, zz => List.reverse.go(&2, Char,
-            String.to_list(":" ++ Lex.text(w2) ++ D2.g.text(g2) ++ Lex.text(w3) ++ D2.g.text(gr)), zz),
-            List.reverse.go(&2, Char, String.to_list(Lex.text(w1)), '"' <> List.reverse.go(&2, Char,
-            String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w4, ',' <> List.append(&2, Char, w, acc)))),
-            List.append(&2, Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)),
-            '"' <> List.append(&2, Char, w4, ',' <> List.append(&2, Char, w, acc)))), text_rc(w1, "",
-            '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w4,
-            ',' <> List.append(&2, Char, w, acc))))), Equal.trans(List<&2, Char>, List.reverse.go(&2, Char,
-            String.to_list(":" ++ Lex.text(w2) ++ D2.g.text(g2) ++ Lex.text(w3) ++ D2.g.text(gr)), List.append(&2,
-            Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w4,
-            ',' <> List.append(&2, Char, w, acc))))), List.reverse.go(&2, Char,
-            String.to_list(Lex.text(w2) ++ D2.g.text(g2) ++ Lex.text(w3) ++ D2.g.text(gr)), ':' <> List.append(&2,
-            Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w4,
-            ',' <> List.append(&2, Char, w, acc))))), List.reverse.go(&2, Char, String.to_list(D2.g.text(gr)),
-            List.append(&2, Char, w3, List.reverse.go(&2, Char, String.to_list(D2.g.text(g2)), List.append(&2, Char,
-            w2, ':' <> List.append(&2, Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)),
-            '"' <> List.append(&2, Char, w4, ',' <> List.append(&2, Char, w, acc)))))))), {==}, Equal.trans(List<&2,
-            Char>, List.reverse.go(&2, Char,
-            String.to_list(Lex.text(w2) ++ D2.g.text(g2) ++ Lex.text(w3) ++ D2.g.text(gr)), ':' <> List.append(&2,
-            Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w4,
-            ',' <> List.append(&2, Char, w, acc))))), List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(g2) ++ Lex.text(w3) ++ D2.g.text(gr)), List.reverse.go(&2, Char,
-            String.to_list(Lex.text(w2)), ':' <> List.append(&2, Char, w1, '"' <> List.reverse.go(&2, Char,
-            String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w4, ',' <> List.append(&2, Char, w, acc)))))),
-            List.reverse.go(&2, Char, String.to_list(D2.g.text(gr)), List.append(&2, Char, w3, List.reverse.go(&2,
-            Char, String.to_list(D2.g.text(g2)), List.append(&2, Char, w2, ':' <> List.append(&2, Char, w1,
-            '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w4,
-            ',' <> List.append(&2, Char, w, acc)))))))), srev_app(Lex.text(w2),
-            D2.g.text(g2) ++ Lex.text(w3) ++ D2.g.text(gr), ':' <> List.append(&2, Char, w1,
-            '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w4,
-            ',' <> List.append(&2, Char, w, acc))))), Equal.trans(List<&2, Char>, List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(g2) ++ Lex.text(w3) ++ D2.g.text(gr)), List.reverse.go(&2, Char,
-            String.to_list(Lex.text(w2)), ':' <> List.append(&2, Char, w1, '"' <> List.reverse.go(&2, Char,
-            String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w4, ',' <> List.append(&2, Char, w, acc)))))),
-            List.reverse.go(&2, Char, String.to_list(D2.g.text(g2) ++ Lex.text(w3) ++ D2.g.text(gr)),
-            List.append(&2, Char, w2, ':' <> List.append(&2, Char, w1, '"' <> List.reverse.go(&2, Char,
-            String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w4, ',' <> List.append(&2, Char, w, acc)))))),
-            List.reverse.go(&2, Char, String.to_list(D2.g.text(gr)), List.append(&2, Char, w3, List.reverse.go(&2,
-            Char, String.to_list(D2.g.text(g2)), List.append(&2, Char, w2, ':' <> List.append(&2, Char, w1,
-            '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w4,
-            ',' <> List.append(&2, Char, w, acc)))))))), Equal.cong(List<&2, Char>, List<&2, Char>,
-            zz => List.reverse.go(&2, Char, String.to_list(D2.g.text(g2) ++ Lex.text(w3) ++ D2.g.text(gr)), zz),
-            List.reverse.go(&2, Char, String.to_list(Lex.text(w2)), ':' <> List.append(&2, Char, w1,
-            '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w4,
-            ',' <> List.append(&2, Char, w, acc))))), List.append(&2, Char, w2, ':' <> List.append(&2, Char, w1,
-            '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w4,
-            ',' <> List.append(&2, Char, w, acc))))), text_rc(w2, "", ':' <> List.append(&2, Char, w1,
-            '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w4,
-            ',' <> List.append(&2, Char, w, acc)))))), Equal.trans(List<&2, Char>, List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(g2) ++ Lex.text(w3) ++ D2.g.text(gr)), List.append(&2, Char, w2,
-            ':' <> List.append(&2, Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)),
-            '"' <> List.append(&2, Char, w4, ',' <> List.append(&2, Char, w, acc)))))), List.reverse.go(&2, Char,
-            String.to_list(Lex.text(w3) ++ D2.g.text(gr)), List.reverse.go(&2, Char, String.to_list(D2.g.text(g2)),
-            List.append(&2, Char, w2, ':' <> List.append(&2, Char, w1, '"' <> List.reverse.go(&2, Char,
-            String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w4, ',' <> List.append(&2, Char, w,
-            acc))))))), List.reverse.go(&2, Char, String.to_list(D2.g.text(gr)), List.append(&2, Char, w3,
-            List.reverse.go(&2, Char, String.to_list(D2.g.text(g2)), List.append(&2, Char, w2, ':' <> List.append(&2,
-            Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w4,
-            ',' <> List.append(&2, Char, w, acc)))))))), srev_app(D2.g.text(g2), Lex.text(w3) ++ D2.g.text(gr),
-            List.append(&2, Char, w2, ':' <> List.append(&2, Char, w1, '"' <> List.reverse.go(&2, Char,
-            String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w4, ',' <> List.append(&2, Char, w, acc)))))),
-            Equal.trans(List<&2, Char>, List.reverse.go(&2, Char, String.to_list(Lex.text(w3) ++ D2.g.text(gr)),
-            List.reverse.go(&2, Char, String.to_list(D2.g.text(g2)), List.append(&2, Char, w2, ':' <> List.append(&2,
-            Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w4,
-            ',' <> List.append(&2, Char, w, acc))))))), List.reverse.go(&2, Char, String.to_list(D2.g.text(gr)),
-            List.reverse.go(&2, Char, String.to_list(Lex.text(w3)), List.reverse.go(&2, Char,
-            String.to_list(D2.g.text(g2)), List.append(&2, Char, w2, ':' <> List.append(&2, Char, w1,
-            '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w4,
-            ',' <> List.append(&2, Char, w, acc)))))))), List.reverse.go(&2, Char, String.to_list(D2.g.text(gr)),
-            List.append(&2, Char, w3, List.reverse.go(&2, Char, String.to_list(D2.g.text(g2)), List.append(&2, Char,
-            w2, ':' <> List.append(&2, Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)),
-            '"' <> List.append(&2, Char, w4, ',' <> List.append(&2, Char, w, acc)))))))), srev_app(Lex.text(w3),
-            D2.g.text(gr), List.reverse.go(&2, Char, String.to_list(D2.g.text(g2)), List.append(&2, Char, w2,
-            ':' <> List.append(&2, Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)),
-            '"' <> List.append(&2, Char, w4, ',' <> List.append(&2, Char, w, acc))))))), Equal.cong(List<&2, Char>,
-            List<&2, Char>, zz => List.reverse.go(&2, Char, String.to_list(D2.g.text(gr)), zz), List.reverse.go(&2,
-            Char, String.to_list(Lex.text(w3)), List.reverse.go(&2, Char, String.to_list(D2.g.text(g2)),
-            List.append(&2, Char, w2, ':' <> List.append(&2, Char, w1, '"' <> List.reverse.go(&2, Char,
-            String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w4, ',' <> List.append(&2, Char, w,
-            acc))))))), List.append(&2, Char, w3, List.reverse.go(&2, Char, String.to_list(D2.g.text(g2)),
-            List.append(&2, Char, w2, ':' <> List.append(&2, Char, w1, '"' <> List.reverse.go(&2, Char,
-            String.to_list(D2.spell(ps)), '"' <> List.append(&2, Char, w4, ',' <> List.append(&2, Char, w,
-            acc))))))), text_rc(w3, "", List.reverse.go(&2, Char, String.to_list(D2.g.text(g2)), List.append(&2,
-            Char, w2, ':' <> List.append(&2, Char, w1, '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(ps)),
-            '"' <> List.append(&2, Char, w4, ',' <> List.append(&2, Char, w, acc))))))))))))))))))))))))))))))))))))))))
+          obj_more(V.span.str(x1, x2, U32.is_zero(x2)), List.append(&2, Lex.Tok, M13.tj_r(x3, V.WVal{}), btk(x4,
+            V.WObj{}, rr)), btk(x4, V.WObj{}, rr), rr, fits, acc,
+            +ff => +aa => tt => oo => bld(x3, V.WVal{}, ff, btk(x4, V.WObj{}, rr), aa, M6.stop_l(V.wf(x3), V.wf.go(x4,
+              V.WObj{}), hw), tt, oo),
+            +ff => +aa => tt => oo => bld(x4, V.WObj{}, ff, rr, aa, M6.stop_r(V.wf(x3), V.wf.go(x4, V.WObj{}), hw), tt,
+              oo),
+            take_com(fits, Lex.TStr{V.span.str(x1, x2, U32.is_zero(x2))} <> Lex.TColon{} <> List.append(&2, Lex.Tok,
+              M13.tj_r(x3, V.WVal{}), btk(x4, V.WObj{}, rr)), acc, Equal.trans(List<&2, Lex.Tok>,
+              M6.dens(M13.rtoks(fits)),
+            btk(V.JBind{x1, x2, x3, x4}, V.WObj{}, rr), Lex.TComma{} <> Lex.TStr{V.span.str(x1, x2,
+              U32.is_zero(x2))} <> Lex.TColon{} <> List.append(&2, Lex.Tok, M13.tj_r(x3, V.WVal{}), btk(x4, V.WObj{},
+              rr)), ht,
+            Equal.cong(List<&2, Lex.Tok>, List<&2, Lex.Tok>, zz => Lex.TComma{} <> zz, List.append(&2, Lex.Tok,
+              M13.tj_r(V.JBind{x1, x2, x3, x4}, V.WObj{}),
+            Lex.TCloseObj{} <> rr), Lex.TStr{V.span.str(x1, x2, U32.is_zero(x2))} <> Lex.TColon{} <> List.append(&2,
+              Lex.Tok, M13.tj_r(x3, V.WVal{}), btk(x4, V.WObj{}, rr)), btoks(x1, x2, x3, x4, Lex.TCloseObj{} <> rr))),
+              ho))
 
 # laws/ParsesExactlyJsonTexts.bend: a text that parses is derived
 

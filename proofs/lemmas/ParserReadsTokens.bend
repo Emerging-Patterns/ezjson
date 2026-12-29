@@ -514,808 +514,226 @@ def pv_bool_r(bb, _bad, _root, _stk):
     case False{}:
       _hr => {==}
 
-# pv for an array cell, by what follows it
+# a value's tokens, a comma and the next cell's
+def comma_r(xs: List<&2, Lex.Tok>, ys: List<&2, Lex.Tok>) -> List<&2, Lex.Tok>:
+  List.append(&2, Lex.Tok, xs, Lex.TComma{} <> ys)
+
+# a member's tokens, a comma and the next cell's
+def pair_r(kk: String, vv: V.Json, rr: V.Json) -> List<&2, Lex.Tok>:
+  Lex.TStr{kk} <> Lex.TColon{} <> comma_r(M4.tj_r(vv, V.WVal{}), M4.tj_r(rr, V.WObj{}))
+
+# the key of a member that names it by its place in the source text
+def key_r(src: String, +nn: U32) -> String:
+  V.span.str(src, nn, U32.is_zero(nn))
+
+# a comma and the next cell's tokens, read after a value whose tokens lead the
+# parser from st to mid
+def pv_comma(
+  +xs: List<&2, Lex.Tok>,
+  +ys: List<&2, Lex.Tok>,
+  +st: Parse.P,
+  +mid: Parse.P,
+  ex: {Parse.run(xs, st) == mid : Parse.P}
+) -> {Parse.run(comma_r(xs, ys), st) == Parse.run(Lex.TComma{} <> ys, mid) : Parse.P}:
+  Equal.trans(Parse.P, Parse.run(comma_r(xs, ys), st),
+    Parse.run(Lex.TComma{} <> ys, Parse.run(xs, st)), Parse.run(Lex.TComma{} <> ys, mid),
+    prun_app(xs, Lex.TComma{} <> ys, st),
+    Equal.cong(Parse.P, Parse.P, zz => Parse.run(Lex.TComma{} <> ys, zz), Parse.run(xs, st), mid, ex))
+
+# pv_r for an array cell before another: et and es say how its tokens are
+# made, and that the array waits for a comma after both
+def pv_cons_r.go(
+  +tl: V.Json,
+  +hd: V.Json,
+  +bad: Bool,
+  +root: Maybe<&2, V.Json>,
+  +stk: List<&2, Parse.Frame>,
+  +acc: V.Json,
+  et: {comma_r(M4.tj_r(hd, V.WVal{}), M4.tj_r(tl, V.WArr{})) == M4.tj_r(V.JCons{hd, tl}, V.WArr{}) : List<&2, Lex.Tok>},
+  es: {aslot(tl) == aslot(V.JCons{hd, tl}) : Parse.Slot},
+  ih_hd: pg_r(hd, V.WVal{}, bad, root, Parse.FArr{acc, Parse.SValue{}} <> stk, V.JNil{}),
+  ih_tl: pg_r(tl, V.WArr{}, bad, root, stk, V.JCons{canon_r(hd, V.WVal{}), acc})
+) -> pg_r(V.JCons{hd, tl}, V.WArr{}, bad, root, stk, acc):
+  +ac = {V.JCons{canon_r(hd, V.WVal{}), acc} : V.Json}
+  +st = {Parse.P{bad, root, Parse.FArr{acc, Parse.SValue{}} <> stk} : Parse.P}
+  +mid = {Parse.P{bad, root, Parse.FArr{ac, Parse.SComma{}} <> stk} : Parse.P}
+  +ys = {M4.tj_r(tl, V.WArr{}) : List<&2, Lex.Tok>}
+  %et : {Parse.run(_, st) ==
+    Parse.P{bad, root, Parse.FArr{rpush_r(tl, ac), aslot(V.JCons{hd, tl})} <> stk} : Parse.P}
+  %es : {Parse.run(comma_r(M4.tj_r(hd, V.WVal{}), ys), st) ==
+    Parse.P{bad, root, Parse.FArr{rpush_r(tl, ac), _} <> stk} : Parse.P}
+  Equal.trans(Parse.P, Parse.run(comma_r(M4.tj_r(hd, V.WVal{}), ys), st),
+    Parse.run(Lex.TComma{} <> ys, mid), Parse.P{bad, root, Parse.FArr{rpush_r(tl, ac), aslot(tl)} <> stk},
+    pv_comma(M4.tj_r(hd, V.WVal{}), ys, st, mid, ih_hd({==})), ih_tl)
+
+# pv_r for an array cell, by what follows it
 law pv_cons_r:
   for tl: V.Json
   for +hd: V.Json
-  for +h: {V.wf.go(V.JCons{hd, tl}, V.WArr{}) == True{} : Bool}
   for +bad: Bool
   for +root: Maybe<&2, V.Json>
   for +stk: List<&2, Parse.Frame>
   for +acc: V.Json
-  for ih_hd: {V.wf.go(hd, V.WVal{}) == True{} : Bool} -> pg_r(hd, V.WVal{}, bad, root, Parse.FArr{acc,
-    Parse.SValue{}} <> stk, V.JNil{})
-  for ih_tl: {V.wf.go(tl, V.WArr{}) == True{} : Bool} -> pg_r(tl, V.WArr{}, bad, root, stk, V.JCons{canon_r(hd,
-    V.WVal{}),
-    acc})
+  for ih_hd: pg_r(hd, V.WVal{}, bad, root, Parse.FArr{acc, Parse.SValue{}} <> stk, V.JNil{})
+  for ih_tl: pg_r(tl, V.WArr{}, bad, root, stk, V.JCons{canon_r(hd, V.WVal{}), acc})
   pg_r(V.JCons{hd, tl}, V.WArr{}, bad, root, stk, acc)
 
-def pv_cons_r(tl, hd, h, bad, root, stk, acc, ih_hd, ih_tl):
+def pv_cons_r(tl, hd, bad, root, stk, acc, ih_hd, ih_tl):
   match tl:
     case V.JNil{}:
-      hd_ok = M2.stop_l(V.wf.go(hd, V.WVal{}), V.wf.go(V.JNil{}, V.WArr{}), h)
-      ih_hd(hd_ok)({==})
+      ih_hd({==})
     case V.JNull{}:
-      hd_ok = M2.stop_l(V.wf.go(hd, V.WVal{}), V.wf.go(V.JNull{}, V.WArr{}), h)
-      tl_ok = M2.stop_r(V.wf.go(hd, V.WVal{}), V.wf.go(V.JNull{}, V.WArr{}), h)
-      Equal.trans(Parse.P, Parse.run(List.append(&2, Lex.Tok, M4.tj_r(hd, V.WVal{}), Lex.TComma{} <> M4.tj_r(V.JNull{},
-        V.WArr{})), Parse.P{bad, root, Parse.FArr{acc, Parse.SValue{}} <> stk}),
-        Parse.run(Lex.TComma{} <> M4.tj_r(V.JNull{}, V.WArr{}), Parse.run(M4.tj_r(hd, V.WVal{}), Parse.P{bad, root,
-        Parse.FArr{acc, Parse.SValue{}} <> stk})), Parse.P{bad, root, Parse.FArr{rpush_r(V.JNull{}, V.JCons{canon_r(hd,
-        V.WVal{}), acc}), aslot(V.JNull{})} <> stk}, prun_app(M4.tj_r(hd, V.WVal{}), Lex.TComma{} <> M4.tj_r(V.JNull{},
-        V.WArr{}), Parse.P{bad, root, Parse.FArr{acc, Parse.SValue{}} <> stk}),
-        Equal.trans(Parse.P, Parse.run(Lex.TComma{} <> M4.tj_r(V.JNull{}, V.WArr{}), Parse.run(M4.tj_r(hd, V.WVal{}),
-          Parse.P{bad, root, Parse.FArr{acc, Parse.SValue{}} <> stk})), Parse.run(Lex.TComma{} <> M4.tj_r(V.JNull{},
-          V.WArr{}), Parse.P{bad, root, Parse.FArr{V.JCons{canon_r(hd, V.WVal{}), acc}, Parse.SComma{}} <> stk}),
-          Parse.P{bad, root, Parse.FArr{rpush_r(V.JNull{}, V.JCons{canon_r(hd, V.WVal{}), acc}),
-            aslot(V.JNull{})} <> stk},
-          Equal.cong(Parse.P, Parse.P, zz => Parse.run(Lex.TComma{} <> M4.tj_r(V.JNull{}, V.WArr{}), zz),
-            Parse.run(M4.tj_r(hd,
-          V.WVal{}), Parse.P{bad, root, Parse.FArr{acc, Parse.SValue{}} <> stk}), Parse.P{bad, root,
-          Parse.FArr{V.JCons{canon_r(hd, V.WVal{}), acc}, Parse.SComma{}} <> stk}, ih_hd(hd_ok)({==})),
-        ih_tl(tl_ok)))
+      pv_cons_r.go(V.JNull{}, hd, bad, root, stk, acc, {==}, {==}, ih_hd, ih_tl)
     case V.JBool{+x1}:
-      hd_ok = M2.stop_l(V.wf.go(hd, V.WVal{}), V.wf.go(V.JBool{x1}, V.WArr{}), h)
-      tl_ok = M2.stop_r(V.wf.go(hd, V.WVal{}), V.wf.go(V.JBool{x1}, V.WArr{}), h)
-      Equal.trans(Parse.P, Parse.run(List.append(&2, Lex.Tok, M4.tj_r(hd, V.WVal{}),
-          Lex.TComma{} <> M4.tj_r(V.JBool{x1},
-        V.WArr{})), Parse.P{bad, root, Parse.FArr{acc, Parse.SValue{}} <> stk}),
-        Parse.run(Lex.TComma{} <> M4.tj_r(V.JBool{x1}, V.WArr{}), Parse.run(M4.tj_r(hd, V.WVal{}), Parse.P{bad, root,
-        Parse.FArr{acc, Parse.SValue{}} <> stk})), Parse.P{bad, root, Parse.FArr{rpush_r(V.JBool{x1},
-          V.JCons{canon_r(hd,
-        V.WVal{}), acc}), aslot(V.JBool{x1})} <> stk}, prun_app(M4.tj_r(hd, V.WVal{}),
-            Lex.TComma{} <> M4.tj_r(V.JBool{x1},
-        V.WArr{}), Parse.P{bad, root, Parse.FArr{acc, Parse.SValue{}} <> stk}),
-        Equal.trans(Parse.P, Parse.run(Lex.TComma{} <> M4.tj_r(V.JBool{x1}, V.WArr{}), Parse.run(M4.tj_r(hd, V.WVal{}),
-          Parse.P{bad, root, Parse.FArr{acc, Parse.SValue{}} <> stk})), Parse.run(Lex.TComma{} <> M4.tj_r(V.JBool{x1},
-          V.WArr{}), Parse.P{bad, root, Parse.FArr{V.JCons{canon_r(hd, V.WVal{}), acc}, Parse.SComma{}} <> stk}),
-          Parse.P{bad, root, Parse.FArr{rpush_r(V.JBool{x1}, V.JCons{canon_r(hd, V.WVal{}), acc}),
-          aslot(V.JBool{x1})} <> stk}, Equal.cong(Parse.P, Parse.P, zz => Parse.run(Lex.TComma{} <> M4.tj_r(V.JBool{x1},
-          V.WArr{}), zz), Parse.run(M4.tj_r(hd, V.WVal{}), Parse.P{bad, root, Parse.FArr{acc, Parse.SValue{}} <> stk}),
-          Parse.P{bad, root, Parse.FArr{V.JCons{canon_r(hd, V.WVal{}), acc}, Parse.SComma{}} <> stk},
-            ih_hd(hd_ok)({==})),
-        ih_tl(tl_ok)))
+      pv_cons_r.go(V.JBool{x1}, hd, bad, root, stk, acc, {==}, {==}, ih_hd, ih_tl)
     case V.JNum{+x1}:
-      hd_ok = M2.stop_l(V.wf.go(hd, V.WVal{}), V.wf.go(V.JNum{x1}, V.WArr{}), h)
-      tl_ok = M2.stop_r(V.wf.go(hd, V.WVal{}), V.wf.go(V.JNum{x1}, V.WArr{}), h)
-      Equal.trans(Parse.P, Parse.run(List.append(&2, Lex.Tok, M4.tj_r(hd, V.WVal{}), Lex.TComma{} <> M4.tj_r(V.JNum{x1},
-        V.WArr{})), Parse.P{bad, root, Parse.FArr{acc, Parse.SValue{}} <> stk}),
-        Parse.run(Lex.TComma{} <> M4.tj_r(V.JNum{x1}, V.WArr{}), Parse.run(M4.tj_r(hd, V.WVal{}), Parse.P{bad, root,
-        Parse.FArr{acc, Parse.SValue{}} <> stk})), Parse.P{bad, root, Parse.FArr{rpush_r(V.JNum{x1}, V.JCons{canon_r(hd,
-        V.WVal{}), acc}), aslot(V.JNum{x1})} <> stk}, prun_app(M4.tj_r(hd, V.WVal{}),
-            Lex.TComma{} <> M4.tj_r(V.JNum{x1},
-        V.WArr{}), Parse.P{bad, root, Parse.FArr{acc, Parse.SValue{}} <> stk}),
-        Equal.trans(Parse.P, Parse.run(Lex.TComma{} <> M4.tj_r(V.JNum{x1}, V.WArr{}), Parse.run(M4.tj_r(hd, V.WVal{}),
-          Parse.P{bad, root, Parse.FArr{acc, Parse.SValue{}} <> stk})), Parse.run(Lex.TComma{} <> M4.tj_r(V.JNum{x1},
-          V.WArr{}), Parse.P{bad, root, Parse.FArr{V.JCons{canon_r(hd, V.WVal{}), acc}, Parse.SComma{}} <> stk}),
-          Parse.P{bad, root, Parse.FArr{rpush_r(V.JNum{x1}, V.JCons{canon_r(hd, V.WVal{}), acc}),
-          aslot(V.JNum{x1})} <> stk}, Equal.cong(Parse.P, Parse.P, zz => Parse.run(Lex.TComma{} <> M4.tj_r(V.JNum{x1},
-          V.WArr{}), zz), Parse.run(M4.tj_r(hd, V.WVal{}), Parse.P{bad, root, Parse.FArr{acc, Parse.SValue{}} <> stk}),
-          Parse.P{bad, root, Parse.FArr{V.JCons{canon_r(hd, V.WVal{}), acc}, Parse.SComma{}} <> stk},
-            ih_hd(hd_ok)({==})),
-        ih_tl(tl_ok)))
+      pv_cons_r.go(V.JNum{x1}, hd, bad, root, stk, acc, {==}, {==}, ih_hd, ih_tl)
     case V.JStr{+x1}:
-      hd_ok = M2.stop_l(V.wf.go(hd, V.WVal{}), V.wf.go(V.JStr{x1}, V.WArr{}), h)
-      tl_ok = M2.stop_r(V.wf.go(hd, V.WVal{}), V.wf.go(V.JStr{x1}, V.WArr{}), h)
-      Equal.trans(Parse.P, Parse.run(List.append(&2, Lex.Tok, M4.tj_r(hd, V.WVal{}), Lex.TComma{} <> M4.tj_r(V.JStr{x1},
-        V.WArr{})), Parse.P{bad, root, Parse.FArr{acc, Parse.SValue{}} <> stk}),
-        Parse.run(Lex.TComma{} <> M4.tj_r(V.JStr{x1}, V.WArr{}), Parse.run(M4.tj_r(hd, V.WVal{}), Parse.P{bad, root,
-        Parse.FArr{acc, Parse.SValue{}} <> stk})), Parse.P{bad, root, Parse.FArr{rpush_r(V.JStr{x1}, V.JCons{canon_r(hd,
-        V.WVal{}), acc}), aslot(V.JStr{x1})} <> stk}, prun_app(M4.tj_r(hd, V.WVal{}),
-            Lex.TComma{} <> M4.tj_r(V.JStr{x1},
-        V.WArr{}), Parse.P{bad, root, Parse.FArr{acc, Parse.SValue{}} <> stk}),
-        Equal.trans(Parse.P, Parse.run(Lex.TComma{} <> M4.tj_r(V.JStr{x1}, V.WArr{}), Parse.run(M4.tj_r(hd, V.WVal{}),
-          Parse.P{bad, root, Parse.FArr{acc, Parse.SValue{}} <> stk})), Parse.run(Lex.TComma{} <> M4.tj_r(V.JStr{x1},
-          V.WArr{}), Parse.P{bad, root, Parse.FArr{V.JCons{canon_r(hd, V.WVal{}), acc}, Parse.SComma{}} <> stk}),
-          Parse.P{bad, root, Parse.FArr{rpush_r(V.JStr{x1}, V.JCons{canon_r(hd, V.WVal{}), acc}),
-          aslot(V.JStr{x1})} <> stk}, Equal.cong(Parse.P, Parse.P, zz => Parse.run(Lex.TComma{} <> M4.tj_r(V.JStr{x1},
-          V.WArr{}), zz), Parse.run(M4.tj_r(hd, V.WVal{}), Parse.P{bad, root, Parse.FArr{acc, Parse.SValue{}} <> stk}),
-          Parse.P{bad, root, Parse.FArr{V.JCons{canon_r(hd, V.WVal{}), acc}, Parse.SComma{}} <> stk},
-            ih_hd(hd_ok)({==})),
-        ih_tl(tl_ok)))
+      pv_cons_r.go(V.JStr{x1}, hd, bad, root, stk, acc, {==}, {==}, ih_hd, ih_tl)
     case V.JArr{+x1}:
-      hd_ok = M2.stop_l(V.wf.go(hd, V.WVal{}), V.wf.go(V.JArr{x1}, V.WArr{}), h)
-      tl_ok = M2.stop_r(V.wf.go(hd, V.WVal{}), V.wf.go(V.JArr{x1}, V.WArr{}), h)
-      Equal.trans(Parse.P, Parse.run(List.append(&2, Lex.Tok, M4.tj_r(hd, V.WVal{}), Lex.TComma{} <> M4.tj_r(V.JArr{x1},
-        V.WArr{})), Parse.P{bad, root, Parse.FArr{acc, Parse.SValue{}} <> stk}),
-        Parse.run(Lex.TComma{} <> M4.tj_r(V.JArr{x1}, V.WArr{}), Parse.run(M4.tj_r(hd, V.WVal{}), Parse.P{bad, root,
-        Parse.FArr{acc, Parse.SValue{}} <> stk})), Parse.P{bad, root, Parse.FArr{rpush_r(V.JArr{x1}, V.JCons{canon_r(hd,
-        V.WVal{}), acc}), aslot(V.JArr{x1})} <> stk}, prun_app(M4.tj_r(hd, V.WVal{}),
-            Lex.TComma{} <> M4.tj_r(V.JArr{x1},
-        V.WArr{}), Parse.P{bad, root, Parse.FArr{acc, Parse.SValue{}} <> stk}),
-        Equal.trans(Parse.P, Parse.run(Lex.TComma{} <> M4.tj_r(V.JArr{x1}, V.WArr{}), Parse.run(M4.tj_r(hd, V.WVal{}),
-          Parse.P{bad, root, Parse.FArr{acc, Parse.SValue{}} <> stk})), Parse.run(Lex.TComma{} <> M4.tj_r(V.JArr{x1},
-          V.WArr{}), Parse.P{bad, root, Parse.FArr{V.JCons{canon_r(hd, V.WVal{}), acc}, Parse.SComma{}} <> stk}),
-          Parse.P{bad, root, Parse.FArr{rpush_r(V.JArr{x1}, V.JCons{canon_r(hd, V.WVal{}), acc}),
-          aslot(V.JArr{x1})} <> stk}, Equal.cong(Parse.P, Parse.P, zz => Parse.run(Lex.TComma{} <> M4.tj_r(V.JArr{x1},
-          V.WArr{}), zz), Parse.run(M4.tj_r(hd, V.WVal{}), Parse.P{bad, root, Parse.FArr{acc, Parse.SValue{}} <> stk}),
-          Parse.P{bad, root, Parse.FArr{V.JCons{canon_r(hd, V.WVal{}), acc}, Parse.SComma{}} <> stk},
-            ih_hd(hd_ok)({==})),
-        ih_tl(tl_ok)))
+      pv_cons_r.go(V.JArr{x1}, hd, bad, root, stk, acc, {==}, {==}, ih_hd, ih_tl)
     case V.JObj{+x1}:
-      hd_ok = M2.stop_l(V.wf.go(hd, V.WVal{}), V.wf.go(V.JObj{x1}, V.WArr{}), h)
-      tl_ok = M2.stop_r(V.wf.go(hd, V.WVal{}), V.wf.go(V.JObj{x1}, V.WArr{}), h)
-      Equal.trans(Parse.P, Parse.run(List.append(&2, Lex.Tok, M4.tj_r(hd, V.WVal{}), Lex.TComma{} <> M4.tj_r(V.JObj{x1},
-        V.WArr{})), Parse.P{bad, root, Parse.FArr{acc, Parse.SValue{}} <> stk}),
-        Parse.run(Lex.TComma{} <> M4.tj_r(V.JObj{x1}, V.WArr{}), Parse.run(M4.tj_r(hd, V.WVal{}), Parse.P{bad, root,
-        Parse.FArr{acc, Parse.SValue{}} <> stk})), Parse.P{bad, root, Parse.FArr{rpush_r(V.JObj{x1}, V.JCons{canon_r(hd,
-        V.WVal{}), acc}), aslot(V.JObj{x1})} <> stk}, prun_app(M4.tj_r(hd, V.WVal{}),
-            Lex.TComma{} <> M4.tj_r(V.JObj{x1},
-        V.WArr{}), Parse.P{bad, root, Parse.FArr{acc, Parse.SValue{}} <> stk}),
-        Equal.trans(Parse.P, Parse.run(Lex.TComma{} <> M4.tj_r(V.JObj{x1}, V.WArr{}), Parse.run(M4.tj_r(hd, V.WVal{}),
-          Parse.P{bad, root, Parse.FArr{acc, Parse.SValue{}} <> stk})), Parse.run(Lex.TComma{} <> M4.tj_r(V.JObj{x1},
-          V.WArr{}), Parse.P{bad, root, Parse.FArr{V.JCons{canon_r(hd, V.WVal{}), acc}, Parse.SComma{}} <> stk}),
-          Parse.P{bad, root, Parse.FArr{rpush_r(V.JObj{x1}, V.JCons{canon_r(hd, V.WVal{}), acc}),
-          aslot(V.JObj{x1})} <> stk}, Equal.cong(Parse.P, Parse.P, zz => Parse.run(Lex.TComma{} <> M4.tj_r(V.JObj{x1},
-          V.WArr{}), zz), Parse.run(M4.tj_r(hd, V.WVal{}), Parse.P{bad, root, Parse.FArr{acc, Parse.SValue{}} <> stk}),
-          Parse.P{bad, root, Parse.FArr{V.JCons{canon_r(hd, V.WVal{}), acc}, Parse.SComma{}} <> stk},
-            ih_hd(hd_ok)({==})),
-        ih_tl(tl_ok)))
+      pv_cons_r.go(V.JObj{x1}, hd, bad, root, stk, acc, {==}, {==}, ih_hd, ih_tl)
     case V.JCons{+x1, +x2}:
-      hd_ok = M2.stop_l(V.wf.go(hd, V.WVal{}), V.wf.go(V.JCons{x1, x2}, V.WArr{}), h)
-      tl_ok = M2.stop_r(V.wf.go(hd, V.WVal{}), V.wf.go(V.JCons{x1, x2}, V.WArr{}), h)
-      Equal.trans(Parse.P, Parse.run(List.append(&2, Lex.Tok, M4.tj_r(hd, V.WVal{}),
-          Lex.TComma{} <> M4.tj_r(V.JCons{x1, x2},
-        V.WArr{})), Parse.P{bad, root, Parse.FArr{acc, Parse.SValue{}} <> stk}),
-        Parse.run(Lex.TComma{} <> M4.tj_r(V.JCons{x1, x2}, V.WArr{}), Parse.run(M4.tj_r(hd, V.WVal{}), Parse.P{bad,
-            root,
-        Parse.FArr{acc, Parse.SValue{}} <> stk})), Parse.P{bad, root, Parse.FArr{rpush_r(V.JCons{x1, x2},
-        V.JCons{canon_r(hd, V.WVal{}), acc}), aslot(V.JCons{x1, x2})} <> stk}, prun_app(M4.tj_r(hd, V.WVal{}),
-        Lex.TComma{} <> M4.tj_r(V.JCons{x1, x2}, V.WArr{}), Parse.P{bad, root, Parse.FArr{acc, Parse.SValue{}} <> stk}),
-        Equal.trans(Parse.P, Parse.run(Lex.TComma{} <> M4.tj_r(V.JCons{x1, x2}, V.WArr{}), Parse.run(M4.tj_r(hd,
-            V.WVal{}),
-          Parse.P{bad, root, Parse.FArr{acc, Parse.SValue{}} <> stk})), Parse.run(Lex.TComma{} <> M4.tj_r(V.JCons{x1,
-              x2},
-          V.WArr{}), Parse.P{bad, root, Parse.FArr{V.JCons{canon_r(hd, V.WVal{}), acc}, Parse.SComma{}} <> stk}),
-          Parse.P{bad, root, Parse.FArr{rpush_r(V.JCons{x1, x2}, V.JCons{canon_r(hd, V.WVal{}), acc}), aslot(V.JCons{x1,
-          x2})} <> stk}, Equal.cong(Parse.P, Parse.P, zz => Parse.run(Lex.TComma{} <> M4.tj_r(V.JCons{x1, x2},
-              V.WArr{}),
-          zz), Parse.run(M4.tj_r(hd, V.WVal{}), Parse.P{bad, root, Parse.FArr{acc, Parse.SValue{}} <> stk}),
-              Parse.P{bad,
-          root, Parse.FArr{V.JCons{canon_r(hd, V.WVal{}), acc}, Parse.SComma{}} <> stk}, ih_hd(hd_ok)({==})),
-        ih_tl(tl_ok)))
+      pv_cons_r.go(V.JCons{x1, x2}, hd, bad, root, stk, acc, {==}, {==}, ih_hd, ih_tl)
     case V.JPair{+x1, +x2, +x3}:
-      hd_ok = M2.stop_l(V.wf.go(hd, V.WVal{}), V.wf.go(V.JPair{x1, x2, x3}, V.WArr{}), h)
-      tl_ok = M2.stop_r(V.wf.go(hd, V.WVal{}), V.wf.go(V.JPair{x1, x2, x3}, V.WArr{}), h)
-      Equal.trans(Parse.P, Parse.run(List.append(&2, Lex.Tok, M4.tj_r(hd, V.WVal{}),
-          Lex.TComma{} <> M4.tj_r(V.JPair{x1, x2,
-        x3},
-        V.WArr{})), Parse.P{bad, root, Parse.FArr{acc, Parse.SValue{}} <> stk}),
-        Parse.run(Lex.TComma{} <> M4.tj_r(V.JPair{x1, x2, x3}, V.WArr{}), Parse.run(M4.tj_r(hd, V.WVal{}), Parse.P{bad,
-            root,
-        Parse.FArr{acc, Parse.SValue{}} <> stk})), Parse.P{bad, root, Parse.FArr{rpush_r(V.JPair{x1, x2, x3},
-        V.JCons{canon_r(hd, V.WVal{}), acc}), aslot(V.JPair{x1, x2, x3})} <> stk}, prun_app(M4.tj_r(hd, V.WVal{}),
-        Lex.TComma{} <> M4.tj_r(V.JPair{x1, x2, x3}, V.WArr{}), Parse.P{bad, root, Parse.FArr{acc,
-          Parse.SValue{}} <> stk}),
-        Equal.trans(Parse.P, Parse.run(Lex.TComma{} <> M4.tj_r(V.JPair{x1, x2, x3}, V.WArr{}), Parse.run(M4.tj_r(hd,
-          V.WVal{}),
-          Parse.P{bad, root, Parse.FArr{acc, Parse.SValue{}} <> stk})), Parse.run(Lex.TComma{} <> M4.tj_r(V.JPair{x1,
-              x2,
-          x3}, V.WArr{}), Parse.P{bad, root, Parse.FArr{V.JCons{canon_r(hd, V.WVal{}), acc}, Parse.SComma{}} <> stk}),
-          Parse.P{bad, root, Parse.FArr{rpush_r(V.JPair{x1, x2, x3}, V.JCons{canon_r(hd, V.WVal{}), acc}),
-          aslot(V.JPair{x1, x2, x3})} <> stk}, Equal.cong(Parse.P, Parse.P,
-          zz => Parse.run(Lex.TComma{} <> M4.tj_r(V.JPair{x1, x2, x3}, V.WArr{}), zz), Parse.run(M4.tj_r(hd, V.WVal{}),
-          Parse.P{bad, root, Parse.FArr{acc, Parse.SValue{}} <> stk}), Parse.P{bad, root, Parse.FArr{V.JCons{canon_r(hd,
-          V.WVal{}), acc}, Parse.SComma{}} <> stk}, ih_hd(hd_ok)({==})),
-        ih_tl(tl_ok)))
+      pv_cons_r.go(V.JPair{x1, x2, x3}, hd, bad, root, stk, acc, {==}, {==}, ih_hd, ih_tl)
     case V.JSpan{+x1, +x2}:
-      hd_ok = M2.stop_l(V.wf.go(hd, V.WVal{}), V.wf.go(V.JSpan{x1, x2}, V.WArr{}), h)
-      tl_ok = M2.stop_r(V.wf.go(hd, V.WVal{}), V.wf.go(V.JSpan{x1, x2}, V.WArr{}), h)
-      Equal.trans(Parse.P, Parse.run(List.append(&2, Lex.Tok, M4.tj_r(hd, V.WVal{}),
-          Lex.TComma{} <> M4.tj_r(V.JSpan{x1, x2},
-        V.WArr{})), Parse.P{bad, root, Parse.FArr{acc, Parse.SValue{}} <> stk}),
-        Parse.run(Lex.TComma{} <> M4.tj_r(V.JSpan{x1, x2}, V.WArr{}), Parse.run(M4.tj_r(hd, V.WVal{}), Parse.P{bad,
-            root,
-        Parse.FArr{acc, Parse.SValue{}} <> stk})), Parse.P{bad, root, Parse.FArr{rpush_r(V.JSpan{x1, x2},
-        V.JCons{canon_r(hd, V.WVal{}), acc}), aslot(V.JSpan{x1, x2})} <> stk}, prun_app(M4.tj_r(hd, V.WVal{}),
-        Lex.TComma{} <> M4.tj_r(V.JSpan{x1, x2}, V.WArr{}), Parse.P{bad, root, Parse.FArr{acc, Parse.SValue{}} <> stk}),
-        Equal.trans(Parse.P, Parse.run(Lex.TComma{} <> M4.tj_r(V.JSpan{x1, x2}, V.WArr{}), Parse.run(M4.tj_r(hd,
-            V.WVal{}),
-          Parse.P{bad, root, Parse.FArr{acc, Parse.SValue{}} <> stk})), Parse.run(Lex.TComma{} <> M4.tj_r(V.JSpan{x1,
-              x2},
-          V.WArr{}), Parse.P{bad, root, Parse.FArr{V.JCons{canon_r(hd, V.WVal{}), acc}, Parse.SComma{}} <> stk}),
-          Parse.P{bad, root, Parse.FArr{rpush_r(V.JSpan{x1, x2}, V.JCons{canon_r(hd, V.WVal{}), acc}), aslot(V.JSpan{x1,
-          x2})} <> stk}, Equal.cong(Parse.P, Parse.P, zz => Parse.run(Lex.TComma{} <> M4.tj_r(V.JSpan{x1, x2},
-              V.WArr{}),
-          zz), Parse.run(M4.tj_r(hd, V.WVal{}), Parse.P{bad, root, Parse.FArr{acc, Parse.SValue{}} <> stk}),
-              Parse.P{bad,
-          root, Parse.FArr{V.JCons{canon_r(hd, V.WVal{}), acc}, Parse.SComma{}} <> stk}, ih_hd(hd_ok)({==})),
-        ih_tl(tl_ok)))
+      pv_cons_r.go(V.JSpan{x1, x2}, hd, bad, root, stk, acc, {==}, {==}, ih_hd, ih_tl)
     case V.JBind{+x1, +x2, +x3, +x4}:
-      hd_ok = M2.stop_l(V.wf.go(hd, V.WVal{}), V.wf.go(V.JBind{x1, x2, x3, x4}, V.WArr{}), h)
-      tl_ok = M2.stop_r(V.wf.go(hd, V.WVal{}), V.wf.go(V.JBind{x1, x2, x3, x4}, V.WArr{}), h)
-      Equal.trans(Parse.P, Parse.run(List.append(&2, Lex.Tok, M4.tj_r(hd, V.WVal{}),
-          Lex.TComma{} <> M4.tj_r(V.JBind{x1, x2,
-        x3,
-        x4}, V.WArr{})), Parse.P{bad, root, Parse.FArr{acc, Parse.SValue{}} <> stk}),
-        Parse.run(Lex.TComma{} <> M4.tj_r(V.JBind{x1, x2, x3, x4}, V.WArr{}), Parse.run(M4.tj_r(hd, V.WVal{}),
-            Parse.P{bad,
-          root,
-        Parse.FArr{acc, Parse.SValue{}} <> stk})), Parse.P{bad, root, Parse.FArr{rpush_r(V.JBind{x1, x2, x3, x4},
-        V.JCons{canon_r(hd, V.WVal{}), acc}), aslot(V.JBind{x1, x2, x3, x4})} <> stk}, prun_app(M4.tj_r(hd, V.WVal{}),
-        Lex.TComma{} <> M4.tj_r(V.JBind{x1, x2, x3, x4}, V.WArr{}), Parse.P{bad, root, Parse.FArr{acc,
-        Parse.SValue{}} <> stk}),
-        Equal.trans(Parse.P, Parse.run(Lex.TComma{} <> M4.tj_r(V.JBind{x1, x2, x3, x4}, V.WArr{}), Parse.run(M4.tj_r(hd,
-          V.WVal{}), Parse.P{bad, root, Parse.FArr{acc, Parse.SValue{}} <> stk})),
-          Parse.run(Lex.TComma{} <> M4.tj_r(V.JBind{x1, x2, x3, x4}, V.WArr{}), Parse.P{bad, root,
-          Parse.FArr{V.JCons{canon_r(hd, V.WVal{}), acc}, Parse.SComma{}} <> stk}), Parse.P{bad, root,
-          Parse.FArr{rpush_r(V.JBind{x1, x2, x3, x4}, V.JCons{canon_r(hd, V.WVal{}), acc}), aslot(V.JBind{x1, x2, x3,
-          x4})} <> stk}, Equal.cong(Parse.P, Parse.P, zz => Parse.run(Lex.TComma{} <> M4.tj_r(V.JBind{x1, x2, x3, x4},
-          V.WArr{}), zz), Parse.run(M4.tj_r(hd, V.WVal{}), Parse.P{bad, root, Parse.FArr{acc, Parse.SValue{}} <> stk}),
-          Parse.P{bad, root, Parse.FArr{V.JCons{canon_r(hd, V.WVal{}), acc}, Parse.SComma{}} <> stk},
-            ih_hd(hd_ok)({==})),
-        ih_tl(tl_ok)))
+      pv_cons_r.go(V.JBind{x1, x2, x3, x4}, hd, bad, root, stk, acc, {==}, {==}, ih_hd, ih_tl)
 
-# pv for an object cell, by what follows it
+# pv_r for a member before another, however the cell keeps its key: et, ep
+# and es say how its tokens are made, which cells it adds, and that the object
+# waits for a comma after both
+def pv_pair_r.go(
+  +cell: V.Json,
+  +rr: V.Json,
+  +kk: String,
+  +vv: V.Json,
+  +bad: Bool,
+  +root: Maybe<&2, V.Json>,
+  +stk: List<&2, Parse.Frame>,
+  +acc: V.Json,
+  et: {pair_r(kk, vv, rr) == M4.tj_r(cell, V.WObj{}) : List<&2, Lex.Tok>},
+  ep: {ppush_r(rr, V.JPair{kk, canon_r(vv, V.WVal{}), acc}) == ppush_r(cell, acc) : V.Json},
+  es: {oslot(rr) == oslot(cell) : Parse.Slot},
+  ih_v: pg_r(vv, V.WVal{}, bad, root, Parse.FObj{acc, Parse.KOwn{kk}, Parse.SValue{}} <> stk, V.JNil{}),
+  ih_r: pg_r(rr, V.WObj{}, bad, root, stk, V.JPair{kk, canon_r(vv, V.WVal{}), acc})
+) -> pg_r(cell, V.WObj{}, bad, root, stk, acc):
+  +ac = {V.JPair{kk, canon_r(vv, V.WVal{}), acc} : V.Json}
+  +st = {Parse.P{bad, root, Parse.FObj{acc, Parse.KOwn{kk}, Parse.SValue{}} <> stk} : Parse.P}
+  +mid = {Parse.P{bad, root, Parse.FObj{ac, Parse.KOwn{""}, Parse.SComma{}} <> stk} : Parse.P}
+  +ys = {M4.tj_r(rr, V.WObj{}) : List<&2, Lex.Tok>}
+  %et : {Parse.run(_, Parse.P{bad, root, Parse.FObj{acc, Parse.KOwn{""}, Parse.SKey{}} <> stk}) ==
+    Parse.P{bad, root, Parse.FObj{ppush_r(cell, acc), Parse.KOwn{""}, oslot(cell)} <> stk} : Parse.P}
+  %ep : {Parse.run(comma_r(M4.tj_r(vv, V.WVal{}), ys), st) ==
+    Parse.P{bad, root, Parse.FObj{_, Parse.KOwn{""}, oslot(cell)} <> stk} : Parse.P}
+  %es : {Parse.run(comma_r(M4.tj_r(vv, V.WVal{}), ys), st) ==
+    Parse.P{bad, root, Parse.FObj{ppush_r(rr, ac), Parse.KOwn{""}, _} <> stk} : Parse.P}
+  Equal.trans(Parse.P, Parse.run(comma_r(M4.tj_r(vv, V.WVal{}), ys), st),
+    Parse.run(Lex.TComma{} <> ys, mid),
+    Parse.P{bad, root, Parse.FObj{ppush_r(rr, ac), Parse.KOwn{""}, oslot(rr)} <> stk},
+    pv_comma(M4.tj_r(vv, V.WVal{}), ys, st, mid, ih_v({==})), ih_r)
+
+# pv_r for an object cell, by what follows it
 law pv_pair_r:
   for rr: V.Json
   for +kk: String
   for +vv: V.Json
-  for +h: {V.wf.go(V.JPair{kk, vv, rr}, V.WObj{}) == True{} : Bool}
   for +bad: Bool
   for +root: Maybe<&2, V.Json>
   for +stk: List<&2, Parse.Frame>
   for +acc: V.Json
-  for ih_v: {V.wf.go(vv, V.WVal{}) == True{} : Bool} -> pg_r(vv, V.WVal{}, bad, root, Parse.FObj{acc,
-    Parse.KOwn{kk}, Parse.SValue{}} <> stk, V.JNil{})
-  for ih_r: {V.wf.go(rr, V.WObj{}) == True{} : Bool} -> pg_r(rr, V.WObj{}, bad, root, stk,
-    V.JPair{kk, canon_r(vv, V.WVal{}), acc})
+  for ih_v: pg_r(vv, V.WVal{}, bad, root, Parse.FObj{acc, Parse.KOwn{kk}, Parse.SValue{}} <> stk, V.JNil{})
+  for ih_r: pg_r(rr, V.WObj{}, bad, root, stk, V.JPair{kk, canon_r(vv, V.WVal{}), acc})
   pg_r(V.JPair{kk, vv, rr}, V.WObj{}, bad, root, stk, acc)
 
-def pv_pair_r(rr, kk, vv, h, bad, root, stk, acc, ih_v, ih_r):
+def pv_pair_r(rr, kk, vv, bad, root, stk, acc, ih_v, ih_r):
   match rr:
     case V.JNil{}:
-      v_ok = M2.stop_l(V.wf.go(vv, V.WVal{}), V.wf.go(V.JNil{}, V.WObj{}), h)
-      ih_v(v_ok)({==})
+      ih_v({==})
     case V.JNull{}:
-      v_ok = M2.stop_l(V.wf.go(vv, V.WVal{}), V.wf.go(V.JNull{}, V.WObj{}), h)
-      r_ok = M2.stop_r(V.wf.go(vv, V.WVal{}), V.wf.go(V.JNull{}, V.WObj{}), h)
-      Equal.trans(Parse.P, Parse.run(List.append(&2, Lex.Tok, M4.tj_r(vv, V.WVal{}), Lex.TComma{} <> M4.tj_r(V.JNull{},
-        V.WObj{})), Parse.P{bad, root, Parse.FObj{acc, Parse.KOwn{kk}, Parse.SValue{}} <> stk}),
-        Parse.run(Lex.TComma{} <> M4.tj_r(V.JNull{}, V.WObj{}), Parse.run(M4.tj_r(vv, V.WVal{}), Parse.P{bad, root,
-        Parse.FObj{acc, Parse.KOwn{kk}, Parse.SValue{}} <> stk})), Parse.P{bad, root,
-        Parse.FObj{ppush_r(V.JNull{}, V.JPair{kk, canon_r(vv, V.WVal{}), acc}), Parse.KOwn{""},
-        oslot(V.JNull{})} <> stk}, prun_app(M4.tj_r(vv, V.WVal{}), Lex.TComma{} <> M4.tj_r(V.JNull{}, V.WObj{}),
-            Parse.P{bad,
-        root, Parse.FObj{acc, Parse.KOwn{kk}, Parse.SValue{}} <> stk}),
-        Equal.trans(Parse.P, Parse.run(Lex.TComma{} <> M4.tj_r(V.JNull{}, V.WObj{}), Parse.run(M4.tj_r(vv, V.WVal{}),
-          Parse.P{bad, root, Parse.FObj{acc, Parse.KOwn{kk}, Parse.SValue{}} <> stk})),
-          Parse.run(Lex.TComma{} <> M4.tj_r(V.JNull{}, V.WObj{}), Parse.P{bad, root,
-          Parse.FObj{V.JPair{kk, canon_r(vv, V.WVal{}), acc}, Parse.KOwn{""},
-          Parse.SComma{}} <> stk}), Parse.P{bad, root, Parse.FObj{ppush_r(V.JNull{}, V.JPair{kk,
-          canon_r(vv, V.WVal{}), acc}), Parse.KOwn{""}, oslot(V.JNull{})} <> stk}, Equal.cong(Parse.P, Parse.P,
-          zz => Parse.run(Lex.TComma{} <> M4.tj_r(V.JNull{}, V.WObj{}), zz), Parse.run(M4.tj_r(vv, V.WVal{}),
-              Parse.P{bad,
-            root,
-          Parse.FObj{acc, Parse.KOwn{kk}, Parse.SValue{}} <> stk}), Parse.P{bad, root,
-          Parse.FObj{V.JPair{kk, canon_r(vv, V.WVal{}), acc}, Parse.KOwn{""},
-          Parse.SComma{}} <> stk}, ih_v(v_ok)({==})),
-        ih_r(r_ok)))
+      pv_pair_r.go(V.JPair{kk, vv, V.JNull{}}, V.JNull{},
+        kk, vv, bad, root, stk, acc, {==}, {==}, {==}, ih_v, ih_r)
     case V.JBool{+x1}:
-      v_ok = M2.stop_l(V.wf.go(vv, V.WVal{}), V.wf.go(V.JBool{x1}, V.WObj{}), h)
-      r_ok = M2.stop_r(V.wf.go(vv, V.WVal{}), V.wf.go(V.JBool{x1}, V.WObj{}), h)
-      Equal.trans(Parse.P, Parse.run(List.append(&2, Lex.Tok, M4.tj_r(vv, V.WVal{}),
-          Lex.TComma{} <> M4.tj_r(V.JBool{x1},
-        V.WObj{})), Parse.P{bad, root, Parse.FObj{acc, Parse.KOwn{kk}, Parse.SValue{}} <> stk}),
-        Parse.run(Lex.TComma{} <> M4.tj_r(V.JBool{x1}, V.WObj{}), Parse.run(M4.tj_r(vv, V.WVal{}), Parse.P{bad, root,
-        Parse.FObj{acc, Parse.KOwn{kk}, Parse.SValue{}} <> stk})), Parse.P{bad, root,
-        Parse.FObj{ppush_r(V.JBool{x1}, V.JPair{kk, canon_r(vv, V.WVal{}), acc}), Parse.KOwn{""},
-        oslot(V.JBool{x1})} <> stk}, prun_app(M4.tj_r(vv, V.WVal{}), Lex.TComma{} <> M4.tj_r(V.JBool{x1}, V.WObj{}),
-          Parse.P{bad,
-        root, Parse.FObj{acc, Parse.KOwn{kk}, Parse.SValue{}} <> stk}),
-        Equal.trans(Parse.P, Parse.run(Lex.TComma{} <> M4.tj_r(V.JBool{x1}, V.WObj{}), Parse.run(M4.tj_r(vv, V.WVal{}),
-          Parse.P{bad, root, Parse.FObj{acc, Parse.KOwn{kk}, Parse.SValue{}} <> stk})),
-          Parse.run(Lex.TComma{} <> M4.tj_r(V.JBool{x1}, V.WObj{}), Parse.P{bad, root,
-          Parse.FObj{V.JPair{kk, canon_r(vv, V.WVal{}), acc}, Parse.KOwn{""},
-          Parse.SComma{}} <> stk}), Parse.P{bad, root, Parse.FObj{ppush_r(V.JBool{x1}, V.JPair{kk,
-          canon_r(vv, V.WVal{}), acc}), Parse.KOwn{""}, oslot(V.JBool{x1})} <> stk}, Equal.cong(Parse.P, Parse.P,
-          zz => Parse.run(Lex.TComma{} <> M4.tj_r(V.JBool{x1}, V.WObj{}), zz), Parse.run(M4.tj_r(vv, V.WVal{}),
-              Parse.P{bad,
-          root, Parse.FObj{acc, Parse.KOwn{kk}, Parse.SValue{}} <> stk}), Parse.P{bad, root,
-          Parse.FObj{V.JPair{kk, canon_r(vv, V.WVal{}), acc}, Parse.KOwn{""},
-          Parse.SComma{}} <> stk}, ih_v(v_ok)({==})),
-        ih_r(r_ok)))
+      pv_pair_r.go(V.JPair{kk, vv, V.JBool{x1}}, V.JBool{x1},
+        kk, vv, bad, root, stk, acc, {==}, {==}, {==}, ih_v, ih_r)
     case V.JNum{+x1}:
-      v_ok = M2.stop_l(V.wf.go(vv, V.WVal{}), V.wf.go(V.JNum{x1}, V.WObj{}), h)
-      r_ok = M2.stop_r(V.wf.go(vv, V.WVal{}), V.wf.go(V.JNum{x1}, V.WObj{}), h)
-      Equal.trans(Parse.P, Parse.run(List.append(&2, Lex.Tok, M4.tj_r(vv, V.WVal{}), Lex.TComma{} <> M4.tj_r(V.JNum{x1},
-        V.WObj{})), Parse.P{bad, root, Parse.FObj{acc, Parse.KOwn{kk}, Parse.SValue{}} <> stk}),
-        Parse.run(Lex.TComma{} <> M4.tj_r(V.JNum{x1}, V.WObj{}), Parse.run(M4.tj_r(vv, V.WVal{}), Parse.P{bad, root,
-        Parse.FObj{acc, Parse.KOwn{kk}, Parse.SValue{}} <> stk})), Parse.P{bad, root,
-        Parse.FObj{ppush_r(V.JNum{x1}, V.JPair{kk, canon_r(vv, V.WVal{}), acc}), Parse.KOwn{""},
-        oslot(V.JNum{x1})} <> stk}, prun_app(M4.tj_r(vv, V.WVal{}), Lex.TComma{} <> M4.tj_r(V.JNum{x1}, V.WObj{}),
-          Parse.P{bad,
-        root, Parse.FObj{acc, Parse.KOwn{kk}, Parse.SValue{}} <> stk}),
-        Equal.trans(Parse.P, Parse.run(Lex.TComma{} <> M4.tj_r(V.JNum{x1}, V.WObj{}), Parse.run(M4.tj_r(vv, V.WVal{}),
-          Parse.P{bad, root, Parse.FObj{acc, Parse.KOwn{kk}, Parse.SValue{}} <> stk})),
-          Parse.run(Lex.TComma{} <> M4.tj_r(V.JNum{x1}, V.WObj{}), Parse.P{bad, root,
-          Parse.FObj{V.JPair{kk, canon_r(vv, V.WVal{}), acc}, Parse.KOwn{""},
-          Parse.SComma{}} <> stk}), Parse.P{bad, root, Parse.FObj{ppush_r(V.JNum{x1}, V.JPair{kk,
-          canon_r(vv, V.WVal{}), acc}), Parse.KOwn{""}, oslot(V.JNum{x1})} <> stk}, Equal.cong(Parse.P, Parse.P,
-          zz => Parse.run(Lex.TComma{} <> M4.tj_r(V.JNum{x1}, V.WObj{}), zz), Parse.run(M4.tj_r(vv, V.WVal{}),
-              Parse.P{bad,
-            root,
-          Parse.FObj{acc, Parse.KOwn{kk}, Parse.SValue{}} <> stk}), Parse.P{bad, root,
-          Parse.FObj{V.JPair{kk, canon_r(vv, V.WVal{}), acc}, Parse.KOwn{""},
-          Parse.SComma{}} <> stk}, ih_v(v_ok)({==})),
-        ih_r(r_ok)))
+      pv_pair_r.go(V.JPair{kk, vv, V.JNum{x1}}, V.JNum{x1},
+        kk, vv, bad, root, stk, acc, {==}, {==}, {==}, ih_v, ih_r)
     case V.JStr{+x1}:
-      v_ok = M2.stop_l(V.wf.go(vv, V.WVal{}), V.wf.go(V.JStr{x1}, V.WObj{}), h)
-      r_ok = M2.stop_r(V.wf.go(vv, V.WVal{}), V.wf.go(V.JStr{x1}, V.WObj{}), h)
-      Equal.trans(Parse.P, Parse.run(List.append(&2, Lex.Tok, M4.tj_r(vv, V.WVal{}), Lex.TComma{} <> M4.tj_r(V.JStr{x1},
-        V.WObj{})), Parse.P{bad, root, Parse.FObj{acc, Parse.KOwn{kk}, Parse.SValue{}} <> stk}),
-        Parse.run(Lex.TComma{} <> M4.tj_r(V.JStr{x1}, V.WObj{}), Parse.run(M4.tj_r(vv, V.WVal{}), Parse.P{bad, root,
-        Parse.FObj{acc, Parse.KOwn{kk}, Parse.SValue{}} <> stk})), Parse.P{bad, root,
-        Parse.FObj{ppush_r(V.JStr{x1}, V.JPair{kk, canon_r(vv, V.WVal{}), acc}), Parse.KOwn{""},
-        oslot(V.JStr{x1})} <> stk}, prun_app(M4.tj_r(vv, V.WVal{}), Lex.TComma{} <> M4.tj_r(V.JStr{x1}, V.WObj{}),
-          Parse.P{bad,
-        root, Parse.FObj{acc, Parse.KOwn{kk}, Parse.SValue{}} <> stk}),
-        Equal.trans(Parse.P, Parse.run(Lex.TComma{} <> M4.tj_r(V.JStr{x1}, V.WObj{}), Parse.run(M4.tj_r(vv, V.WVal{}),
-          Parse.P{bad, root, Parse.FObj{acc, Parse.KOwn{kk}, Parse.SValue{}} <> stk})),
-          Parse.run(Lex.TComma{} <> M4.tj_r(V.JStr{x1}, V.WObj{}), Parse.P{bad, root,
-          Parse.FObj{V.JPair{kk, canon_r(vv, V.WVal{}), acc}, Parse.KOwn{""},
-          Parse.SComma{}} <> stk}), Parse.P{bad, root, Parse.FObj{ppush_r(V.JStr{x1}, V.JPair{kk,
-          canon_r(vv, V.WVal{}), acc}), Parse.KOwn{""}, oslot(V.JStr{x1})} <> stk}, Equal.cong(Parse.P, Parse.P,
-          zz => Parse.run(Lex.TComma{} <> M4.tj_r(V.JStr{x1}, V.WObj{}), zz), Parse.run(M4.tj_r(vv, V.WVal{}),
-              Parse.P{bad,
-            root,
-          Parse.FObj{acc, Parse.KOwn{kk}, Parse.SValue{}} <> stk}), Parse.P{bad, root,
-          Parse.FObj{V.JPair{kk, canon_r(vv, V.WVal{}), acc}, Parse.KOwn{""},
-          Parse.SComma{}} <> stk}, ih_v(v_ok)({==})),
-        ih_r(r_ok)))
+      pv_pair_r.go(V.JPair{kk, vv, V.JStr{x1}}, V.JStr{x1},
+        kk, vv, bad, root, stk, acc, {==}, {==}, {==}, ih_v, ih_r)
     case V.JArr{+x1}:
-      v_ok = M2.stop_l(V.wf.go(vv, V.WVal{}), V.wf.go(V.JArr{x1}, V.WObj{}), h)
-      r_ok = M2.stop_r(V.wf.go(vv, V.WVal{}), V.wf.go(V.JArr{x1}, V.WObj{}), h)
-      Equal.trans(Parse.P, Parse.run(List.append(&2, Lex.Tok, M4.tj_r(vv, V.WVal{}), Lex.TComma{} <> M4.tj_r(V.JArr{x1},
-        V.WObj{})), Parse.P{bad, root, Parse.FObj{acc, Parse.KOwn{kk}, Parse.SValue{}} <> stk}),
-        Parse.run(Lex.TComma{} <> M4.tj_r(V.JArr{x1}, V.WObj{}), Parse.run(M4.tj_r(vv, V.WVal{}), Parse.P{bad, root,
-        Parse.FObj{acc, Parse.KOwn{kk}, Parse.SValue{}} <> stk})), Parse.P{bad, root,
-        Parse.FObj{ppush_r(V.JArr{x1}, V.JPair{kk, canon_r(vv, V.WVal{}), acc}), Parse.KOwn{""},
-        oslot(V.JArr{x1})} <> stk}, prun_app(M4.tj_r(vv, V.WVal{}), Lex.TComma{} <> M4.tj_r(V.JArr{x1}, V.WObj{}),
-          Parse.P{bad,
-        root, Parse.FObj{acc, Parse.KOwn{kk}, Parse.SValue{}} <> stk}),
-        Equal.trans(Parse.P, Parse.run(Lex.TComma{} <> M4.tj_r(V.JArr{x1}, V.WObj{}), Parse.run(M4.tj_r(vv, V.WVal{}),
-          Parse.P{bad, root, Parse.FObj{acc, Parse.KOwn{kk}, Parse.SValue{}} <> stk})),
-          Parse.run(Lex.TComma{} <> M4.tj_r(V.JArr{x1}, V.WObj{}), Parse.P{bad, root,
-          Parse.FObj{V.JPair{kk, canon_r(vv, V.WVal{}), acc}, Parse.KOwn{""},
-          Parse.SComma{}} <> stk}), Parse.P{bad, root, Parse.FObj{ppush_r(V.JArr{x1}, V.JPair{kk,
-          canon_r(vv, V.WVal{}), acc}), Parse.KOwn{""}, oslot(V.JArr{x1})} <> stk}, Equal.cong(Parse.P, Parse.P,
-          zz => Parse.run(Lex.TComma{} <> M4.tj_r(V.JArr{x1}, V.WObj{}), zz), Parse.run(M4.tj_r(vv, V.WVal{}),
-              Parse.P{bad,
-            root,
-          Parse.FObj{acc, Parse.KOwn{kk}, Parse.SValue{}} <> stk}), Parse.P{bad, root,
-          Parse.FObj{V.JPair{kk, canon_r(vv, V.WVal{}), acc}, Parse.KOwn{""},
-          Parse.SComma{}} <> stk}, ih_v(v_ok)({==})),
-        ih_r(r_ok)))
+      pv_pair_r.go(V.JPair{kk, vv, V.JArr{x1}}, V.JArr{x1},
+        kk, vv, bad, root, stk, acc, {==}, {==}, {==}, ih_v, ih_r)
     case V.JObj{+x1}:
-      v_ok = M2.stop_l(V.wf.go(vv, V.WVal{}), V.wf.go(V.JObj{x1}, V.WObj{}), h)
-      r_ok = M2.stop_r(V.wf.go(vv, V.WVal{}), V.wf.go(V.JObj{x1}, V.WObj{}), h)
-      Equal.trans(Parse.P, Parse.run(List.append(&2, Lex.Tok, M4.tj_r(vv, V.WVal{}), Lex.TComma{} <> M4.tj_r(V.JObj{x1},
-        V.WObj{})), Parse.P{bad, root, Parse.FObj{acc, Parse.KOwn{kk}, Parse.SValue{}} <> stk}),
-        Parse.run(Lex.TComma{} <> M4.tj_r(V.JObj{x1}, V.WObj{}), Parse.run(M4.tj_r(vv, V.WVal{}), Parse.P{bad, root,
-        Parse.FObj{acc, Parse.KOwn{kk}, Parse.SValue{}} <> stk})), Parse.P{bad, root,
-        Parse.FObj{ppush_r(V.JObj{x1}, V.JPair{kk, canon_r(vv, V.WVal{}), acc}), Parse.KOwn{""},
-        oslot(V.JObj{x1})} <> stk}, prun_app(M4.tj_r(vv, V.WVal{}), Lex.TComma{} <> M4.tj_r(V.JObj{x1}, V.WObj{}),
-          Parse.P{bad,
-        root, Parse.FObj{acc, Parse.KOwn{kk}, Parse.SValue{}} <> stk}),
-        Equal.trans(Parse.P, Parse.run(Lex.TComma{} <> M4.tj_r(V.JObj{x1}, V.WObj{}), Parse.run(M4.tj_r(vv, V.WVal{}),
-          Parse.P{bad, root, Parse.FObj{acc, Parse.KOwn{kk}, Parse.SValue{}} <> stk})),
-          Parse.run(Lex.TComma{} <> M4.tj_r(V.JObj{x1}, V.WObj{}), Parse.P{bad, root,
-          Parse.FObj{V.JPair{kk, canon_r(vv, V.WVal{}), acc}, Parse.KOwn{""},
-          Parse.SComma{}} <> stk}), Parse.P{bad, root, Parse.FObj{ppush_r(V.JObj{x1}, V.JPair{kk,
-          canon_r(vv, V.WVal{}), acc}), Parse.KOwn{""}, oslot(V.JObj{x1})} <> stk}, Equal.cong(Parse.P, Parse.P,
-          zz => Parse.run(Lex.TComma{} <> M4.tj_r(V.JObj{x1}, V.WObj{}), zz), Parse.run(M4.tj_r(vv, V.WVal{}),
-              Parse.P{bad,
-            root,
-          Parse.FObj{acc, Parse.KOwn{kk}, Parse.SValue{}} <> stk}), Parse.P{bad, root,
-          Parse.FObj{V.JPair{kk, canon_r(vv, V.WVal{}), acc}, Parse.KOwn{""},
-          Parse.SComma{}} <> stk}, ih_v(v_ok)({==})),
-        ih_r(r_ok)))
+      pv_pair_r.go(V.JPair{kk, vv, V.JObj{x1}}, V.JObj{x1},
+        kk, vv, bad, root, stk, acc, {==}, {==}, {==}, ih_v, ih_r)
     case V.JCons{+x1, +x2}:
-      v_ok = M2.stop_l(V.wf.go(vv, V.WVal{}), V.wf.go(V.JCons{x1, x2}, V.WObj{}), h)
-      r_ok = M2.stop_r(V.wf.go(vv, V.WVal{}), V.wf.go(V.JCons{x1, x2}, V.WObj{}), h)
-      Equal.trans(Parse.P, Parse.run(List.append(&2, Lex.Tok, M4.tj_r(vv, V.WVal{}),
-          Lex.TComma{} <> M4.tj_r(V.JCons{x1, x2},
-        V.WObj{})), Parse.P{bad, root, Parse.FObj{acc, Parse.KOwn{kk}, Parse.SValue{}} <> stk}),
-        Parse.run(Lex.TComma{} <> M4.tj_r(V.JCons{x1, x2}, V.WObj{}), Parse.run(M4.tj_r(vv, V.WVal{}), Parse.P{bad,
-            root,
-        Parse.FObj{acc, Parse.KOwn{kk}, Parse.SValue{}} <> stk})), Parse.P{bad, root,
-        Parse.FObj{ppush_r(V.JCons{x1, x2}, V.JPair{kk, canon_r(vv, V.WVal{}), acc}), Parse.KOwn{""},
-        oslot(V.JCons{x1, x2})} <> stk}, prun_app(M4.tj_r(vv, V.WVal{}), Lex.TComma{} <> M4.tj_r(V.JCons{x1, x2},
-            V.WObj{}),
-        Parse.P{bad, root, Parse.FObj{acc, Parse.KOwn{kk}, Parse.SValue{}} <> stk}),
-        Equal.trans(Parse.P, Parse.run(Lex.TComma{} <> M4.tj_r(V.JCons{x1, x2}, V.WObj{}), Parse.run(M4.tj_r(vv,
-            V.WVal{}),
-          Parse.P{bad, root, Parse.FObj{acc, Parse.KOwn{kk}, Parse.SValue{}} <> stk})),
-          Parse.run(Lex.TComma{} <> M4.tj_r(V.JCons{x1, x2}, V.WObj{}), Parse.P{bad, root,
-          Parse.FObj{V.JPair{kk, canon_r(vv, V.WVal{}), acc}, Parse.KOwn{""},
-          Parse.SComma{}} <> stk}), Parse.P{bad, root, Parse.FObj{ppush_r(V.JCons{x1, x2},
-          V.JPair{kk, canon_r(vv, V.WVal{}), acc}), Parse.KOwn{""}, oslot(V.JCons{x1,
-          x2})} <> stk}, Equal.cong(Parse.P, Parse.P, zz => Parse.run(Lex.TComma{} <> M4.tj_r(V.JCons{x1, x2},
-              V.WObj{}),
-          zz), Parse.run(M4.tj_r(vv, V.WVal{}), Parse.P{bad, root, Parse.FObj{acc, Parse.KOwn{kk},
-          Parse.SValue{}} <> stk}), Parse.P{bad, root, Parse.FObj{V.JPair{kk, canon_r(vv,
-          V.WVal{}), acc}, Parse.KOwn{""}, Parse.SComma{}} <> stk}, ih_v(v_ok)({==})),
-        ih_r(r_ok)))
+      pv_pair_r.go(V.JPair{kk, vv, V.JCons{x1, x2}}, V.JCons{x1, x2},
+        kk, vv, bad, root, stk, acc, {==}, {==}, {==}, ih_v, ih_r)
     case V.JPair{+x1, +x2, +x3}:
-      v_ok = M2.stop_l(V.wf.go(vv, V.WVal{}), V.wf.go(V.JPair{x1, x2, x3}, V.WObj{}), h)
-      r_ok = M2.stop_r(V.wf.go(vv, V.WVal{}), V.wf.go(V.JPair{x1, x2, x3}, V.WObj{}), h)
-      Equal.trans(Parse.P, Parse.run(List.append(&2, Lex.Tok, M4.tj_r(vv, V.WVal{}),
-          Lex.TComma{} <> M4.tj_r(V.JPair{x1, x2,
-        x3},
-        V.WObj{})), Parse.P{bad, root, Parse.FObj{acc, Parse.KOwn{kk}, Parse.SValue{}} <> stk}),
-        Parse.run(Lex.TComma{} <> M4.tj_r(V.JPair{x1, x2, x3}, V.WObj{}), Parse.run(M4.tj_r(vv, V.WVal{}), Parse.P{bad,
-            root,
-        Parse.FObj{acc, Parse.KOwn{kk}, Parse.SValue{}} <> stk})), Parse.P{bad, root,
-        Parse.FObj{ppush_r(V.JPair{x1, x2, x3}, V.JPair{kk, canon_r(vv, V.WVal{}), acc}),
-        Parse.KOwn{""}, oslot(V.JPair{x1, x2, x3})} <> stk}, prun_app(M4.tj_r(vv, V.WVal{}),
-          Lex.TComma{} <> M4.tj_r(V.JPair{x1,
-        x2, x3}, V.WObj{}), Parse.P{bad, root, Parse.FObj{acc, Parse.KOwn{kk},
-        Parse.SValue{}} <> stk}),
-        Equal.trans(Parse.P, Parse.run(Lex.TComma{} <> M4.tj_r(V.JPair{x1, x2, x3}, V.WObj{}), Parse.run(M4.tj_r(vv,
-          V.WVal{}),
-          Parse.P{bad, root, Parse.FObj{acc, Parse.KOwn{kk}, Parse.SValue{}} <> stk})),
-          Parse.run(Lex.TComma{} <> M4.tj_r(V.JPair{x1, x2, x3}, V.WObj{}), Parse.P{bad, root,
-          Parse.FObj{V.JPair{kk, canon_r(vv, V.WVal{}), acc}, Parse.KOwn{""},
-          Parse.SComma{}} <> stk}), Parse.P{bad, root, Parse.FObj{ppush_r(V.JPair{x1, x2, x3},
-          V.JPair{kk, canon_r(vv, V.WVal{}), acc}), Parse.KOwn{""}, oslot(V.JPair{x1, x2,
-          x3})} <> stk}, Equal.cong(Parse.P, Parse.P, zz => Parse.run(Lex.TComma{} <> M4.tj_r(V.JPair{x1, x2, x3},
-          V.WObj{}), zz), Parse.run(M4.tj_r(vv, V.WVal{}), Parse.P{bad, root, Parse.FObj{acc,
-          Parse.KOwn{kk}, Parse.SValue{}} <> stk}), Parse.P{bad, root,
-          Parse.FObj{V.JPair{kk, canon_r(vv, V.WVal{}), acc}, Parse.KOwn{""},
-          Parse.SComma{}} <> stk}, ih_v(v_ok)({==})),
-        ih_r(r_ok)))
+      pv_pair_r.go(V.JPair{kk, vv, V.JPair{x1, x2, x3}}, V.JPair{x1, x2, x3},
+        kk, vv, bad, root, stk, acc, {==}, {==}, {==}, ih_v, ih_r)
     case V.JSpan{+x1, +x2}:
-      v_ok = M2.stop_l(V.wf.go(vv, V.WVal{}), V.wf.go(V.JSpan{x1, x2}, V.WObj{}), h)
-      r_ok = M2.stop_r(V.wf.go(vv, V.WVal{}), V.wf.go(V.JSpan{x1, x2}, V.WObj{}), h)
-      Equal.trans(Parse.P, Parse.run(List.append(&2, Lex.Tok, M4.tj_r(vv, V.WVal{}),
-          Lex.TComma{} <> M4.tj_r(V.JSpan{x1, x2},
-        V.WObj{})), Parse.P{bad, root, Parse.FObj{acc, Parse.KOwn{kk}, Parse.SValue{}} <> stk}),
-        Parse.run(Lex.TComma{} <> M4.tj_r(V.JSpan{x1, x2}, V.WObj{}), Parse.run(M4.tj_r(vv, V.WVal{}), Parse.P{bad,
-            root,
-        Parse.FObj{acc, Parse.KOwn{kk}, Parse.SValue{}} <> stk})), Parse.P{bad, root,
-        Parse.FObj{ppush_r(V.JSpan{x1, x2}, V.JPair{kk, canon_r(vv, V.WVal{}), acc}), Parse.KOwn{""},
-        oslot(V.JSpan{x1, x2})} <> stk}, prun_app(M4.tj_r(vv, V.WVal{}), Lex.TComma{} <> M4.tj_r(V.JSpan{x1, x2},
-            V.WObj{}),
-        Parse.P{bad, root, Parse.FObj{acc, Parse.KOwn{kk}, Parse.SValue{}} <> stk}),
-        Equal.trans(Parse.P, Parse.run(Lex.TComma{} <> M4.tj_r(V.JSpan{x1, x2}, V.WObj{}), Parse.run(M4.tj_r(vv,
-            V.WVal{}),
-          Parse.P{bad, root, Parse.FObj{acc, Parse.KOwn{kk}, Parse.SValue{}} <> stk})),
-          Parse.run(Lex.TComma{} <> M4.tj_r(V.JSpan{x1, x2}, V.WObj{}), Parse.P{bad, root,
-          Parse.FObj{V.JPair{kk, canon_r(vv, V.WVal{}), acc}, Parse.KOwn{""},
-          Parse.SComma{}} <> stk}), Parse.P{bad, root, Parse.FObj{ppush_r(V.JSpan{x1, x2},
-          V.JPair{kk, canon_r(vv, V.WVal{}), acc}), Parse.KOwn{""}, oslot(V.JSpan{x1,
-          x2})} <> stk}, Equal.cong(Parse.P, Parse.P, zz => Parse.run(Lex.TComma{} <> M4.tj_r(V.JSpan{x1, x2},
-              V.WObj{}),
-          zz), Parse.run(M4.tj_r(vv, V.WVal{}), Parse.P{bad, root, Parse.FObj{acc, Parse.KOwn{kk},
-          Parse.SValue{}} <> stk}), Parse.P{bad, root, Parse.FObj{V.JPair{kk, canon_r(vv,
-          V.WVal{}), acc}, Parse.KOwn{""}, Parse.SComma{}} <> stk}, ih_v(v_ok)({==})),
-        ih_r(r_ok)))
+      pv_pair_r.go(V.JPair{kk, vv, V.JSpan{x1, x2}}, V.JSpan{x1, x2},
+        kk, vv, bad, root, stk, acc, {==}, {==}, {==}, ih_v, ih_r)
     case V.JBind{+x1, +x2, +x3, +x4}:
-      v_ok = M2.stop_l(V.wf.go(vv, V.WVal{}), V.wf.go(V.JBind{x1, x2, x3, x4}, V.WObj{}), h)
-      r_ok = M2.stop_r(V.wf.go(vv, V.WVal{}), V.wf.go(V.JBind{x1, x2, x3, x4}, V.WObj{}), h)
-      Equal.trans(Parse.P, Parse.run(List.append(&2, Lex.Tok, M4.tj_r(vv, V.WVal{}),
-          Lex.TComma{} <> M4.tj_r(V.JBind{x1, x2,
-        x3,
-        x4}, V.WObj{})), Parse.P{bad, root, Parse.FObj{acc, Parse.KOwn{kk},
-        Parse.SValue{}} <> stk}), Parse.run(Lex.TComma{} <> M4.tj_r(V.JBind{x1, x2, x3, x4}, V.WObj{}),
-            Parse.run(M4.tj_r(vv,
-        V.WVal{}), Parse.P{bad, root, Parse.FObj{acc, Parse.KOwn{kk}, Parse.SValue{}} <> stk})),
-        Parse.P{bad, root, Parse.FObj{ppush_r(V.JBind{x1, x2, x3, x4}, V.JPair{kk, canon_r(vv,
-        V.WVal{}), acc}), Parse.KOwn{""}, oslot(V.JBind{x1, x2, x3, x4})} <> stk}, prun_app(M4.tj_r(vv, V.WVal{}),
-        Lex.TComma{} <> M4.tj_r(V.JBind{x1, x2, x3, x4}, V.WObj{}), Parse.P{bad, root, Parse.FObj{acc,
-        Parse.KOwn{kk}, Parse.SValue{}} <> stk}),
-        Equal.trans(Parse.P, Parse.run(Lex.TComma{} <> M4.tj_r(V.JBind{x1, x2, x3, x4}, V.WObj{}), Parse.run(M4.tj_r(vv,
-          V.WVal{}), Parse.P{bad, root, Parse.FObj{acc, Parse.KOwn{kk},
-          Parse.SValue{}} <> stk})), Parse.run(Lex.TComma{} <> M4.tj_r(V.JBind{x1, x2, x3, x4}, V.WObj{}), Parse.P{bad,
-          root, Parse.FObj{V.JPair{kk, canon_r(vv, V.WVal{}), acc}, Parse.KOwn{""},
-          Parse.SComma{}} <> stk}), Parse.P{bad, root, Parse.FObj{ppush_r(V.JBind{x1, x2, x3, x4},
-          V.JPair{kk, canon_r(vv, V.WVal{}), acc}), Parse.KOwn{""}, oslot(V.JBind{x1, x2, x3,
-          x4})} <> stk}, Equal.cong(Parse.P, Parse.P, zz => Parse.run(Lex.TComma{} <> M4.tj_r(V.JBind{x1, x2, x3, x4},
-          V.WObj{}), zz), Parse.run(M4.tj_r(vv, V.WVal{}), Parse.P{bad, root, Parse.FObj{acc,
-          Parse.KOwn{kk}, Parse.SValue{}} <> stk}), Parse.P{bad, root,
-          Parse.FObj{V.JPair{kk, canon_r(vv, V.WVal{}), acc}, Parse.KOwn{""},
-          Parse.SComma{}} <> stk}, ih_v(v_ok)({==})),
-        ih_r(r_ok)))
+      pv_pair_r.go(V.JPair{kk, vv, V.JBind{x1, x2, x3, x4}}, V.JBind{x1, x2, x3, x4},
+        kk, vv, bad, root, stk, acc, {==}, {==}, {==}, ih_v, ih_r)
 
-# pv for an object cell, by what follows it
+# pv_r for an object cell whose key is a span, by what follows it
 law pv_bind_r:
   for rr: V.Json
   for +src: String
   for +nn: U32
   for +vv: V.Json
-  for +h: {V.wf.go(V.JBind{src, nn, vv, rr}, V.WObj{}) == True{} : Bool}
   for +bad: Bool
   for +root: Maybe<&2, V.Json>
   for +stk: List<&2, Parse.Frame>
   for +acc: V.Json
-  for ih_v: {V.wf.go(vv, V.WVal{}) == True{} : Bool} -> pg_r(vv, V.WVal{}, bad, root, Parse.FObj{acc,
-    Parse.KOwn{V.span.str(src, nn, U32.is_zero(nn))}, Parse.SValue{}} <> stk, V.JNil{})
-  for ih_r: {V.wf.go(rr, V.WObj{}) == True{} : Bool} -> pg_r(rr, V.WObj{}, bad, root, stk,
-    V.JPair{V.span.str(src, nn, U32.is_zero(nn)), canon_r(vv, V.WVal{}), acc})
+  for ih_v: pg_r(vv, V.WVal{}, bad, root, Parse.FObj{acc, Parse.KOwn{key_r(src, nn)},
+    Parse.SValue{}} <> stk, V.JNil{})
+  for ih_r: pg_r(rr, V.WObj{}, bad, root, stk, V.JPair{key_r(src, nn),
+    canon_r(vv, V.WVal{}), acc})
   pg_r(V.JBind{src, nn, vv, rr}, V.WObj{}, bad, root, stk, acc)
 
-def pv_bind_r(rr, src, nn, vv, h, bad, root, stk, acc, ih_v, ih_r):
+def pv_bind_r(rr, src, nn, vv, bad, root, stk, acc, ih_v, ih_r):
   match rr:
     case V.JNil{}:
-      v_ok = M2.stop_l(V.wf.go(vv, V.WVal{}), V.wf.go(V.JNil{}, V.WObj{}), h)
-      ih_v(v_ok)({==})
+      ih_v({==})
     case V.JNull{}:
-      v_ok = M2.stop_l(V.wf.go(vv, V.WVal{}), V.wf.go(V.JNull{}, V.WObj{}), h)
-      r_ok = M2.stop_r(V.wf.go(vv, V.WVal{}), V.wf.go(V.JNull{}, V.WObj{}), h)
-      Equal.trans(Parse.P, Parse.run(List.append(&2, Lex.Tok, M4.tj_r(vv, V.WVal{}), Lex.TComma{} <> M4.tj_r(V.JNull{},
-        V.WObj{})), Parse.P{bad, root, Parse.FObj{acc, Parse.KOwn{V.span.str(src, nn,
-        U32.is_zero(nn))}, Parse.SValue{}} <> stk}), Parse.run(Lex.TComma{} <> M4.tj_r(V.JNull{}, V.WObj{}),
-        Parse.run(M4.tj_r(vv, V.WVal{}), Parse.P{bad, root, Parse.FObj{acc, Parse.KOwn{V.span.str(src,
-        nn, U32.is_zero(nn))}, Parse.SValue{}} <> stk})), Parse.P{bad, root, Parse.FObj{ppush_r(V.JNull{},
-        V.JPair{V.span.str(src, nn, U32.is_zero(nn)), canon_r(vv, V.WVal{}), acc}), Parse.KOwn{""},
-        oslot(V.JNull{})} <> stk}, prun_app(M4.tj_r(vv, V.WVal{}), Lex.TComma{} <> M4.tj_r(V.JNull{}, V.WObj{}),
-            Parse.P{bad,
-        root, Parse.FObj{acc, Parse.KOwn{V.span.str(src, nn, U32.is_zero(nn))},
-        Parse.SValue{}} <> stk}),
-        Equal.trans(Parse.P, Parse.run(Lex.TComma{} <> M4.tj_r(V.JNull{}, V.WObj{}), Parse.run(M4.tj_r(vv, V.WVal{}),
-          Parse.P{bad, root, Parse.FObj{acc, Parse.KOwn{V.span.str(src, nn, U32.is_zero(nn))},
-          Parse.SValue{}} <> stk})), Parse.run(Lex.TComma{} <> M4.tj_r(V.JNull{}, V.WObj{}), Parse.P{bad, root,
-          Parse.FObj{V.JPair{V.span.str(src, nn, U32.is_zero(nn)), canon_r(vv, V.WVal{}), acc},
-          Parse.KOwn{""}, Parse.SComma{}} <> stk}), Parse.P{bad, root, Parse.FObj{ppush_r(V.JNull{},
-          V.JPair{V.span.str(src, nn, U32.is_zero(nn)), canon_r(vv, V.WVal{}), acc}),
-          Parse.KOwn{""}, oslot(V.JNull{})} <> stk}, Equal.cong(Parse.P, Parse.P,
-          zz => Parse.run(Lex.TComma{} <> M4.tj_r(V.JNull{}, V.WObj{}), zz), Parse.run(M4.tj_r(vv, V.WVal{}),
-              Parse.P{bad,
-            root,
-          Parse.FObj{acc, Parse.KOwn{V.span.str(src, nn, U32.is_zero(nn))},
-          Parse.SValue{}} <> stk}), Parse.P{bad, root, Parse.FObj{V.JPair{V.span.str(src, nn,
-          U32.is_zero(nn)), canon_r(vv, V.WVal{}), acc}, Parse.KOwn{""}, Parse.SComma{}} <> stk}, ih_v(v_ok)({==})),
-        ih_r(r_ok)))
+      pv_pair_r.go(V.JBind{src, nn, vv, V.JNull{}}, V.JNull{},
+        key_r(src, nn), vv, bad, root, stk, acc, {==}, {==}, {==}, ih_v, ih_r)
     case V.JBool{+x1}:
-      v_ok = M2.stop_l(V.wf.go(vv, V.WVal{}), V.wf.go(V.JBool{x1}, V.WObj{}), h)
-      r_ok = M2.stop_r(V.wf.go(vv, V.WVal{}), V.wf.go(V.JBool{x1}, V.WObj{}), h)
-      Equal.trans(Parse.P, Parse.run(List.append(&2, Lex.Tok, M4.tj_r(vv, V.WVal{}),
-          Lex.TComma{} <> M4.tj_r(V.JBool{x1},
-        V.WObj{})), Parse.P{bad, root, Parse.FObj{acc, Parse.KOwn{V.span.str(src, nn,
-        U32.is_zero(nn))}, Parse.SValue{}} <> stk}), Parse.run(Lex.TComma{} <> M4.tj_r(V.JBool{x1}, V.WObj{}),
-        Parse.run(M4.tj_r(vv, V.WVal{}), Parse.P{bad, root, Parse.FObj{acc, Parse.KOwn{V.span.str(src,
-        nn, U32.is_zero(nn))}, Parse.SValue{}} <> stk})), Parse.P{bad, root, Parse.FObj{ppush_r(V.JBool{x1},
-        V.JPair{V.span.str(src, nn, U32.is_zero(nn)), canon_r(vv, V.WVal{}), acc}), Parse.KOwn{""},
-        oslot(V.JBool{x1})} <> stk}, prun_app(M4.tj_r(vv, V.WVal{}), Lex.TComma{} <> M4.tj_r(V.JBool{x1}, V.WObj{}),
-          Parse.P{bad,
-        root, Parse.FObj{acc, Parse.KOwn{V.span.str(src, nn, U32.is_zero(nn))},
-        Parse.SValue{}} <> stk}),
-        Equal.trans(Parse.P, Parse.run(Lex.TComma{} <> M4.tj_r(V.JBool{x1}, V.WObj{}), Parse.run(M4.tj_r(vv, V.WVal{}),
-          Parse.P{bad, root, Parse.FObj{acc, Parse.KOwn{V.span.str(src, nn, U32.is_zero(nn))},
-          Parse.SValue{}} <> stk})), Parse.run(Lex.TComma{} <> M4.tj_r(V.JBool{x1}, V.WObj{}), Parse.P{bad, root,
-          Parse.FObj{V.JPair{V.span.str(src, nn, U32.is_zero(nn)), canon_r(vv, V.WVal{}), acc},
-          Parse.KOwn{""}, Parse.SComma{}} <> stk}), Parse.P{bad, root, Parse.FObj{ppush_r(V.JBool{x1},
-          V.JPair{V.span.str(src, nn, U32.is_zero(nn)), canon_r(vv, V.WVal{}), acc}),
-          Parse.KOwn{""}, oslot(V.JBool{x1})} <> stk}, Equal.cong(Parse.P, Parse.P,
-          zz => Parse.run(Lex.TComma{} <> M4.tj_r(V.JBool{x1}, V.WObj{}), zz), Parse.run(M4.tj_r(vv, V.WVal{}),
-              Parse.P{bad,
-          root, Parse.FObj{acc, Parse.KOwn{V.span.str(src, nn, U32.is_zero(nn))},
-          Parse.SValue{}} <> stk}), Parse.P{bad, root, Parse.FObj{V.JPair{V.span.str(src, nn,
-          U32.is_zero(nn)), canon_r(vv, V.WVal{}), acc}, Parse.KOwn{""}, Parse.SComma{}} <> stk}, ih_v(v_ok)({==})),
-        ih_r(r_ok)))
+      pv_pair_r.go(V.JBind{src, nn, vv, V.JBool{x1}}, V.JBool{x1},
+        key_r(src, nn), vv, bad, root, stk, acc, {==}, {==}, {==}, ih_v, ih_r)
     case V.JNum{+x1}:
-      v_ok = M2.stop_l(V.wf.go(vv, V.WVal{}), V.wf.go(V.JNum{x1}, V.WObj{}), h)
-      r_ok = M2.stop_r(V.wf.go(vv, V.WVal{}), V.wf.go(V.JNum{x1}, V.WObj{}), h)
-      Equal.trans(Parse.P, Parse.run(List.append(&2, Lex.Tok, M4.tj_r(vv, V.WVal{}), Lex.TComma{} <> M4.tj_r(V.JNum{x1},
-        V.WObj{})), Parse.P{bad, root, Parse.FObj{acc, Parse.KOwn{V.span.str(src, nn,
-        U32.is_zero(nn))}, Parse.SValue{}} <> stk}), Parse.run(Lex.TComma{} <> M4.tj_r(V.JNum{x1}, V.WObj{}),
-        Parse.run(M4.tj_r(vv, V.WVal{}), Parse.P{bad, root, Parse.FObj{acc, Parse.KOwn{V.span.str(src,
-        nn, U32.is_zero(nn))}, Parse.SValue{}} <> stk})), Parse.P{bad, root, Parse.FObj{ppush_r(V.JNum{x1},
-        V.JPair{V.span.str(src, nn, U32.is_zero(nn)), canon_r(vv, V.WVal{}), acc}), Parse.KOwn{""},
-        oslot(V.JNum{x1})} <> stk}, prun_app(M4.tj_r(vv, V.WVal{}), Lex.TComma{} <> M4.tj_r(V.JNum{x1}, V.WObj{}),
-          Parse.P{bad,
-        root, Parse.FObj{acc, Parse.KOwn{V.span.str(src, nn, U32.is_zero(nn))},
-        Parse.SValue{}} <> stk}),
-        Equal.trans(Parse.P, Parse.run(Lex.TComma{} <> M4.tj_r(V.JNum{x1}, V.WObj{}), Parse.run(M4.tj_r(vv, V.WVal{}),
-          Parse.P{bad, root, Parse.FObj{acc, Parse.KOwn{V.span.str(src, nn, U32.is_zero(nn))},
-          Parse.SValue{}} <> stk})), Parse.run(Lex.TComma{} <> M4.tj_r(V.JNum{x1}, V.WObj{}), Parse.P{bad, root,
-          Parse.FObj{V.JPair{V.span.str(src, nn, U32.is_zero(nn)), canon_r(vv, V.WVal{}), acc},
-          Parse.KOwn{""}, Parse.SComma{}} <> stk}), Parse.P{bad, root, Parse.FObj{ppush_r(V.JNum{x1},
-          V.JPair{V.span.str(src, nn, U32.is_zero(nn)), canon_r(vv, V.WVal{}), acc}),
-          Parse.KOwn{""}, oslot(V.JNum{x1})} <> stk}, Equal.cong(Parse.P, Parse.P,
-          zz => Parse.run(Lex.TComma{} <> M4.tj_r(V.JNum{x1}, V.WObj{}), zz), Parse.run(M4.tj_r(vv, V.WVal{}),
-              Parse.P{bad,
-            root,
-          Parse.FObj{acc, Parse.KOwn{V.span.str(src, nn, U32.is_zero(nn))},
-          Parse.SValue{}} <> stk}), Parse.P{bad, root, Parse.FObj{V.JPair{V.span.str(src, nn,
-          U32.is_zero(nn)), canon_r(vv, V.WVal{}), acc}, Parse.KOwn{""}, Parse.SComma{}} <> stk}, ih_v(v_ok)({==})),
-        ih_r(r_ok)))
+      pv_pair_r.go(V.JBind{src, nn, vv, V.JNum{x1}}, V.JNum{x1},
+        key_r(src, nn), vv, bad, root, stk, acc, {==}, {==}, {==}, ih_v, ih_r)
     case V.JStr{+x1}:
-      v_ok = M2.stop_l(V.wf.go(vv, V.WVal{}), V.wf.go(V.JStr{x1}, V.WObj{}), h)
-      r_ok = M2.stop_r(V.wf.go(vv, V.WVal{}), V.wf.go(V.JStr{x1}, V.WObj{}), h)
-      Equal.trans(Parse.P, Parse.run(List.append(&2, Lex.Tok, M4.tj_r(vv, V.WVal{}), Lex.TComma{} <> M4.tj_r(V.JStr{x1},
-        V.WObj{})), Parse.P{bad, root, Parse.FObj{acc, Parse.KOwn{V.span.str(src, nn,
-        U32.is_zero(nn))}, Parse.SValue{}} <> stk}), Parse.run(Lex.TComma{} <> M4.tj_r(V.JStr{x1}, V.WObj{}),
-        Parse.run(M4.tj_r(vv, V.WVal{}), Parse.P{bad, root, Parse.FObj{acc, Parse.KOwn{V.span.str(src,
-        nn, U32.is_zero(nn))}, Parse.SValue{}} <> stk})), Parse.P{bad, root, Parse.FObj{ppush_r(V.JStr{x1},
-        V.JPair{V.span.str(src, nn, U32.is_zero(nn)), canon_r(vv, V.WVal{}), acc}), Parse.KOwn{""},
-        oslot(V.JStr{x1})} <> stk}, prun_app(M4.tj_r(vv, V.WVal{}), Lex.TComma{} <> M4.tj_r(V.JStr{x1}, V.WObj{}),
-          Parse.P{bad,
-        root, Parse.FObj{acc, Parse.KOwn{V.span.str(src, nn, U32.is_zero(nn))},
-        Parse.SValue{}} <> stk}),
-        Equal.trans(Parse.P, Parse.run(Lex.TComma{} <> M4.tj_r(V.JStr{x1}, V.WObj{}), Parse.run(M4.tj_r(vv, V.WVal{}),
-          Parse.P{bad, root, Parse.FObj{acc, Parse.KOwn{V.span.str(src, nn, U32.is_zero(nn))},
-          Parse.SValue{}} <> stk})), Parse.run(Lex.TComma{} <> M4.tj_r(V.JStr{x1}, V.WObj{}), Parse.P{bad, root,
-          Parse.FObj{V.JPair{V.span.str(src, nn, U32.is_zero(nn)), canon_r(vv, V.WVal{}), acc},
-          Parse.KOwn{""}, Parse.SComma{}} <> stk}), Parse.P{bad, root, Parse.FObj{ppush_r(V.JStr{x1},
-          V.JPair{V.span.str(src, nn, U32.is_zero(nn)), canon_r(vv, V.WVal{}), acc}),
-          Parse.KOwn{""}, oslot(V.JStr{x1})} <> stk}, Equal.cong(Parse.P, Parse.P,
-          zz => Parse.run(Lex.TComma{} <> M4.tj_r(V.JStr{x1}, V.WObj{}), zz), Parse.run(M4.tj_r(vv, V.WVal{}),
-              Parse.P{bad,
-            root,
-          Parse.FObj{acc, Parse.KOwn{V.span.str(src, nn, U32.is_zero(nn))},
-          Parse.SValue{}} <> stk}), Parse.P{bad, root, Parse.FObj{V.JPair{V.span.str(src, nn,
-          U32.is_zero(nn)), canon_r(vv, V.WVal{}), acc}, Parse.KOwn{""}, Parse.SComma{}} <> stk}, ih_v(v_ok)({==})),
-        ih_r(r_ok)))
+      pv_pair_r.go(V.JBind{src, nn, vv, V.JStr{x1}}, V.JStr{x1},
+        key_r(src, nn), vv, bad, root, stk, acc, {==}, {==}, {==}, ih_v, ih_r)
     case V.JArr{+x1}:
-      v_ok = M2.stop_l(V.wf.go(vv, V.WVal{}), V.wf.go(V.JArr{x1}, V.WObj{}), h)
-      r_ok = M2.stop_r(V.wf.go(vv, V.WVal{}), V.wf.go(V.JArr{x1}, V.WObj{}), h)
-      Equal.trans(Parse.P, Parse.run(List.append(&2, Lex.Tok, M4.tj_r(vv, V.WVal{}), Lex.TComma{} <> M4.tj_r(V.JArr{x1},
-        V.WObj{})), Parse.P{bad, root, Parse.FObj{acc, Parse.KOwn{V.span.str(src, nn,
-        U32.is_zero(nn))}, Parse.SValue{}} <> stk}), Parse.run(Lex.TComma{} <> M4.tj_r(V.JArr{x1}, V.WObj{}),
-        Parse.run(M4.tj_r(vv, V.WVal{}), Parse.P{bad, root, Parse.FObj{acc, Parse.KOwn{V.span.str(src,
-        nn, U32.is_zero(nn))}, Parse.SValue{}} <> stk})), Parse.P{bad, root, Parse.FObj{ppush_r(V.JArr{x1},
-        V.JPair{V.span.str(src, nn, U32.is_zero(nn)), canon_r(vv, V.WVal{}), acc}), Parse.KOwn{""},
-        oslot(V.JArr{x1})} <> stk}, prun_app(M4.tj_r(vv, V.WVal{}), Lex.TComma{} <> M4.tj_r(V.JArr{x1}, V.WObj{}),
-          Parse.P{bad,
-        root, Parse.FObj{acc, Parse.KOwn{V.span.str(src, nn, U32.is_zero(nn))},
-        Parse.SValue{}} <> stk}),
-        Equal.trans(Parse.P, Parse.run(Lex.TComma{} <> M4.tj_r(V.JArr{x1}, V.WObj{}), Parse.run(M4.tj_r(vv, V.WVal{}),
-          Parse.P{bad, root, Parse.FObj{acc, Parse.KOwn{V.span.str(src, nn, U32.is_zero(nn))},
-          Parse.SValue{}} <> stk})), Parse.run(Lex.TComma{} <> M4.tj_r(V.JArr{x1}, V.WObj{}), Parse.P{bad, root,
-          Parse.FObj{V.JPair{V.span.str(src, nn, U32.is_zero(nn)), canon_r(vv, V.WVal{}), acc},
-          Parse.KOwn{""}, Parse.SComma{}} <> stk}), Parse.P{bad, root, Parse.FObj{ppush_r(V.JArr{x1},
-          V.JPair{V.span.str(src, nn, U32.is_zero(nn)), canon_r(vv, V.WVal{}), acc}),
-          Parse.KOwn{""}, oslot(V.JArr{x1})} <> stk}, Equal.cong(Parse.P, Parse.P,
-          zz => Parse.run(Lex.TComma{} <> M4.tj_r(V.JArr{x1}, V.WObj{}), zz), Parse.run(M4.tj_r(vv, V.WVal{}),
-              Parse.P{bad,
-            root,
-          Parse.FObj{acc, Parse.KOwn{V.span.str(src, nn, U32.is_zero(nn))},
-          Parse.SValue{}} <> stk}), Parse.P{bad, root, Parse.FObj{V.JPair{V.span.str(src, nn,
-          U32.is_zero(nn)), canon_r(vv, V.WVal{}), acc}, Parse.KOwn{""}, Parse.SComma{}} <> stk}, ih_v(v_ok)({==})),
-        ih_r(r_ok)))
+      pv_pair_r.go(V.JBind{src, nn, vv, V.JArr{x1}}, V.JArr{x1},
+        key_r(src, nn), vv, bad, root, stk, acc, {==}, {==}, {==}, ih_v, ih_r)
     case V.JObj{+x1}:
-      v_ok = M2.stop_l(V.wf.go(vv, V.WVal{}), V.wf.go(V.JObj{x1}, V.WObj{}), h)
-      r_ok = M2.stop_r(V.wf.go(vv, V.WVal{}), V.wf.go(V.JObj{x1}, V.WObj{}), h)
-      Equal.trans(Parse.P, Parse.run(List.append(&2, Lex.Tok, M4.tj_r(vv, V.WVal{}), Lex.TComma{} <> M4.tj_r(V.JObj{x1},
-        V.WObj{})), Parse.P{bad, root, Parse.FObj{acc, Parse.KOwn{V.span.str(src, nn,
-        U32.is_zero(nn))}, Parse.SValue{}} <> stk}), Parse.run(Lex.TComma{} <> M4.tj_r(V.JObj{x1}, V.WObj{}),
-        Parse.run(M4.tj_r(vv, V.WVal{}), Parse.P{bad, root, Parse.FObj{acc, Parse.KOwn{V.span.str(src,
-        nn, U32.is_zero(nn))}, Parse.SValue{}} <> stk})), Parse.P{bad, root, Parse.FObj{ppush_r(V.JObj{x1},
-        V.JPair{V.span.str(src, nn, U32.is_zero(nn)), canon_r(vv, V.WVal{}), acc}), Parse.KOwn{""},
-        oslot(V.JObj{x1})} <> stk}, prun_app(M4.tj_r(vv, V.WVal{}), Lex.TComma{} <> M4.tj_r(V.JObj{x1}, V.WObj{}),
-          Parse.P{bad,
-        root, Parse.FObj{acc, Parse.KOwn{V.span.str(src, nn, U32.is_zero(nn))},
-        Parse.SValue{}} <> stk}),
-        Equal.trans(Parse.P, Parse.run(Lex.TComma{} <> M4.tj_r(V.JObj{x1}, V.WObj{}), Parse.run(M4.tj_r(vv, V.WVal{}),
-          Parse.P{bad, root, Parse.FObj{acc, Parse.KOwn{V.span.str(src, nn, U32.is_zero(nn))},
-          Parse.SValue{}} <> stk})), Parse.run(Lex.TComma{} <> M4.tj_r(V.JObj{x1}, V.WObj{}), Parse.P{bad, root,
-          Parse.FObj{V.JPair{V.span.str(src, nn, U32.is_zero(nn)), canon_r(vv, V.WVal{}), acc},
-          Parse.KOwn{""}, Parse.SComma{}} <> stk}), Parse.P{bad, root, Parse.FObj{ppush_r(V.JObj{x1},
-          V.JPair{V.span.str(src, nn, U32.is_zero(nn)), canon_r(vv, V.WVal{}), acc}),
-          Parse.KOwn{""}, oslot(V.JObj{x1})} <> stk}, Equal.cong(Parse.P, Parse.P,
-          zz => Parse.run(Lex.TComma{} <> M4.tj_r(V.JObj{x1}, V.WObj{}), zz), Parse.run(M4.tj_r(vv, V.WVal{}),
-              Parse.P{bad,
-            root,
-          Parse.FObj{acc, Parse.KOwn{V.span.str(src, nn, U32.is_zero(nn))},
-          Parse.SValue{}} <> stk}), Parse.P{bad, root, Parse.FObj{V.JPair{V.span.str(src, nn,
-          U32.is_zero(nn)), canon_r(vv, V.WVal{}), acc}, Parse.KOwn{""}, Parse.SComma{}} <> stk}, ih_v(v_ok)({==})),
-        ih_r(r_ok)))
+      pv_pair_r.go(V.JBind{src, nn, vv, V.JObj{x1}}, V.JObj{x1},
+        key_r(src, nn), vv, bad, root, stk, acc, {==}, {==}, {==}, ih_v, ih_r)
     case V.JCons{+x1, +x2}:
-      v_ok = M2.stop_l(V.wf.go(vv, V.WVal{}), V.wf.go(V.JCons{x1, x2}, V.WObj{}), h)
-      r_ok = M2.stop_r(V.wf.go(vv, V.WVal{}), V.wf.go(V.JCons{x1, x2}, V.WObj{}), h)
-      Equal.trans(Parse.P, Parse.run(List.append(&2, Lex.Tok, M4.tj_r(vv, V.WVal{}),
-          Lex.TComma{} <> M4.tj_r(V.JCons{x1, x2},
-        V.WObj{})), Parse.P{bad, root, Parse.FObj{acc, Parse.KOwn{V.span.str(src, nn,
-        U32.is_zero(nn))}, Parse.SValue{}} <> stk}), Parse.run(Lex.TComma{} <> M4.tj_r(V.JCons{x1, x2}, V.WObj{}),
-        Parse.run(M4.tj_r(vv, V.WVal{}), Parse.P{bad, root, Parse.FObj{acc, Parse.KOwn{V.span.str(src,
-        nn, U32.is_zero(nn))}, Parse.SValue{}} <> stk})), Parse.P{bad, root, Parse.FObj{ppush_r(V.JCons{x1, x2},
-        V.JPair{V.span.str(src, nn, U32.is_zero(nn)), canon_r(vv, V.WVal{}), acc}), Parse.KOwn{""},
-        oslot(V.JCons{x1, x2})} <> stk}, prun_app(M4.tj_r(vv, V.WVal{}), Lex.TComma{} <> M4.tj_r(V.JCons{x1, x2},
-            V.WObj{}),
-        Parse.P{bad, root, Parse.FObj{acc, Parse.KOwn{V.span.str(src, nn, U32.is_zero(nn))},
-        Parse.SValue{}} <> stk}),
-        Equal.trans(Parse.P, Parse.run(Lex.TComma{} <> M4.tj_r(V.JCons{x1, x2}, V.WObj{}), Parse.run(M4.tj_r(vv,
-            V.WVal{}),
-          Parse.P{bad, root, Parse.FObj{acc, Parse.KOwn{V.span.str(src, nn, U32.is_zero(nn))},
-          Parse.SValue{}} <> stk})), Parse.run(Lex.TComma{} <> M4.tj_r(V.JCons{x1, x2}, V.WObj{}), Parse.P{bad, root,
-          Parse.FObj{V.JPair{V.span.str(src, nn, U32.is_zero(nn)), canon_r(vv, V.WVal{}), acc},
-          Parse.KOwn{""}, Parse.SComma{}} <> stk}), Parse.P{bad, root, Parse.FObj{ppush_r(V.JCons{x1, x2},
-          V.JPair{V.span.str(src, nn, U32.is_zero(nn)), canon_r(vv, V.WVal{}), acc}),
-          Parse.KOwn{""}, oslot(V.JCons{x1, x2})} <> stk}, Equal.cong(Parse.P, Parse.P,
-          zz => Parse.run(Lex.TComma{} <> M4.tj_r(V.JCons{x1, x2}, V.WObj{}), zz), Parse.run(M4.tj_r(vv, V.WVal{}),
-            Parse.P{bad,
-          root, Parse.FObj{acc, Parse.KOwn{V.span.str(src, nn, U32.is_zero(nn))},
-          Parse.SValue{}} <> stk}), Parse.P{bad, root, Parse.FObj{V.JPair{V.span.str(src, nn,
-          U32.is_zero(nn)), canon_r(vv, V.WVal{}), acc}, Parse.KOwn{""}, Parse.SComma{}} <> stk}, ih_v(v_ok)({==})),
-        ih_r(r_ok)))
+      pv_pair_r.go(V.JBind{src, nn, vv, V.JCons{x1, x2}}, V.JCons{x1, x2},
+        key_r(src, nn), vv, bad, root, stk, acc, {==}, {==}, {==}, ih_v, ih_r)
     case V.JPair{+x1, +x2, +x3}:
-      v_ok = M2.stop_l(V.wf.go(vv, V.WVal{}), V.wf.go(V.JPair{x1, x2, x3}, V.WObj{}), h)
-      r_ok = M2.stop_r(V.wf.go(vv, V.WVal{}), V.wf.go(V.JPair{x1, x2, x3}, V.WObj{}), h)
-      Equal.trans(Parse.P, Parse.run(List.append(&2, Lex.Tok, M4.tj_r(vv, V.WVal{}),
-          Lex.TComma{} <> M4.tj_r(V.JPair{x1, x2,
-        x3},
-        V.WObj{})), Parse.P{bad, root, Parse.FObj{acc, Parse.KOwn{V.span.str(src, nn,
-        U32.is_zero(nn))}, Parse.SValue{}} <> stk}), Parse.run(Lex.TComma{} <> M4.tj_r(V.JPair{x1, x2, x3}, V.WObj{}),
-        Parse.run(M4.tj_r(vv, V.WVal{}), Parse.P{bad, root, Parse.FObj{acc, Parse.KOwn{V.span.str(src,
-        nn, U32.is_zero(nn))}, Parse.SValue{}} <> stk})), Parse.P{bad, root, Parse.FObj{ppush_r(V.JPair{x1, x2, x3},
-        V.JPair{V.span.str(src, nn, U32.is_zero(nn)), canon_r(vv, V.WVal{}), acc}), Parse.KOwn{""},
-        oslot(V.JPair{x1, x2, x3})} <> stk}, prun_app(M4.tj_r(vv, V.WVal{}), Lex.TComma{} <> M4.tj_r(V.JPair{x1, x2,
-            x3},
-        V.WObj{}), Parse.P{bad, root, Parse.FObj{acc, Parse.KOwn{V.span.str(src, nn,
-        U32.is_zero(nn))}, Parse.SValue{}} <> stk}),
-        Equal.trans(Parse.P, Parse.run(Lex.TComma{} <> M4.tj_r(V.JPair{x1, x2, x3}, V.WObj{}), Parse.run(M4.tj_r(vv,
-          V.WVal{}),
-          Parse.P{bad, root, Parse.FObj{acc, Parse.KOwn{V.span.str(src, nn, U32.is_zero(nn))},
-          Parse.SValue{}} <> stk})), Parse.run(Lex.TComma{} <> M4.tj_r(V.JPair{x1, x2, x3}, V.WObj{}), Parse.P{bad,
-              root,
-          Parse.FObj{V.JPair{V.span.str(src, nn, U32.is_zero(nn)), canon_r(vv, V.WVal{}), acc},
-          Parse.KOwn{""}, Parse.SComma{}} <> stk}), Parse.P{bad, root, Parse.FObj{ppush_r(V.JPair{x1, x2, x3},
-          V.JPair{V.span.str(src, nn, U32.is_zero(nn)), canon_r(vv, V.WVal{}), acc}),
-          Parse.KOwn{""}, oslot(V.JPair{x1, x2, x3})} <> stk}, Equal.cong(Parse.P, Parse.P,
-          zz => Parse.run(Lex.TComma{} <> M4.tj_r(V.JPair{x1, x2, x3}, V.WObj{}), zz), Parse.run(M4.tj_r(vv, V.WVal{}),
-          Parse.P{bad, root, Parse.FObj{acc, Parse.KOwn{V.span.str(src, nn, U32.is_zero(nn))},
-          Parse.SValue{}} <> stk}), Parse.P{bad, root, Parse.FObj{V.JPair{V.span.str(src, nn,
-          U32.is_zero(nn)), canon_r(vv, V.WVal{}), acc}, Parse.KOwn{""}, Parse.SComma{}} <> stk}, ih_v(v_ok)({==})),
-        ih_r(r_ok)))
+      pv_pair_r.go(V.JBind{src, nn, vv, V.JPair{x1, x2, x3}}, V.JPair{x1, x2, x3},
+        key_r(src, nn), vv, bad, root, stk, acc, {==}, {==}, {==}, ih_v, ih_r)
     case V.JSpan{+x1, +x2}:
-      v_ok = M2.stop_l(V.wf.go(vv, V.WVal{}), V.wf.go(V.JSpan{x1, x2}, V.WObj{}), h)
-      r_ok = M2.stop_r(V.wf.go(vv, V.WVal{}), V.wf.go(V.JSpan{x1, x2}, V.WObj{}), h)
-      Equal.trans(Parse.P, Parse.run(List.append(&2, Lex.Tok, M4.tj_r(vv, V.WVal{}),
-          Lex.TComma{} <> M4.tj_r(V.JSpan{x1, x2},
-        V.WObj{})), Parse.P{bad, root, Parse.FObj{acc, Parse.KOwn{V.span.str(src, nn,
-        U32.is_zero(nn))}, Parse.SValue{}} <> stk}), Parse.run(Lex.TComma{} <> M4.tj_r(V.JSpan{x1, x2}, V.WObj{}),
-        Parse.run(M4.tj_r(vv, V.WVal{}), Parse.P{bad, root, Parse.FObj{acc, Parse.KOwn{V.span.str(src,
-        nn, U32.is_zero(nn))}, Parse.SValue{}} <> stk})), Parse.P{bad, root, Parse.FObj{ppush_r(V.JSpan{x1, x2},
-        V.JPair{V.span.str(src, nn, U32.is_zero(nn)), canon_r(vv, V.WVal{}), acc}), Parse.KOwn{""},
-        oslot(V.JSpan{x1, x2})} <> stk}, prun_app(M4.tj_r(vv, V.WVal{}), Lex.TComma{} <> M4.tj_r(V.JSpan{x1, x2},
-            V.WObj{}),
-        Parse.P{bad, root, Parse.FObj{acc, Parse.KOwn{V.span.str(src, nn, U32.is_zero(nn))},
-        Parse.SValue{}} <> stk}),
-        Equal.trans(Parse.P, Parse.run(Lex.TComma{} <> M4.tj_r(V.JSpan{x1, x2}, V.WObj{}), Parse.run(M4.tj_r(vv,
-            V.WVal{}),
-          Parse.P{bad, root, Parse.FObj{acc, Parse.KOwn{V.span.str(src, nn, U32.is_zero(nn))},
-          Parse.SValue{}} <> stk})), Parse.run(Lex.TComma{} <> M4.tj_r(V.JSpan{x1, x2}, V.WObj{}), Parse.P{bad, root,
-          Parse.FObj{V.JPair{V.span.str(src, nn, U32.is_zero(nn)), canon_r(vv, V.WVal{}), acc},
-          Parse.KOwn{""}, Parse.SComma{}} <> stk}), Parse.P{bad, root, Parse.FObj{ppush_r(V.JSpan{x1, x2},
-          V.JPair{V.span.str(src, nn, U32.is_zero(nn)), canon_r(vv, V.WVal{}), acc}),
-          Parse.KOwn{""}, oslot(V.JSpan{x1, x2})} <> stk}, Equal.cong(Parse.P, Parse.P,
-          zz => Parse.run(Lex.TComma{} <> M4.tj_r(V.JSpan{x1, x2}, V.WObj{}), zz), Parse.run(M4.tj_r(vv, V.WVal{}),
-            Parse.P{bad,
-          root, Parse.FObj{acc, Parse.KOwn{V.span.str(src, nn, U32.is_zero(nn))},
-          Parse.SValue{}} <> stk}), Parse.P{bad, root, Parse.FObj{V.JPair{V.span.str(src, nn,
-          U32.is_zero(nn)), canon_r(vv, V.WVal{}), acc}, Parse.KOwn{""}, Parse.SComma{}} <> stk}, ih_v(v_ok)({==})),
-        ih_r(r_ok)))
+      pv_pair_r.go(V.JBind{src, nn, vv, V.JSpan{x1, x2}}, V.JSpan{x1, x2},
+        key_r(src, nn), vv, bad, root, stk, acc, {==}, {==}, {==}, ih_v, ih_r)
     case V.JBind{+x1, +x2, +x3, +x4}:
-      v_ok = M2.stop_l(V.wf.go(vv, V.WVal{}), V.wf.go(V.JBind{x1, x2, x3, x4}, V.WObj{}), h)
-      r_ok = M2.stop_r(V.wf.go(vv, V.WVal{}), V.wf.go(V.JBind{x1, x2, x3, x4}, V.WObj{}), h)
-      Equal.trans(Parse.P, Parse.run(List.append(&2, Lex.Tok, M4.tj_r(vv, V.WVal{}),
-          Lex.TComma{} <> M4.tj_r(V.JBind{x1, x2,
-        x3,
-        x4}, V.WObj{})), Parse.P{bad, root, Parse.FObj{acc, Parse.KOwn{V.span.str(src, nn,
-        U32.is_zero(nn))}, Parse.SValue{}} <> stk}), Parse.run(Lex.TComma{} <> M4.tj_r(V.JBind{x1, x2, x3, x4},
-            V.WObj{}),
-        Parse.run(M4.tj_r(vv, V.WVal{}), Parse.P{bad, root, Parse.FObj{acc, Parse.KOwn{V.span.str(src,
-        nn, U32.is_zero(nn))}, Parse.SValue{}} <> stk})), Parse.P{bad, root, Parse.FObj{ppush_r(V.JBind{x1, x2, x3,
-        x4}, V.JPair{V.span.str(src, nn, U32.is_zero(nn)), canon_r(vv, V.WVal{}), acc}),
-        Parse.KOwn{""}, oslot(V.JBind{x1, x2, x3, x4})} <> stk}, prun_app(M4.tj_r(vv, V.WVal{}),
-        Lex.TComma{} <> M4.tj_r(V.JBind{x1, x2, x3, x4}, V.WObj{}), Parse.P{bad, root, Parse.FObj{acc,
-        Parse.KOwn{V.span.str(src, nn, U32.is_zero(nn))}, Parse.SValue{}} <> stk}),
-        Equal.trans(Parse.P, Parse.run(Lex.TComma{} <> M4.tj_r(V.JBind{x1, x2, x3, x4}, V.WObj{}), Parse.run(M4.tj_r(vv,
-          V.WVal{}), Parse.P{bad, root, Parse.FObj{acc, Parse.KOwn{V.span.str(src, nn,
-          U32.is_zero(nn))}, Parse.SValue{}} <> stk})), Parse.run(Lex.TComma{} <> M4.tj_r(V.JBind{x1, x2, x3, x4},
-          V.WObj{}), Parse.P{bad, root, Parse.FObj{V.JPair{V.span.str(src, nn, U32.is_zero(nn)),
-          canon_r(vv, V.WVal{}), acc}, Parse.KOwn{""}, Parse.SComma{}} <> stk}), Parse.P{bad, root,
-          Parse.FObj{ppush_r(V.JBind{x1, x2, x3, x4}, V.JPair{V.span.str(src, nn, U32.is_zero(nn)),
-          canon_r(vv, V.WVal{}), acc}), Parse.KOwn{""}, oslot(V.JBind{x1, x2, x3, x4})} <> stk}, Equal.cong(Parse.P,
-          Parse.P, zz => Parse.run(Lex.TComma{} <> M4.tj_r(V.JBind{x1, x2, x3, x4}, V.WObj{}), zz),
-              Parse.run(M4.tj_r(vv,
-          V.WVal{}), Parse.P{bad, root, Parse.FObj{acc, Parse.KOwn{V.span.str(src, nn,
-          U32.is_zero(nn))}, Parse.SValue{}} <> stk}), Parse.P{bad, root,
-          Parse.FObj{V.JPair{V.span.str(src, nn, U32.is_zero(nn)), canon_r(vv, V.WVal{}), acc},
-          Parse.KOwn{""}, Parse.SComma{}} <> stk}, ih_v(v_ok)({==})),
-        ih_r(r_ok)))
+      pv_pair_r.go(V.JBind{src, nn, vv, V.JBind{x1, x2, x3, x4}}, V.JBind{x1, x2, x3, x4},
+        key_r(src, nn), vv, bad, root, stk, acc, {==}, {==}, {==}, ih_v, ih_r)
 
 # the parser on a well-formed value's tokens
 law pv_r:
@@ -1433,9 +851,11 @@ def pv_r(val, sh, h, bad, root, stk, acc):
         case V.WVal{}:
           M2.no(pg_r(V.JCons{hd, tl}, V.WVal{}, bad, root, stk, acc), h)
         case V.WArr{}:
-          pv_cons_r(tl, hd, h, bad, root, stk, acc, xx => pv_r(hd, V.WVal{}, xx, bad, root, Parse.FArr{acc,
-            Parse.SValue{}} <> stk, V.JNil{}),
-            xx => pv_r(tl, V.WArr{}, xx, bad, root, stk, V.JCons{canon_r(hd, V.WVal{}), acc}))
+          pv_cons_r(tl, hd, bad, root, stk, acc,
+            pv_r(hd, V.WVal{}, M2.stop_l(V.wf.go(hd, V.WVal{}), V.wf.go(tl, V.WArr{}), h), bad, root,
+              Parse.FArr{acc, Parse.SValue{}} <> stk, V.JNil{}),
+            pv_r(tl, V.WArr{}, M2.stop_r(V.wf.go(hd, V.WVal{}), V.wf.go(tl, V.WArr{}), h), bad, root, stk,
+              V.JCons{canon_r(hd, V.WVal{}), acc}))
         case V.WObj{}:
           M2.no(pg_r(V.JCons{hd, tl}, V.WObj{}, bad, root, stk, acc), h)
     case V.JPair{+kk, +vv, +rr}:
@@ -1445,10 +865,11 @@ def pv_r(val, sh, h, bad, root, stk, acc):
         case V.WArr{}:
           M2.no(pg_r(V.JPair{kk, vv, rr}, V.WArr{}, bad, root, stk, acc), h)
         case V.WObj{}:
-          pv_pair_r(rr, kk, vv, h, bad, root, stk, acc,
-            xx => pv_r(vv, V.WVal{}, xx, bad, root, Parse.FObj{acc, Parse.KOwn{kk},
-              Parse.SValue{}} <> stk, V.JNil{}),
-            xx => pv_r(rr, V.WObj{}, xx, bad, root, stk, V.JPair{kk, canon_r(vv, V.WVal{}), acc}))
+          pv_pair_r(rr, kk, vv, bad, root, stk, acc,
+            pv_r(vv, V.WVal{}, M2.stop_l(V.wf.go(vv, V.WVal{}), V.wf.go(rr, V.WObj{}), h), bad, root,
+              Parse.FObj{acc, Parse.KOwn{kk}, Parse.SValue{}} <> stk, V.JNil{}),
+            pv_r(rr, V.WObj{}, M2.stop_r(V.wf.go(vv, V.WVal{}), V.wf.go(rr, V.WObj{}), h), bad, root, stk,
+              V.JPair{kk, canon_r(vv, V.WVal{}), acc}))
     case V.JSpan{+src, +nn}:
       match sh:
         case V.WVal{}:
@@ -1464,11 +885,11 @@ def pv_r(val, sh, h, bad, root, stk, acc):
         case V.WArr{}:
           M2.no(pg_r(V.JBind{src, nn, vv, rr}, V.WArr{}, bad, root, stk, acc), h)
         case V.WObj{}:
-          pv_bind_r(rr, src, nn, vv, h, bad, root, stk, acc,
-            xx => pv_r(vv, V.WVal{}, xx, bad, root, Parse.FObj{acc, Parse.KOwn{V.span.str(src, nn,
-              U32.is_zero(nn))}, Parse.SValue{}} <> stk, V.JNil{}),
-            xx => pv_r(rr, V.WObj{}, xx, bad, root, stk, V.JPair{V.span.str(src, nn,
-              U32.is_zero(nn)), canon_r(vv, V.WVal{}), acc}))
+          pv_bind_r(rr, src, nn, vv, bad, root, stk, acc,
+            pv_r(vv, V.WVal{}, M2.stop_l(V.wf.go(vv, V.WVal{}), V.wf.go(rr, V.WObj{}), h), bad, root,
+              Parse.FObj{acc, Parse.KOwn{V.span.str(src, nn, U32.is_zero(nn))}, Parse.SValue{}} <> stk, V.JNil{}),
+            pv_r(rr, V.WObj{}, M2.stop_r(V.wf.go(vv, V.WVal{}), V.wf.go(rr, V.WObj{}), h), bad, root, stk,
+              V.JPair{V.span.str(src, nn, U32.is_zero(nn)), canon_r(vv, V.WVal{}), acc}))
 
 # WP-G: rows that follow from the round trip
 

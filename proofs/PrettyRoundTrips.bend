@@ -10,6 +10,8 @@ import ../laws/PrettyRoundTrips.bend as Laws
 import ../laws/defs/CursorAndNumberRules.bend as D1
 import ../laws/defs/GrammarDerivations.bend as D2
 import ./lemmas/ArrayLength.bend as M1
+import ./lemmas/CharacterScan.bend as M9
+import ./lemmas/ControlEscapes.bend as M8
 import ./lemmas/CursorFollowsDerivation.bend as M2
 import ./lemmas/DerivationText.bend as M3
 import ./lemmas/LexemeOrder.bend as M4
@@ -188,299 +190,78 @@ def pq.pcs_text(txt):
         Equal.cong(String, String, zz => Print.escape.char(hd) ++ zz, D2.spell(pq.pcs(tl)),
           Print.escape(String.to_list(tl)), pq.pcs_text(tl)))
 
-# a control's \u00XX piece stands for the control
-def pq.ctl_char.goal(uu: U32) -> Type:
-  {D2.piece.char(D2.PU{'0', '0', Print.escape.nib(U32.div(uu, 16)), Print.escape.nib(U32.mod(uu,
-    16))}) == Chr{uu} : Char}
+# a \u00XX piece of two hex digits that spell no surrogate is well spelled
+def pq.ctl_ok.go(
+  +dh: Char,
+  +dl: Char,
+  +uu: U32,
+  hh: {D2.hexd(dh) == True{} : Bool},
+  hl: {D2.hexd(dl) == True{} : Bool},
+  hv: {D2.hex4('0', '0', dh, dl) == uu : U32},
+  hs: {D2.non_sur(uu) == True{} : Bool}
+) -> {D2.piece.ok(D2.PU{'0', '0', dh, dl}) == True{} : Bool}:
+  +hx = {D2.hex4('0', '0', dh, dl) : U32}
+  M9.pu_is('0', '0', dh, dl, M9.quad_is('0', '0', dh, dl, {==}, {==}, hh, hl), Equal.trans(Bool, D2.non_sur(hx),
+    D2.non_sur(uu), True{}, Equal.cong(U32, Bool, zz => D2.non_sur(zz), hx, uu, hv), hs))
 
-# pq.ctl_char, one control at a time
-law pq.ctl_char.five:
-  for b0: Bool
-  for b1: Bool
-  for b2: Bool
-  for b3: Bool
-  for b4: Bool
-  {D2.piece.char(D2.PU{'0', '0', Print.escape.nib(U32.div(U32{WCon{b0, WCon{b1, WCon{b2, WCon{b3, WCon{b4,
-    WCon{False{}, M7.zw(26n)}}}}}}}, 16)), Print.escape.nib(U32.mod(U32{WCon{b0, WCon{b1, WCon{b2, WCon{b3, WCon{b4,
-    WCon{False{}, M7.zw(26n)}}}}}}}, 16))}) == Chr{U32{WCon{b0, WCon{b1, WCon{b2, WCon{b3, WCon{b4, WCon{False{},
-    M7.zw(26n)}}}}}}}} : Char}
+# so a control's \u00XX piece is
+def pq.ctl_ok(
+  +uu: U32,
+  +h_lt: {U32.is_lt(uu, 32) == True{} : Bool}
+) -> {D2.piece.ok(D2.PU{'0', '0', Print.escape.nib(U32.div(uu, 16)), Print.escape.nib(U32.mod(uu, 16))})
+  == True{} : Bool}:
+  pq.ctl_ok.go(Print.escape.nib(U32.div(uu, 16)), Print.escape.nib(U32.mod(uu, 16)), uu, M8.ctl.hi(uu, h_lt),
+    M8.ctl.lo(uu, h_lt), M8.ctl.val(uu, h_lt), M8.ctl.non_sur(uu, h_lt))
 
-def pq.ctl_char.five(b0, b1, b2, b3, b4):
-  match b0 b1 b2 b3 b4:
-    case False{} False{} False{} False{} False{}:
-      {==}
-    case False{} False{} False{} False{} True{}:
-      {==}
-    case False{} False{} False{} True{} False{}:
-      {==}
-    case False{} False{} False{} True{} True{}:
-      {==}
-    case False{} False{} True{} False{} False{}:
-      {==}
-    case False{} False{} True{} False{} True{}:
-      {==}
-    case False{} False{} True{} True{} False{}:
-      {==}
-    case False{} False{} True{} True{} True{}:
-      {==}
-    case False{} True{} False{} False{} False{}:
-      {==}
-    case False{} True{} False{} False{} True{}:
-      {==}
-    case False{} True{} False{} True{} False{}:
-      {==}
-    case False{} True{} False{} True{} True{}:
-      {==}
-    case False{} True{} True{} False{} False{}:
-      {==}
-    case False{} True{} True{} False{} True{}:
-      {==}
-    case False{} True{} True{} True{} False{}:
-      {==}
-    case False{} True{} True{} True{} True{}:
-      {==}
-    case True{} False{} False{} False{} False{}:
-      {==}
-    case True{} False{} False{} False{} True{}:
-      {==}
-    case True{} False{} False{} True{} False{}:
-      {==}
-    case True{} False{} False{} True{} True{}:
-      {==}
-    case True{} False{} True{} False{} False{}:
-      {==}
-    case True{} False{} True{} False{} True{}:
-      {==}
-    case True{} False{} True{} True{} False{}:
-      {==}
-    case True{} False{} True{} True{} True{}:
-      {==}
-    case True{} True{} False{} False{} False{}:
-      {==}
-    case True{} True{} False{} False{} True{}:
-      {==}
-    case True{} True{} False{} True{} False{}:
-      {==}
-    case True{} True{} False{} True{} True{}:
-      {==}
-    case True{} True{} True{} False{} False{}:
-      {==}
-    case True{} True{} True{} False{} True{}:
-      {==}
-    case True{} True{} True{} True{} False{}:
-      {==}
-    case True{} True{} True{} True{} True{}:
-      {==}
+# a \uXXXX piece stands for the code point its digits spell
+law pq.pu_char:
+  for +aa: Char
+  for +bb: Char
+  for +cc: Char
+  for +dd: Char
+  {D2.piece.char(D2.PU{aa, bb, cc, dd}) == Chr{D2.hex4(aa, bb, cc, dd)} : Char}
 
-# pq.ctl_char, once bit 5 and the bits above are known
-law pq.ctl_char.at:
-  for cc: Cmp
-  for b5: Bool
-  for b0: Bool
-  for b1: Bool
-  for b2: Bool
-  for b3: Bool
-  for b4: Bool
-  for +rest: Word(26n)
-  for ec: {Word.cmp(26n, rest, M7.zw(26n)) == cc : Cmp}
-  for h_lt: {Cmp.is_lt(Word.cmp.fin(b5, True{}, cc)) == True{} : Bool}
-  {D2.piece.char(D2.PU{'0', '0', Print.escape.nib(U32.div(U32{WCon{b0, WCon{b1, WCon{b2, WCon{b3, WCon{b4, WCon{b5,
-    rest}}}}}}}, 16)), Print.escape.nib(U32.mod(U32{WCon{b0, WCon{b1, WCon{b2, WCon{b3, WCon{b4, WCon{b5, rest}}}}}}},
-    16))}) == Chr{U32{WCon{b0, WCon{b1, WCon{b2, WCon{b3, WCon{b4, WCon{b5, rest}}}}}}}} : Char}
+def pq.pu_char(_aa, _bb, _cc, _dd):
+  {==}
 
-def pq.ctl_char.at(cc, b5, b0, b1, b2, b3, b4, rest, ec, h_lt):
-  match cc:
-    case LT{}:
-      ez = Equal.cong(Cmp, Bool, xx => Cmp.is_lt(xx), Word.cmp(26n, rest, M7.zw(26n)), LT{}, ec)
-      Empty.absurd(pq.ctl_char.goal(U32{WCon{b0, WCon{b1, WCon{b2, WCon{b3, WCon{b4, WCon{b5, rest}}}}}}}),
-        M1.true_false(Equal.trans(Bool, True{}, Cmp.is_lt(Word.cmp(26n, rest, M7.zw(26n))), False{},
-        Equal.sym(Bool, Cmp.is_lt(Word.cmp(26n, rest, M7.zw(26n))), True{}, ez), M7.zw_nlt(26n, rest))))
-    case GT{}:
-      match b5:
-        case False{}:
-          Empty.absurd(pq.ctl_char.goal(U32{WCon{b0, WCon{b1, WCon{b2, WCon{b3, WCon{b4, WCon{b5, rest}}}}}}}),
-            M4.false_true(h_lt))
-        case True{}:
-          Empty.absurd(pq.ctl_char.goal(U32{WCon{b0, WCon{b1, WCon{b2, WCon{b3, WCon{b4, WCon{b5, rest}}}}}}}),
-            M4.false_true(h_lt))
-    case EQ{}:
-      match b5:
-        case True{}:
-          Empty.absurd(pq.ctl_char.goal(U32{WCon{b0, WCon{b1, WCon{b2, WCon{b3, WCon{b4, WCon{b5, rest}}}}}}}),
-            M4.false_true(h_lt))
-        case False{}:
-          er = Equal.sym(Word(26n), rest, M7.zw(26n),
-            M7.weq(26n, rest, M7.zw(26n), Equal.cong(Cmp, Bool, xx => Cmp.is_eq(xx), Word.cmp(26n, rest, M7.zw(26n)),
-                EQ{}, ec)))
-          %er : {D2.piece.char(D2.PU{'0', '0', Print.escape.nib(U32.div(U32{WCon{b0, WCon{b1, WCon{b2, WCon{b3,
-            WCon{b4, WCon{False{}, _}}}}}}}, 16)), Print.escape.nib(U32.mod(U32{WCon{b0, WCon{b1, WCon{b2, WCon{b3,
-            WCon{b4, WCon{False{}, _}}}}}}}, 16))}) == Chr{U32{WCon{b0, WCon{b1, WCon{b2, WCon{b3, WCon{b4,
-            WCon{False{}, _}}}}}}}} : Char}
-          pq.ctl_char.five(b0, b1, b2, b3, b4)
+# and it stands for the control
+def pq.ctl_char(
+  +uu: U32,
+  h_lt: {U32.is_lt(uu, 32) == True{} : Bool}
+) -> {D2.piece.char(D2.PU{'0', '0', Print.escape.nib(U32.div(uu, 16)), Print.escape.nib(U32.mod(uu, 16))})
+  == Chr{uu} : Char}:
+  +dh = {Print.escape.nib(U32.div(uu, 16)) : Char}
+  +dl = {Print.escape.nib(U32.mod(uu, 16)) : Char}
+  +hx = {D2.hex4('0', '0', dh, dl) : U32}
+  Equal.trans(Char, D2.piece.char(D2.PU{'0', '0', dh, dl}), Chr{hx}, Chr{uu}, pq.pu_char('0', '0', dh, dl),
+    Equal.cong(U32, Char, zz => Chr{zz}, hx, uu, M8.ctl.val(uu, h_lt)))
 
-# a control's \u00XX piece stands for the control
-law pq.ctl_char:
-  for +uu: U32
-  for h_lt: {U32.is_lt(uu, 32) == True{} : Bool}
-  {D2.piece.char(D2.PU{'0', '0', Print.escape.nib(U32.div(uu, 16)), Print.escape.nib(U32.mod(uu,
-    16))}) == Chr{uu} : Char}
+# a piece named two ways stands for the same character
+law pq.char_as:
+  for +pa: D2.Piece
+  for +pb: D2.Piece
+  for +ch: Char
+  for ep: {pa == pb : D2.Piece}
+  for eb: {D2.piece.char(pb) == ch : Char}
+  {D2.piece.char(pa) == ch : Char}
 
-def pq.ctl_char(uu, h_lt):
-  match uu:
-    case U32{WCon{+b0, WCon{+b1, WCon{+b2, WCon{+b3, WCon{+b4, WCon{+b5, +rest}}}}}}}:
-      +c5 = Word.cmp.fin(b5, True{}, Word.cmp(26n, rest, M7.zw(26n)))
-      +c4 = Word.cmp.fin(b4, False{}, c5)
-      +c3 = Word.cmp.fin(b3, False{}, c4)
-      +c2 = Word.cmp.fin(b2, False{}, c3)
-      +c1 = Word.cmp.fin(b1, False{}, c2)
-      h5 = M7.lt_up(b4, c5, M7.lt_up(b3, c4, M7.lt_up(b2, c3, M7.lt_up(b1, c2, M7.lt_up(b0, c1, h_lt)))))
-      pq.ctl_char.at(Word.cmp(26n, rest, M7.zw(26n)), b5, b0, b1, b2, b3, b4, rest, {==}, h5)
+def pq.char_as(pa, pb, ch, ep, eb):
+  %eb : {D2.piece.char(pa) == _ : Char}
+  %ep : {D2.piece.char(pa) == D2.piece.char(_) : Char}
+  {==}
 
-# a control's \u00XX piece is well spelled
-def pq.ctl_ok.goal(uu: U32) -> Type:
-  {D2.piece.ok(D2.PU{'0', '0', Print.escape.nib(U32.div(uu, 16)), Print.escape.nib(U32.mod(uu,
-    16))}) == True{} : Bool}
+# and is as well spelled
+law pq.ok_as:
+  for +pa: D2.Piece
+  for +pb: D2.Piece
+  for ep: {pa == pb : D2.Piece}
+  for eb: {D2.piece.ok(pb) == True{} : Bool}
+  {D2.piece.ok(pa) == True{} : Bool}
 
-# pq.ctl_ok, one control at a time
-law pq.ctl_ok.five:
-  for b0: Bool
-  for b1: Bool
-  for b2: Bool
-  for b3: Bool
-  for b4: Bool
-  {D2.piece.ok(D2.PU{'0', '0', Print.escape.nib(U32.div(U32{WCon{b0, WCon{b1, WCon{b2, WCon{b3, WCon{b4,
-    WCon{False{}, M7.zw(26n)}}}}}}}, 16)), Print.escape.nib(U32.mod(U32{WCon{b0, WCon{b1, WCon{b2, WCon{b3, WCon{b4,
-    WCon{False{}, M7.zw(26n)}}}}}}}, 16))}) == True{} : Bool}
-
-def pq.ctl_ok.five(b0, b1, b2, b3, b4):
-  match b0 b1 b2 b3 b4:
-    case False{} False{} False{} False{} False{}:
-      {==}
-    case False{} False{} False{} False{} True{}:
-      {==}
-    case False{} False{} False{} True{} False{}:
-      {==}
-    case False{} False{} False{} True{} True{}:
-      {==}
-    case False{} False{} True{} False{} False{}:
-      {==}
-    case False{} False{} True{} False{} True{}:
-      {==}
-    case False{} False{} True{} True{} False{}:
-      {==}
-    case False{} False{} True{} True{} True{}:
-      {==}
-    case False{} True{} False{} False{} False{}:
-      {==}
-    case False{} True{} False{} False{} True{}:
-      {==}
-    case False{} True{} False{} True{} False{}:
-      {==}
-    case False{} True{} False{} True{} True{}:
-      {==}
-    case False{} True{} True{} False{} False{}:
-      {==}
-    case False{} True{} True{} False{} True{}:
-      {==}
-    case False{} True{} True{} True{} False{}:
-      {==}
-    case False{} True{} True{} True{} True{}:
-      {==}
-    case True{} False{} False{} False{} False{}:
-      {==}
-    case True{} False{} False{} False{} True{}:
-      {==}
-    case True{} False{} False{} True{} False{}:
-      {==}
-    case True{} False{} False{} True{} True{}:
-      {==}
-    case True{} False{} True{} False{} False{}:
-      {==}
-    case True{} False{} True{} False{} True{}:
-      {==}
-    case True{} False{} True{} True{} False{}:
-      {==}
-    case True{} False{} True{} True{} True{}:
-      {==}
-    case True{} True{} False{} False{} False{}:
-      {==}
-    case True{} True{} False{} False{} True{}:
-      {==}
-    case True{} True{} False{} True{} False{}:
-      {==}
-    case True{} True{} False{} True{} True{}:
-      {==}
-    case True{} True{} True{} False{} False{}:
-      {==}
-    case True{} True{} True{} False{} True{}:
-      {==}
-    case True{} True{} True{} True{} False{}:
-      {==}
-    case True{} True{} True{} True{} True{}:
-      {==}
-
-# pq.ctl_ok, once bit 5 and the bits above are known
-law pq.ctl_ok.at:
-  for cc: Cmp
-  for b5: Bool
-  for b0: Bool
-  for b1: Bool
-  for b2: Bool
-  for b3: Bool
-  for b4: Bool
-  for +rest: Word(26n)
-  for ec: {Word.cmp(26n, rest, M7.zw(26n)) == cc : Cmp}
-  for h_lt: {Cmp.is_lt(Word.cmp.fin(b5, True{}, cc)) == True{} : Bool}
-  {D2.piece.ok(D2.PU{'0', '0', Print.escape.nib(U32.div(U32{WCon{b0, WCon{b1, WCon{b2, WCon{b3, WCon{b4, WCon{b5,
-    rest}}}}}}}, 16)), Print.escape.nib(U32.mod(U32{WCon{b0, WCon{b1, WCon{b2, WCon{b3, WCon{b4, WCon{b5, rest}}}}}}},
-    16))}) == True{} : Bool}
-
-def pq.ctl_ok.at(cc, b5, b0, b1, b2, b3, b4, rest, ec, h_lt):
-  match cc:
-    case LT{}:
-      ez = Equal.cong(Cmp, Bool, xx => Cmp.is_lt(xx), Word.cmp(26n, rest, M7.zw(26n)), LT{}, ec)
-      Empty.absurd(pq.ctl_ok.goal(U32{WCon{b0, WCon{b1, WCon{b2, WCon{b3, WCon{b4, WCon{b5, rest}}}}}}}),
-        M1.true_false(Equal.trans(Bool, True{}, Cmp.is_lt(Word.cmp(26n, rest, M7.zw(26n))), False{},
-        Equal.sym(Bool, Cmp.is_lt(Word.cmp(26n, rest, M7.zw(26n))), True{}, ez), M7.zw_nlt(26n, rest))))
-    case GT{}:
-      match b5:
-        case False{}:
-          Empty.absurd(pq.ctl_ok.goal(U32{WCon{b0, WCon{b1, WCon{b2, WCon{b3, WCon{b4, WCon{b5, rest}}}}}}}),
-            M4.false_true(h_lt))
-        case True{}:
-          Empty.absurd(pq.ctl_ok.goal(U32{WCon{b0, WCon{b1, WCon{b2, WCon{b3, WCon{b4, WCon{b5, rest}}}}}}}),
-            M4.false_true(h_lt))
-    case EQ{}:
-      match b5:
-        case True{}:
-          Empty.absurd(pq.ctl_ok.goal(U32{WCon{b0, WCon{b1, WCon{b2, WCon{b3, WCon{b4, WCon{b5, rest}}}}}}}),
-            M4.false_true(h_lt))
-        case False{}:
-          er = Equal.sym(Word(26n), rest, M7.zw(26n),
-            M7.weq(26n, rest, M7.zw(26n), Equal.cong(Cmp, Bool, xx => Cmp.is_eq(xx), Word.cmp(26n, rest, M7.zw(26n)),
-                EQ{}, ec)))
-          %er : {D2.piece.ok(D2.PU{'0', '0', Print.escape.nib(U32.div(U32{WCon{b0, WCon{b1, WCon{b2, WCon{b3,
-            WCon{b4, WCon{False{}, _}}}}}}}, 16)), Print.escape.nib(U32.mod(U32{WCon{b0, WCon{b1, WCon{b2, WCon{b3,
-            WCon{b4, WCon{False{}, _}}}}}}}, 16))}) == True{} : Bool}
-          pq.ctl_ok.five(b0, b1, b2, b3, b4)
-
-# a control's \u00XX piece is well spelled
-law pq.ctl_ok:
-  for +uu: U32
-  for h_lt: {U32.is_lt(uu, 32) == True{} : Bool}
-  {D2.piece.ok(D2.PU{'0', '0', Print.escape.nib(U32.div(uu, 16)), Print.escape.nib(U32.mod(uu,
-    16))}) == True{} : Bool}
-
-def pq.ctl_ok(uu, h_lt):
-  match uu:
-    case U32{WCon{+b0, WCon{+b1, WCon{+b2, WCon{+b3, WCon{+b4, WCon{+b5, +rest}}}}}}}:
-      +c5 = Word.cmp.fin(b5, True{}, Word.cmp(26n, rest, M7.zw(26n)))
-      +c4 = Word.cmp.fin(b4, False{}, c5)
-      +c3 = Word.cmp.fin(b3, False{}, c4)
-      +c2 = Word.cmp.fin(b2, False{}, c3)
-      +c1 = Word.cmp.fin(b1, False{}, c2)
-      h5 = M7.lt_up(b4, c5, M7.lt_up(b3, c4, M7.lt_up(b2, c3, M7.lt_up(b1, c2, M7.lt_up(b0, c1, h_lt)))))
-      pq.ctl_ok.at(Word.cmp(26n, rest, M7.zw(26n)), b5, b0, b1, b2, b3, b4, rest, {==}, h5)
+def pq.ok_as(pa, pb, ep, eb):
+  %eb : {D2.piece.ok(pa) == _ : Bool}
+  %ep : {D2.piece.ok(pa) == D2.piece.ok(_) : Bool}
+  {==}
 
 # a scalar value's piece stands for the value
 law pq.pl_char:
@@ -537,7 +318,10 @@ def pq.pl_char(uu, b34, b92, b8, b12, b10, b13, b9, bc, e34, e92, e8, e12, e10, 
                             case False{}:
                               match bc:
                                 case True{}:
-                                  pq.ctl_char(uu, ec)
+                                  pq.char_as(pq.pl(uu, False{}, False{}, False{}, False{}, False{}, False{}, False{},
+                                    True{}),
+                                    D2.PU{'0', '0', Print.escape.nib(U32.div(uu,
+                                    16)), Print.escape.nib(U32.mod(uu, 16))}, Chr{uu}, {==}, pq.ctl_char(uu, ec))
                                 case False{}:
                                   {==}
 
@@ -593,7 +377,10 @@ def pq.pl_ok(uu, b34, b92, b8, b12, b10, b13, b9, bc, e34, e92, _e8, _e12, _e10,
                             case False{}:
                               match bc:
                                 case True{}:
-                                  pq.ctl_ok(uu, ec)
+                                  pq.ok_as(pq.pl(uu, False{}, False{}, False{}, False{}, False{}, False{}, False{},
+                                    True{}),
+                                    D2.PU{'0', '0', Print.escape.nib(U32.div(uu,
+                                    16)), Print.escape.nib(U32.mod(uu, 16))}, {==}, pq.ctl_ok(uu, ec))
                                 case False{}:
                                   s34 = Equal.sym(Bool, U32.is_eq(uu, 34), False{}, e34)
                                   s92 = Equal.sym(Bool, U32.is_eq(uu, 92), False{}, e92)

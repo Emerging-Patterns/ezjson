@@ -9,7 +9,10 @@ import ../laws/NumOkIsNumberRule.bend as L2
 import ../laws/PrintIsCompactAndStable.bend as Laws
 import ../laws/PrintRoundTrips.bend as L3
 import ../laws/defs/CursorAndNumberRules.bend as D1
+import ../laws/defs/GrammarDerivations.bend as D2
 import ./lemmas/ArrayLength.bend as M1
+import ./lemmas/CharacterScan.bend as M9
+import ./lemmas/ControlEscapes.bend as M10
 import ./lemmas/LexemeOrder.bend as M2
 import ./lemmas/NumberCharsAreWordChars.bend as M3
 import ./lemmas/NumberDigits.bend as M4
@@ -843,144 +846,39 @@ def tx_num(raw, h):
   tx_word(String.to_list(raw), M3.oth_number(String.to_list(raw), Equal.trans(Bool, D1.number(String.to_list(raw)),
     V.num.ok(raw), True{}, Equal.sym(Bool, V.num.ok(raw), D1.number(String.to_list(raw)), L2.num_grammar(raw)), h)))
 
-# what tx_ctl says of a code point: its \u00XX escape stays inside the string
-def txu_goal(uu: U32) -> Type:
-  {Laws.tx.run(String.to_list(Print.escape.u(uu)), Laws.TxIn{}) == Laws.TxIn{} : Laws.Tx}
+# a hex digit inside a string keeps the scan in it: it is no quote and no
+# backslash
+def tx_hex(
+  +ch: Char,
+  +h: {D2.hexd(ch) == True{} : Bool}
+) -> {Laws.tx.step(Laws.TxIn{}, ch) == Laws.TxIn{} : Laws.Tx}:
+  %Equal.sym(Bool, D1.is_cp(ch, 92), False{}, M9.hex_ne(ch, 92, h, {==})) :
+    {Bool.pick(Laws.Tx, _, Laws.TxEsc{}, Bool.pick(Laws.Tx, D1.is_cp(ch, 34), Laws.TxOut{}, Laws.TxIn{}))
+      == Laws.TxIn{} : Laws.Tx}
+  %Equal.sym(Bool, D1.is_cp(ch, 34), False{}, M9.hex_ne(ch, 34, h, {==})) :
+    {Bool.pick(Laws.Tx, _, Laws.TxOut{}, Laws.TxIn{}) == Laws.TxIn{} : Laws.Tx}
+  {==}
 
-# tx_ctl, one control at a time
-law tx_ctl5:
-  for b0: Bool
-  for b1: Bool
-  for b2: Bool
-  for b3: Bool
-  for b4: Bool
-  txu_goal(U32{WCon{b0, WCon{b1, WCon{b2, WCon{b3, WCon{b4, WCon{False{}, M7.zw(26n)}}}}}}})
-
-def tx_ctl5(b0, b1, b2, b3, b4):
-  match b0 b1 b2 b3 b4:
-    case False{} False{} False{} False{} False{}:
-      {==}
-    case False{} False{} False{} False{} True{}:
-      {==}
-    case False{} False{} False{} True{} False{}:
-      {==}
-    case False{} False{} False{} True{} True{}:
-      {==}
-    case False{} False{} True{} False{} False{}:
-      {==}
-    case False{} False{} True{} False{} True{}:
-      {==}
-    case False{} False{} True{} True{} False{}:
-      {==}
-    case False{} False{} True{} True{} True{}:
-      {==}
-    case False{} True{} False{} False{} False{}:
-      {==}
-    case False{} True{} False{} False{} True{}:
-      {==}
-    case False{} True{} False{} True{} False{}:
-      {==}
-    case False{} True{} False{} True{} True{}:
-      {==}
-    case False{} True{} True{} False{} False{}:
-      {==}
-    case False{} True{} True{} False{} True{}:
-      {==}
-    case False{} True{} True{} True{} False{}:
-      {==}
-    case False{} True{} True{} True{} True{}:
-      {==}
-    case True{} False{} False{} False{} False{}:
-      {==}
-    case True{} False{} False{} False{} True{}:
-      {==}
-    case True{} False{} False{} True{} False{}:
-      {==}
-    case True{} False{} False{} True{} True{}:
-      {==}
-    case True{} False{} True{} False{} False{}:
-      {==}
-    case True{} False{} True{} False{} True{}:
-      {==}
-    case True{} False{} True{} True{} False{}:
-      {==}
-    case True{} False{} True{} True{} True{}:
-      {==}
-    case True{} True{} False{} False{} False{}:
-      {==}
-    case True{} True{} False{} False{} True{}:
-      {==}
-    case True{} True{} False{} True{} False{}:
-      {==}
-    case True{} True{} False{} True{} True{}:
-      {==}
-    case True{} True{} True{} False{} False{}:
-      {==}
-    case True{} True{} True{} False{} True{}:
-      {==}
-    case True{} True{} True{} True{} False{}:
-      {==}
-    case True{} True{} True{} True{} True{}:
-      {==}
-
-# tx_ctl, once bit 5 and the bits above are known
-law tx_ctl.at:
-  for cc: Cmp
-  for b5: Bool
-  for b0: Bool
-  for b1: Bool
-  for b2: Bool
-  for b3: Bool
-  for b4: Bool
-  for +rest: Word(26n)
-  for ec: {Word.cmp(26n, rest, M7.zw(26n)) == cc : Cmp}
-  for h_lt: {Cmp.is_lt(Word.cmp.fin(b5, True{}, cc)) == True{} : Bool}
-  txu_goal(U32{WCon{b0, WCon{b1, WCon{b2, WCon{b3, WCon{b4, WCon{b5, rest}}}}}}})
-
-def tx_ctl.at(cc, b5, b0, b1, b2, b3, b4, rest, ec, h_lt):
-  match cc:
-    case LT{}:
-      ez = Equal.cong(Cmp, Bool, xx => Cmp.is_lt(xx), Word.cmp(26n, rest, M7.zw(26n)), LT{}, ec)
-      Empty.absurd(txu_goal(U32{WCon{b0, WCon{b1, WCon{b2, WCon{b3, WCon{b4, WCon{b5, rest}}}}}}}),
-        M1.true_false(Equal.trans(Bool, True{},
-        Cmp.is_lt(Word.cmp(26n, rest, M7.zw(26n))), False{},
-        Equal.sym(Bool, Cmp.is_lt(Word.cmp(26n, rest, M7.zw(26n))), True{}, ez), M7.zw_nlt(26n, rest))))
-    case GT{}:
-      match b5:
-        case False{}:
-          Empty.absurd(txu_goal(U32{WCon{b0, WCon{b1, WCon{b2, WCon{b3, WCon{b4, WCon{False{}, rest}}}}}}}),
-            M2.false_true(h_lt))
-        case True{}:
-          Empty.absurd(txu_goal(U32{WCon{b0, WCon{b1, WCon{b2, WCon{b3, WCon{b4, WCon{True{}, rest}}}}}}}),
-            M2.false_true(h_lt))
-    case EQ{}:
-      match b5:
-        case True{}:
-          Empty.absurd(txu_goal(U32{WCon{b0, WCon{b1, WCon{b2, WCon{b3, WCon{b4, WCon{True{}, rest}}}}}}}),
-            M2.false_true(h_lt))
-        case False{}:
-          er = Equal.sym(Word(26n), rest, M7.zw(26n),
-            M7.weq(26n, rest, M7.zw(26n), Equal.cong(Cmp, Bool, xx => Cmp.is_eq(xx), Word.cmp(26n, rest, M7.zw(26n)),
-                EQ{}, ec)))
-          %er : txu_goal(U32{WCon{b0, WCon{b1, WCon{b2, WCon{b3, WCon{b4, WCon{False{}, _}}}}}}})
-          tx_ctl5(b0, b1, b2, b3, b4)
+# so does a \u00XX escape of two hex digits
+def tx_ctl.go(
+  +dh: Char,
+  +dl: Char,
+  hh: {D2.hexd(dh) == True{} : Bool},
+  hl: {D2.hexd(dl) == True{} : Bool}
+) -> {Laws.tx.run(['\\', 'u', '0', '0', dh, dl], Laws.TxIn{}) == Laws.TxIn{} : Laws.Tx}:
+  %Equal.sym(Laws.Tx, Laws.tx.step(Laws.TxIn{}, dh), Laws.TxIn{}, tx_hex(dh, hh)) :
+    {Laws.tx.step(_, dl) == Laws.TxIn{} : Laws.Tx}
+  tx_hex(dl, hl)
 
 # a control below U+0020, written as \u00XX, stays inside the string
 law tx_ctl:
   for +uu: U32
-  for h_lt: {U32.is_lt(uu, 32) == True{} : Bool}
-  txu_goal(uu)
+  for +h_lt: {U32.is_lt(uu, 32) == True{} : Bool}
+  {Laws.tx.run(String.to_list(Print.escape.u(uu)), Laws.TxIn{}) == Laws.TxIn{} : Laws.Tx}
 
 def tx_ctl(uu, h_lt):
-  match uu:
-    case U32{WCon{+b0, WCon{+b1, WCon{+b2, WCon{+b3, WCon{+b4, WCon{+b5, +rest}}}}}}}:
-      +c5 = Word.cmp.fin(b5, True{}, Word.cmp(26n, rest, M7.zw(26n)))
-      +c4 = Word.cmp.fin(b4, False{}, c5)
-      +c3 = Word.cmp.fin(b3, False{}, c4)
-      +c2 = Word.cmp.fin(b2, False{}, c3)
-      +c1 = Word.cmp.fin(b1, False{}, c2)
-      h5 = M7.lt_up(b4, c5, M7.lt_up(b3, c4, M7.lt_up(b2, c3, M7.lt_up(b1, c2, M7.lt_up(b0, c1, h_lt)))))
-      tx_ctl.at(Word.cmp(26n, rest, M7.zw(26n)), b5, b0, b1, b2, b3, b4, rest, {==}, h5)
+  tx_ctl.go(Print.escape.nib(U32.div(uu, 16)), Print.escape.nib(U32.mod(uu, 16)), M10.ctl.hi(uu, h_lt),
+    M10.ctl.lo(uu, h_lt))
 
 # escape.plain's answer, with its tests named, stays inside the string
 law tx_plain:
@@ -1090,562 +988,168 @@ def tx_quote(txt):
     tseq("\"", ee ++ "\"", Laws.TxOut{}, Laws.TxIn{}, {==}),
     tseq(ee, "\"", Laws.TxIn{}, Laws.TxIn{}, tx_esc(String.to_list(txt))))
 
+# a text the scan reads from outside strings to outside strings
+def out(txt: String) -> Type:
+  {Laws.tx.run(String.to_list(txt), Laws.TxOut{}) == Laws.TxOut{} : Laws.Tx}
+
+# so are two of them, one after the other
+def out_app(+aa: String, +bb: String, ea: out(aa), eb: out(bb)) -> out(aa ++ bb):
+  Equal.trans(Laws.Tx, Laws.tx.run(String.to_list(aa ++ bb), Laws.TxOut{}),
+    Laws.tx.run(String.to_list(bb), Laws.TxOut{}), Laws.TxOut{}, tseq(aa, bb, Laws.TxOut{}, Laws.TxOut{}, ea), eb)
+
+# a value's text, a comma and the next cell's
+def out_comma(
+  +val: V.Json,
+  +next: V.Json,
+  ev: out(Print.print(val)),
+  en: out(Print.print(next))
+) -> out(Print.print(val) ++ ("," ++ Print.print(next))):
+  out_app(Print.print(val), "," ++ Print.print(next), ev, out_app(",", Print.print(next), {==}, en))
+
+# a key, a colon and what follows them
+def out_key(+kk: String, +rest: String, er: out(rest)) -> out(Print.quote(kk) ++ (":" ++ rest)):
+  out_app(Print.quote(kk), ":" ++ rest, tx_quote(kk), out_app(":", rest, {==}, er))
+
+# tx_print for an array cell before another: ep says how its text is made
+def txp_cons.go(
+  +cell: V.Json,
+  +hd: V.Json,
+  +tl: V.Json,
+  ep: {Print.print(hd) ++ ("," ++ Print.print(tl)) == Print.print(cell) : String},
+  ih_hd: out(Print.print(hd)),
+  ih_tl: out(Print.print(tl))
+) -> out(Print.print(cell)):
+  %ep : out(_)
+  out_comma(hd, tl, ih_hd, ih_tl)
+
 # tx_print for an array cell, by what follows it
 law txp_cons:
   for tl: V.Json
   for +hd: V.Json
-  for +h: {V.wf.go(V.JCons{hd, tl}, V.WArr{}) == True{} : Bool}
-  for ih_hd: {V.wf.go(hd, V.WVal{}) == True{} : Bool} -> {Laws.tx.run(String.to_list(Print.print(hd)),
-    Laws.TxOut{}) == Laws.TxOut{} : Laws.Tx}
-  for ih_tl: {V.wf.go(tl, V.WArr{}) == True{} : Bool} -> {Laws.tx.run(String.to_list(Print.print(tl)),
-    Laws.TxOut{}) == Laws.TxOut{} : Laws.Tx}
-  {Laws.tx.run(String.to_list(Print.print(V.JCons{hd, tl})), Laws.TxOut{}) == Laws.TxOut{} : Laws.Tx}
+  for ih_hd: out(Print.print(hd))
+  for ih_tl: out(Print.print(tl))
+  out(Print.print(V.JCons{hd, tl}))
 
-def txp_cons(tl, hd, h, ih_hd, ih_tl):
+def txp_cons(tl, hd, ih_hd, ih_tl):
   match tl:
     case V.JNil{}:
-      ih_hd(M2.stop_l(V.wf.go(hd, V.WVal{}), V.wf.go(V.JNil{}, V.WArr{}), h))
+      ih_hd
     case V.JNull{}:
-      Equal.trans(Laws.Tx, Laws.tx.run(String.to_list(Print.print(hd) ++ ("," ++ Print.print(V.JNull{}))),
-        Laws.TxOut{}), Laws.tx.run(String.to_list("," ++ Print.print(V.JNull{})), Laws.TxOut{}), Laws.TxOut{},
-        tseq(Print.print(hd), "," ++ Print.print(V.JNull{}), Laws.TxOut{}, Laws.TxOut{}, ih_hd(M2.stop_l(V.wf.go(hd,
-          V.WVal{}), V.wf.go(V.JNull{}, V.WArr{}), h))),
-        Equal.trans(Laws.Tx, Laws.tx.run(String.to_list("," ++ Print.print(V.JNull{})), Laws.TxOut{}),
-          Laws.tx.run(String.to_list(Print.print(V.JNull{})), Laws.TxOut{}), Laws.TxOut{},
-        tseq(",", Print.print(V.JNull{}), Laws.TxOut{}, Laws.TxOut{}, {==}),
-        ih_tl(M2.stop_r(V.wf.go(hd, V.WVal{}), V.wf.go(V.JNull{}, V.WArr{}), h))))
+      txp_cons.go(V.JCons{hd, V.JNull{}}, hd, V.JNull{}, {==}, ih_hd, ih_tl)
     case V.JBool{+t1}:
-      Equal.trans(Laws.Tx, Laws.tx.run(String.to_list(Print.print(hd) ++ ("," ++ Print.print(V.JBool{t1}))),
-        Laws.TxOut{}), Laws.tx.run(String.to_list("," ++ Print.print(V.JBool{t1})), Laws.TxOut{}), Laws.TxOut{},
-        tseq(Print.print(hd), "," ++ Print.print(V.JBool{t1}), Laws.TxOut{}, Laws.TxOut{}, ih_hd(M2.stop_l(V.wf.go(hd,
-          V.WVal{}), V.wf.go(V.JBool{t1}, V.WArr{}), h))),
-        Equal.trans(Laws.Tx, Laws.tx.run(String.to_list("," ++ Print.print(V.JBool{t1})), Laws.TxOut{}),
-          Laws.tx.run(String.to_list(Print.print(V.JBool{t1})), Laws.TxOut{}), Laws.TxOut{},
-        tseq(",", Print.print(V.JBool{t1}), Laws.TxOut{}, Laws.TxOut{}, {==}),
-        ih_tl(M2.stop_r(V.wf.go(hd, V.WVal{}), V.wf.go(V.JBool{t1}, V.WArr{}), h))))
+      txp_cons.go(V.JCons{hd, V.JBool{t1}}, hd, V.JBool{t1}, {==}, ih_hd, ih_tl)
     case V.JNum{+t1}:
-      Equal.trans(Laws.Tx, Laws.tx.run(String.to_list(Print.print(hd) ++ ("," ++ Print.print(V.JNum{t1}))),
-        Laws.TxOut{}), Laws.tx.run(String.to_list("," ++ Print.print(V.JNum{t1})), Laws.TxOut{}), Laws.TxOut{},
-        tseq(Print.print(hd), "," ++ Print.print(V.JNum{t1}), Laws.TxOut{}, Laws.TxOut{}, ih_hd(M2.stop_l(V.wf.go(hd,
-          V.WVal{}), V.wf.go(V.JNum{t1}, V.WArr{}), h))),
-        Equal.trans(Laws.Tx, Laws.tx.run(String.to_list("," ++ Print.print(V.JNum{t1})), Laws.TxOut{}),
-          Laws.tx.run(String.to_list(Print.print(V.JNum{t1})), Laws.TxOut{}), Laws.TxOut{},
-        tseq(",", Print.print(V.JNum{t1}), Laws.TxOut{}, Laws.TxOut{}, {==}),
-        ih_tl(M2.stop_r(V.wf.go(hd, V.WVal{}), V.wf.go(V.JNum{t1}, V.WArr{}), h))))
+      txp_cons.go(V.JCons{hd, V.JNum{t1}}, hd, V.JNum{t1}, {==}, ih_hd, ih_tl)
     case V.JStr{+t1}:
-      Equal.trans(Laws.Tx, Laws.tx.run(String.to_list(Print.print(hd) ++ ("," ++ Print.print(V.JStr{t1}))),
-        Laws.TxOut{}), Laws.tx.run(String.to_list("," ++ Print.print(V.JStr{t1})), Laws.TxOut{}), Laws.TxOut{},
-        tseq(Print.print(hd), "," ++ Print.print(V.JStr{t1}), Laws.TxOut{}, Laws.TxOut{}, ih_hd(M2.stop_l(V.wf.go(hd,
-          V.WVal{}), V.wf.go(V.JStr{t1}, V.WArr{}), h))),
-        Equal.trans(Laws.Tx, Laws.tx.run(String.to_list("," ++ Print.print(V.JStr{t1})), Laws.TxOut{}),
-          Laws.tx.run(String.to_list(Print.print(V.JStr{t1})), Laws.TxOut{}), Laws.TxOut{},
-        tseq(",", Print.print(V.JStr{t1}), Laws.TxOut{}, Laws.TxOut{}, {==}),
-        ih_tl(M2.stop_r(V.wf.go(hd, V.WVal{}), V.wf.go(V.JStr{t1}, V.WArr{}), h))))
+      txp_cons.go(V.JCons{hd, V.JStr{t1}}, hd, V.JStr{t1}, {==}, ih_hd, ih_tl)
     case V.JArr{+t1}:
-      Equal.trans(Laws.Tx, Laws.tx.run(String.to_list(Print.print(hd) ++ ("," ++ Print.print(V.JArr{t1}))),
-        Laws.TxOut{}), Laws.tx.run(String.to_list("," ++ Print.print(V.JArr{t1})), Laws.TxOut{}), Laws.TxOut{},
-        tseq(Print.print(hd), "," ++ Print.print(V.JArr{t1}), Laws.TxOut{}, Laws.TxOut{}, ih_hd(M2.stop_l(V.wf.go(hd,
-          V.WVal{}), V.wf.go(V.JArr{t1}, V.WArr{}), h))),
-        Equal.trans(Laws.Tx, Laws.tx.run(String.to_list("," ++ Print.print(V.JArr{t1})), Laws.TxOut{}),
-          Laws.tx.run(String.to_list(Print.print(V.JArr{t1})), Laws.TxOut{}), Laws.TxOut{},
-        tseq(",", Print.print(V.JArr{t1}), Laws.TxOut{}, Laws.TxOut{}, {==}),
-        ih_tl(M2.stop_r(V.wf.go(hd, V.WVal{}), V.wf.go(V.JArr{t1}, V.WArr{}), h))))
+      txp_cons.go(V.JCons{hd, V.JArr{t1}}, hd, V.JArr{t1}, {==}, ih_hd, ih_tl)
     case V.JObj{+t1}:
-      Equal.trans(Laws.Tx, Laws.tx.run(String.to_list(Print.print(hd) ++ ("," ++ Print.print(V.JObj{t1}))),
-        Laws.TxOut{}), Laws.tx.run(String.to_list("," ++ Print.print(V.JObj{t1})), Laws.TxOut{}), Laws.TxOut{},
-        tseq(Print.print(hd), "," ++ Print.print(V.JObj{t1}), Laws.TxOut{}, Laws.TxOut{}, ih_hd(M2.stop_l(V.wf.go(hd,
-          V.WVal{}), V.wf.go(V.JObj{t1}, V.WArr{}), h))),
-        Equal.trans(Laws.Tx, Laws.tx.run(String.to_list("," ++ Print.print(V.JObj{t1})), Laws.TxOut{}),
-          Laws.tx.run(String.to_list(Print.print(V.JObj{t1})), Laws.TxOut{}), Laws.TxOut{},
-        tseq(",", Print.print(V.JObj{t1}), Laws.TxOut{}, Laws.TxOut{}, {==}),
-        ih_tl(M2.stop_r(V.wf.go(hd, V.WVal{}), V.wf.go(V.JObj{t1}, V.WArr{}), h))))
+      txp_cons.go(V.JCons{hd, V.JObj{t1}}, hd, V.JObj{t1}, {==}, ih_hd, ih_tl)
     case V.JCons{+t1, +t2}:
-      Equal.trans(Laws.Tx, Laws.tx.run(String.to_list(Print.print(hd) ++ ("," ++ Print.print(V.JCons{t1, t2}))),
-        Laws.TxOut{}), Laws.tx.run(String.to_list("," ++ Print.print(V.JCons{t1, t2})), Laws.TxOut{}), Laws.TxOut{},
-        tseq(Print.print(hd), "," ++ Print.print(V.JCons{t1, t2}), Laws.TxOut{}, Laws.TxOut{},
-            ih_hd(M2.stop_l(V.wf.go(hd,
-          V.WVal{}), V.wf.go(V.JCons{t1, t2}, V.WArr{}), h))),
-        Equal.trans(Laws.Tx, Laws.tx.run(String.to_list("," ++ Print.print(V.JCons{t1, t2})), Laws.TxOut{}),
-          Laws.tx.run(String.to_list(Print.print(V.JCons{t1, t2})), Laws.TxOut{}), Laws.TxOut{},
-        tseq(",", Print.print(V.JCons{t1, t2}), Laws.TxOut{}, Laws.TxOut{}, {==}),
-        ih_tl(M2.stop_r(V.wf.go(hd, V.WVal{}), V.wf.go(V.JCons{t1, t2}, V.WArr{}), h))))
+      txp_cons.go(V.JCons{hd, V.JCons{t1, t2}}, hd, V.JCons{t1, t2}, {==}, ih_hd, ih_tl)
     case V.JPair{+t1, +t2, +t3}:
-      Equal.trans(Laws.Tx, Laws.tx.run(String.to_list(Print.print(hd) ++ ("," ++ Print.print(V.JPair{t1, t2, t3}))),
-        Laws.TxOut{}), Laws.tx.run(String.to_list("," ++ Print.print(V.JPair{t1, t2, t3})), Laws.TxOut{}), Laws.TxOut{},
-        tseq(Print.print(hd), "," ++ Print.print(V.JPair{t1, t2, t3}), Laws.TxOut{}, Laws.TxOut{},
-          ih_hd(M2.stop_l(V.wf.go(hd, V.WVal{}), V.wf.go(V.JPair{t1, t2, t3}, V.WArr{}), h))),
-        Equal.trans(Laws.Tx, Laws.tx.run(String.to_list("," ++ Print.print(V.JPair{t1, t2, t3})), Laws.TxOut{}),
-          Laws.tx.run(String.to_list(Print.print(V.JPair{t1, t2, t3})), Laws.TxOut{}), Laws.TxOut{},
-        tseq(",", Print.print(V.JPair{t1, t2, t3}), Laws.TxOut{}, Laws.TxOut{}, {==}),
-        ih_tl(M2.stop_r(V.wf.go(hd, V.WVal{}), V.wf.go(V.JPair{t1, t2, t3}, V.WArr{}), h))))
+      txp_cons.go(V.JCons{hd, V.JPair{t1, t2, t3}}, hd, V.JPair{t1, t2, t3}, {==}, ih_hd, ih_tl)
     case V.JSpan{+t1, +t2}:
-      Equal.trans(Laws.Tx, Laws.tx.run(String.to_list(Print.print(hd) ++ ("," ++ Print.print(V.JSpan{t1, t2}))),
-        Laws.TxOut{}), Laws.tx.run(String.to_list("," ++ Print.print(V.JSpan{t1, t2})), Laws.TxOut{}), Laws.TxOut{},
-        tseq(Print.print(hd), "," ++ Print.print(V.JSpan{t1, t2}), Laws.TxOut{}, Laws.TxOut{},
-            ih_hd(M2.stop_l(V.wf.go(hd,
-          V.WVal{}), V.wf.go(V.JSpan{t1, t2}, V.WArr{}), h))),
-        Equal.trans(Laws.Tx, Laws.tx.run(String.to_list("," ++ Print.print(V.JSpan{t1, t2})), Laws.TxOut{}),
-          Laws.tx.run(String.to_list(Print.print(V.JSpan{t1, t2})), Laws.TxOut{}), Laws.TxOut{},
-        tseq(",", Print.print(V.JSpan{t1, t2}), Laws.TxOut{}, Laws.TxOut{}, {==}),
-        ih_tl(M2.stop_r(V.wf.go(hd, V.WVal{}), V.wf.go(V.JSpan{t1, t2}, V.WArr{}), h))))
+      txp_cons.go(V.JCons{hd, V.JSpan{t1, t2}}, hd, V.JSpan{t1, t2}, {==}, ih_hd, ih_tl)
     case V.JBind{+t1, +t2, +t3, +t4}:
-      Equal.trans(Laws.Tx, Laws.tx.run(String.to_list(Print.print(hd) ++ ("," ++ Print.print(V.JBind{t1, t2, t3,
-        t4}))), Laws.TxOut{}), Laws.tx.run(String.to_list("," ++ Print.print(V.JBind{t1, t2, t3, t4})), Laws.TxOut{}),
-        Laws.TxOut{},
-        tseq(Print.print(hd), "," ++ Print.print(V.JBind{t1, t2, t3, t4}), Laws.TxOut{}, Laws.TxOut{},
-          ih_hd(M2.stop_l(V.wf.go(hd, V.WVal{}), V.wf.go(V.JBind{t1, t2, t3, t4}, V.WArr{}), h))),
-        Equal.trans(Laws.Tx, Laws.tx.run(String.to_list("," ++ Print.print(V.JBind{t1, t2, t3, t4})), Laws.TxOut{}),
-          Laws.tx.run(String.to_list(Print.print(V.JBind{t1, t2, t3, t4})), Laws.TxOut{}), Laws.TxOut{},
-        tseq(",", Print.print(V.JBind{t1, t2, t3, t4}), Laws.TxOut{}, Laws.TxOut{}, {==}),
-        ih_tl(M2.stop_r(V.wf.go(hd, V.WVal{}), V.wf.go(V.JBind{t1, t2, t3, t4}, V.WArr{}), h))))
+      txp_cons.go(V.JCons{hd, V.JBind{t1, t2, t3, t4}}, hd, V.JBind{t1, t2, t3, t4}, {==}, ih_hd, ih_tl)
+
+# tx_print for a member before another, however the cell keeps its key
+def txp_pair.go(
+  +cell: V.Json,
+  +kk: String,
+  +vv: V.Json,
+  +rr: V.Json,
+  ep: {Print.quote(kk) ++ (":" ++ (Print.print(vv) ++ ("," ++ Print.print(rr)))) == Print.print(cell) : String},
+  ih_v: out(Print.print(vv)),
+  ih_r: out(Print.print(rr))
+) -> out(Print.print(cell)):
+  %ep : out(_)
+  out_key(kk, Print.print(vv) ++ ("," ++ Print.print(rr)), out_comma(vv, rr, ih_v, ih_r))
 
 # tx_print for an object cell, by what follows it
 law txp_pair:
   for rr: V.Json
   for +kk: String
   for +vv: V.Json
-  for +h: {V.wf.go(V.JPair{kk, vv, rr}, V.WObj{}) == True{} : Bool}
-  for ih_v: {V.wf.go(vv, V.WVal{}) == True{} : Bool} -> {Laws.tx.run(String.to_list(Print.print(vv)),
-    Laws.TxOut{}) == Laws.TxOut{} : Laws.Tx}
-  for ih_r: {V.wf.go(rr, V.WObj{}) == True{} : Bool} -> {Laws.tx.run(String.to_list(Print.print(rr)),
-    Laws.TxOut{}) == Laws.TxOut{} : Laws.Tx}
-  {Laws.tx.run(String.to_list(Print.print(V.JPair{kk, vv, rr})), Laws.TxOut{}) == Laws.TxOut{} : Laws.Tx}
+  for ih_v: out(Print.print(vv))
+  for ih_r: out(Print.print(rr))
+  out(Print.print(V.JPair{kk, vv, rr}))
 
-def txp_pair(rr, kk, vv, h, ih_v, ih_r):
+def txp_pair(rr, kk, vv, ih_v, ih_r):
   match rr:
     case V.JNil{}:
-      Equal.trans(Laws.Tx, Laws.tx.run(String.to_list(Print.quote(kk) ++ (":" ++ Print.print(vv))), Laws.TxOut{}),
-        Laws.tx.run(String.to_list(":" ++ Print.print(vv)), Laws.TxOut{}), Laws.TxOut{},
-        tseq(Print.quote(kk), ":" ++ Print.print(vv), Laws.TxOut{}, Laws.TxOut{}, tx_quote(kk)),
-        Equal.trans(Laws.Tx, Laws.tx.run(String.to_list(":" ++ Print.print(vv)), Laws.TxOut{}),
-          Laws.tx.run(String.to_list(Print.print(vv)), Laws.TxOut{}), Laws.TxOut{},
-        tseq(":", Print.print(vv), Laws.TxOut{}, Laws.TxOut{}, {==}),
-        ih_v(M2.stop_l(V.wf.go(vv, V.WVal{}), V.wf.go(V.JNil{}, V.WObj{}), h))))
+      out_key(kk, Print.print(vv), ih_v)
     case V.JNull{}:
-      Equal.trans(Laws.Tx,
-        Laws.tx.run(String.to_list(Print.quote(kk) ++ (":" ++ (Print.print(vv) ++ ("," ++ Print.print(V.JNull{}))))),
-        Laws.TxOut{}), Laws.tx.run(String.to_list(":" ++ (Print.print(vv) ++ ("," ++ Print.print(V.JNull{})))),
-        Laws.TxOut{}), Laws.TxOut{},
-        tseq(Print.quote(kk), ":" ++ (Print.print(vv) ++ ("," ++ Print.print(V.JNull{}))), Laws.TxOut{}, Laws.TxOut{},
-          tx_quote(kk)),
-        Equal.trans(Laws.Tx, Laws.tx.run(String.to_list(":" ++ (Print.print(vv) ++ ("," ++ Print.print(V.JNull{})))),
-          Laws.TxOut{}), Laws.tx.run(String.to_list(Print.print(vv) ++ ("," ++ Print.print(V.JNull{}))), Laws.TxOut{}),
-          Laws.TxOut{},
-        tseq(":", Print.print(vv) ++ ("," ++ Print.print(V.JNull{})), Laws.TxOut{}, Laws.TxOut{}, {==}),
-        Equal.trans(Laws.Tx, Laws.tx.run(String.to_list(Print.print(vv) ++ ("," ++ Print.print(V.JNull{}))),
-          Laws.TxOut{}), Laws.tx.run(String.to_list("," ++ Print.print(V.JNull{})), Laws.TxOut{}), Laws.TxOut{},
-        tseq(Print.print(vv), "," ++ Print.print(V.JNull{}), Laws.TxOut{}, Laws.TxOut{}, ih_v(M2.stop_l(V.wf.go(vv,
-          V.WVal{}), V.wf.go(V.JNull{}, V.WObj{}), h))),
-        Equal.trans(Laws.Tx, Laws.tx.run(String.to_list("," ++ Print.print(V.JNull{})), Laws.TxOut{}),
-          Laws.tx.run(String.to_list(Print.print(V.JNull{})), Laws.TxOut{}), Laws.TxOut{},
-        tseq(",", Print.print(V.JNull{}), Laws.TxOut{}, Laws.TxOut{}, {==}),
-        ih_r(M2.stop_r(V.wf.go(vv, V.WVal{}), V.wf.go(V.JNull{}, V.WObj{}), h))))))
+      txp_pair.go(V.JPair{kk, vv, V.JNull{}}, kk, vv, V.JNull{}, {==}, ih_v, ih_r)
     case V.JBool{+t1}:
-      Equal.trans(Laws.Tx,
-        Laws.tx.run(String.to_list(Print.quote(kk) ++ (":" ++ (Print.print(vv) ++ ("," ++ Print.print(V.JBool{t1}))))),
-        Laws.TxOut{}), Laws.tx.run(String.to_list(":" ++ (Print.print(vv) ++ ("," ++ Print.print(V.JBool{t1})))),
-        Laws.TxOut{}), Laws.TxOut{},
-        tseq(Print.quote(kk), ":" ++ (Print.print(vv) ++ ("," ++ Print.print(V.JBool{t1}))), Laws.TxOut{},
-          Laws.TxOut{}, tx_quote(kk)),
-        Equal.trans(Laws.Tx, Laws.tx.run(String.to_list(":" ++ (Print.print(vv) ++ ("," ++ Print.print(V.JBool{t1})))),
-          Laws.TxOut{}), Laws.tx.run(String.to_list(Print.print(vv) ++ ("," ++ Print.print(V.JBool{t1}))),
-          Laws.TxOut{}), Laws.TxOut{},
-        tseq(":", Print.print(vv) ++ ("," ++ Print.print(V.JBool{t1})), Laws.TxOut{}, Laws.TxOut{}, {==}),
-        Equal.trans(Laws.Tx, Laws.tx.run(String.to_list(Print.print(vv) ++ ("," ++ Print.print(V.JBool{t1}))),
-          Laws.TxOut{}), Laws.tx.run(String.to_list("," ++ Print.print(V.JBool{t1})), Laws.TxOut{}), Laws.TxOut{},
-        tseq(Print.print(vv), "," ++ Print.print(V.JBool{t1}), Laws.TxOut{}, Laws.TxOut{}, ih_v(M2.stop_l(V.wf.go(vv,
-          V.WVal{}), V.wf.go(V.JBool{t1}, V.WObj{}), h))),
-        Equal.trans(Laws.Tx, Laws.tx.run(String.to_list("," ++ Print.print(V.JBool{t1})), Laws.TxOut{}),
-          Laws.tx.run(String.to_list(Print.print(V.JBool{t1})), Laws.TxOut{}), Laws.TxOut{},
-        tseq(",", Print.print(V.JBool{t1}), Laws.TxOut{}, Laws.TxOut{}, {==}),
-        ih_r(M2.stop_r(V.wf.go(vv, V.WVal{}), V.wf.go(V.JBool{t1}, V.WObj{}), h))))))
+      txp_pair.go(V.JPair{kk, vv, V.JBool{t1}}, kk, vv, V.JBool{t1}, {==}, ih_v, ih_r)
     case V.JNum{+t1}:
-      Equal.trans(Laws.Tx,
-        Laws.tx.run(String.to_list(Print.quote(kk) ++ (":" ++ (Print.print(vv) ++ ("," ++ Print.print(V.JNum{t1}))))),
-        Laws.TxOut{}), Laws.tx.run(String.to_list(":" ++ (Print.print(vv) ++ ("," ++ Print.print(V.JNum{t1})))),
-        Laws.TxOut{}), Laws.TxOut{},
-        tseq(Print.quote(kk), ":" ++ (Print.print(vv) ++ ("," ++ Print.print(V.JNum{t1}))), Laws.TxOut{}, Laws.TxOut{},
-          tx_quote(kk)),
-        Equal.trans(Laws.Tx, Laws.tx.run(String.to_list(":" ++ (Print.print(vv) ++ ("," ++ Print.print(V.JNum{t1})))),
-          Laws.TxOut{}), Laws.tx.run(String.to_list(Print.print(vv) ++ ("," ++ Print.print(V.JNum{t1}))),
-          Laws.TxOut{}), Laws.TxOut{},
-        tseq(":", Print.print(vv) ++ ("," ++ Print.print(V.JNum{t1})), Laws.TxOut{}, Laws.TxOut{}, {==}),
-        Equal.trans(Laws.Tx, Laws.tx.run(String.to_list(Print.print(vv) ++ ("," ++ Print.print(V.JNum{t1}))),
-          Laws.TxOut{}), Laws.tx.run(String.to_list("," ++ Print.print(V.JNum{t1})), Laws.TxOut{}), Laws.TxOut{},
-        tseq(Print.print(vv), "," ++ Print.print(V.JNum{t1}), Laws.TxOut{}, Laws.TxOut{}, ih_v(M2.stop_l(V.wf.go(vv,
-          V.WVal{}), V.wf.go(V.JNum{t1}, V.WObj{}), h))),
-        Equal.trans(Laws.Tx, Laws.tx.run(String.to_list("," ++ Print.print(V.JNum{t1})), Laws.TxOut{}),
-          Laws.tx.run(String.to_list(Print.print(V.JNum{t1})), Laws.TxOut{}), Laws.TxOut{},
-        tseq(",", Print.print(V.JNum{t1}), Laws.TxOut{}, Laws.TxOut{}, {==}),
-        ih_r(M2.stop_r(V.wf.go(vv, V.WVal{}), V.wf.go(V.JNum{t1}, V.WObj{}), h))))))
+      txp_pair.go(V.JPair{kk, vv, V.JNum{t1}}, kk, vv, V.JNum{t1}, {==}, ih_v, ih_r)
     case V.JStr{+t1}:
-      Equal.trans(Laws.Tx,
-        Laws.tx.run(String.to_list(Print.quote(kk) ++ (":" ++ (Print.print(vv) ++ ("," ++ Print.print(V.JStr{t1}))))),
-        Laws.TxOut{}), Laws.tx.run(String.to_list(":" ++ (Print.print(vv) ++ ("," ++ Print.print(V.JStr{t1})))),
-        Laws.TxOut{}), Laws.TxOut{},
-        tseq(Print.quote(kk), ":" ++ (Print.print(vv) ++ ("," ++ Print.print(V.JStr{t1}))), Laws.TxOut{}, Laws.TxOut{},
-          tx_quote(kk)),
-        Equal.trans(Laws.Tx, Laws.tx.run(String.to_list(":" ++ (Print.print(vv) ++ ("," ++ Print.print(V.JStr{t1})))),
-          Laws.TxOut{}), Laws.tx.run(String.to_list(Print.print(vv) ++ ("," ++ Print.print(V.JStr{t1}))),
-          Laws.TxOut{}), Laws.TxOut{},
-        tseq(":", Print.print(vv) ++ ("," ++ Print.print(V.JStr{t1})), Laws.TxOut{}, Laws.TxOut{}, {==}),
-        Equal.trans(Laws.Tx, Laws.tx.run(String.to_list(Print.print(vv) ++ ("," ++ Print.print(V.JStr{t1}))),
-          Laws.TxOut{}), Laws.tx.run(String.to_list("," ++ Print.print(V.JStr{t1})), Laws.TxOut{}), Laws.TxOut{},
-        tseq(Print.print(vv), "," ++ Print.print(V.JStr{t1}), Laws.TxOut{}, Laws.TxOut{}, ih_v(M2.stop_l(V.wf.go(vv,
-          V.WVal{}), V.wf.go(V.JStr{t1}, V.WObj{}), h))),
-        Equal.trans(Laws.Tx, Laws.tx.run(String.to_list("," ++ Print.print(V.JStr{t1})), Laws.TxOut{}),
-          Laws.tx.run(String.to_list(Print.print(V.JStr{t1})), Laws.TxOut{}), Laws.TxOut{},
-        tseq(",", Print.print(V.JStr{t1}), Laws.TxOut{}, Laws.TxOut{}, {==}),
-        ih_r(M2.stop_r(V.wf.go(vv, V.WVal{}), V.wf.go(V.JStr{t1}, V.WObj{}), h))))))
+      txp_pair.go(V.JPair{kk, vv, V.JStr{t1}}, kk, vv, V.JStr{t1}, {==}, ih_v, ih_r)
     case V.JArr{+t1}:
-      Equal.trans(Laws.Tx,
-        Laws.tx.run(String.to_list(Print.quote(kk) ++ (":" ++ (Print.print(vv) ++ ("," ++ Print.print(V.JArr{t1}))))),
-        Laws.TxOut{}), Laws.tx.run(String.to_list(":" ++ (Print.print(vv) ++ ("," ++ Print.print(V.JArr{t1})))),
-        Laws.TxOut{}), Laws.TxOut{},
-        tseq(Print.quote(kk), ":" ++ (Print.print(vv) ++ ("," ++ Print.print(V.JArr{t1}))), Laws.TxOut{}, Laws.TxOut{},
-          tx_quote(kk)),
-        Equal.trans(Laws.Tx, Laws.tx.run(String.to_list(":" ++ (Print.print(vv) ++ ("," ++ Print.print(V.JArr{t1})))),
-          Laws.TxOut{}), Laws.tx.run(String.to_list(Print.print(vv) ++ ("," ++ Print.print(V.JArr{t1}))),
-          Laws.TxOut{}), Laws.TxOut{},
-        tseq(":", Print.print(vv) ++ ("," ++ Print.print(V.JArr{t1})), Laws.TxOut{}, Laws.TxOut{}, {==}),
-        Equal.trans(Laws.Tx, Laws.tx.run(String.to_list(Print.print(vv) ++ ("," ++ Print.print(V.JArr{t1}))),
-          Laws.TxOut{}), Laws.tx.run(String.to_list("," ++ Print.print(V.JArr{t1})), Laws.TxOut{}), Laws.TxOut{},
-        tseq(Print.print(vv), "," ++ Print.print(V.JArr{t1}), Laws.TxOut{}, Laws.TxOut{}, ih_v(M2.stop_l(V.wf.go(vv,
-          V.WVal{}), V.wf.go(V.JArr{t1}, V.WObj{}), h))),
-        Equal.trans(Laws.Tx, Laws.tx.run(String.to_list("," ++ Print.print(V.JArr{t1})), Laws.TxOut{}),
-          Laws.tx.run(String.to_list(Print.print(V.JArr{t1})), Laws.TxOut{}), Laws.TxOut{},
-        tseq(",", Print.print(V.JArr{t1}), Laws.TxOut{}, Laws.TxOut{}, {==}),
-        ih_r(M2.stop_r(V.wf.go(vv, V.WVal{}), V.wf.go(V.JArr{t1}, V.WObj{}), h))))))
+      txp_pair.go(V.JPair{kk, vv, V.JArr{t1}}, kk, vv, V.JArr{t1}, {==}, ih_v, ih_r)
     case V.JObj{+t1}:
-      Equal.trans(Laws.Tx,
-        Laws.tx.run(String.to_list(Print.quote(kk) ++ (":" ++ (Print.print(vv) ++ ("," ++ Print.print(V.JObj{t1}))))),
-        Laws.TxOut{}), Laws.tx.run(String.to_list(":" ++ (Print.print(vv) ++ ("," ++ Print.print(V.JObj{t1})))),
-        Laws.TxOut{}), Laws.TxOut{},
-        tseq(Print.quote(kk), ":" ++ (Print.print(vv) ++ ("," ++ Print.print(V.JObj{t1}))), Laws.TxOut{}, Laws.TxOut{},
-          tx_quote(kk)),
-        Equal.trans(Laws.Tx, Laws.tx.run(String.to_list(":" ++ (Print.print(vv) ++ ("," ++ Print.print(V.JObj{t1})))),
-          Laws.TxOut{}), Laws.tx.run(String.to_list(Print.print(vv) ++ ("," ++ Print.print(V.JObj{t1}))),
-          Laws.TxOut{}), Laws.TxOut{},
-        tseq(":", Print.print(vv) ++ ("," ++ Print.print(V.JObj{t1})), Laws.TxOut{}, Laws.TxOut{}, {==}),
-        Equal.trans(Laws.Tx, Laws.tx.run(String.to_list(Print.print(vv) ++ ("," ++ Print.print(V.JObj{t1}))),
-          Laws.TxOut{}), Laws.tx.run(String.to_list("," ++ Print.print(V.JObj{t1})), Laws.TxOut{}), Laws.TxOut{},
-        tseq(Print.print(vv), "," ++ Print.print(V.JObj{t1}), Laws.TxOut{}, Laws.TxOut{}, ih_v(M2.stop_l(V.wf.go(vv,
-          V.WVal{}), V.wf.go(V.JObj{t1}, V.WObj{}), h))),
-        Equal.trans(Laws.Tx, Laws.tx.run(String.to_list("," ++ Print.print(V.JObj{t1})), Laws.TxOut{}),
-          Laws.tx.run(String.to_list(Print.print(V.JObj{t1})), Laws.TxOut{}), Laws.TxOut{},
-        tseq(",", Print.print(V.JObj{t1}), Laws.TxOut{}, Laws.TxOut{}, {==}),
-        ih_r(M2.stop_r(V.wf.go(vv, V.WVal{}), V.wf.go(V.JObj{t1}, V.WObj{}), h))))))
+      txp_pair.go(V.JPair{kk, vv, V.JObj{t1}}, kk, vv, V.JObj{t1}, {==}, ih_v, ih_r)
     case V.JCons{+t1, +t2}:
-      Equal.trans(Laws.Tx,
-        Laws.tx.run(String.to_list(Print.quote(kk) ++ (":" ++ (Print.print(vv) ++ ("," ++ Print.print(V.JCons{t1,
-        t2}))))), Laws.TxOut{}), Laws.tx.run(String.to_list(":" ++ (Print.print(vv) ++ ("," ++ Print.print(V.JCons{t1,
-        t2})))), Laws.TxOut{}), Laws.TxOut{},
-        tseq(Print.quote(kk), ":" ++ (Print.print(vv) ++ ("," ++ Print.print(V.JCons{t1, t2}))), Laws.TxOut{},
-          Laws.TxOut{}, tx_quote(kk)),
-        Equal.trans(Laws.Tx, Laws.tx.run(String.to_list(":" ++ (Print.print(vv) ++ ("," ++ Print.print(V.JCons{t1,
-          t2})))), Laws.TxOut{}), Laws.tx.run(String.to_list(Print.print(vv) ++ ("," ++ Print.print(V.JCons{t1, t2}))),
-          Laws.TxOut{}), Laws.TxOut{},
-        tseq(":", Print.print(vv) ++ ("," ++ Print.print(V.JCons{t1, t2})), Laws.TxOut{}, Laws.TxOut{}, {==}),
-        Equal.trans(Laws.Tx, Laws.tx.run(String.to_list(Print.print(vv) ++ ("," ++ Print.print(V.JCons{t1, t2}))),
-          Laws.TxOut{}), Laws.tx.run(String.to_list("," ++ Print.print(V.JCons{t1, t2})), Laws.TxOut{}), Laws.TxOut{},
-        tseq(Print.print(vv), "," ++ Print.print(V.JCons{t1, t2}), Laws.TxOut{}, Laws.TxOut{},
-            ih_v(M2.stop_l(V.wf.go(vv,
-          V.WVal{}), V.wf.go(V.JCons{t1, t2}, V.WObj{}), h))),
-        Equal.trans(Laws.Tx, Laws.tx.run(String.to_list("," ++ Print.print(V.JCons{t1, t2})), Laws.TxOut{}),
-          Laws.tx.run(String.to_list(Print.print(V.JCons{t1, t2})), Laws.TxOut{}), Laws.TxOut{},
-        tseq(",", Print.print(V.JCons{t1, t2}), Laws.TxOut{}, Laws.TxOut{}, {==}),
-        ih_r(M2.stop_r(V.wf.go(vv, V.WVal{}), V.wf.go(V.JCons{t1, t2}, V.WObj{}), h))))))
+      txp_pair.go(V.JPair{kk, vv, V.JCons{t1, t2}}, kk, vv, V.JCons{t1, t2}, {==}, ih_v, ih_r)
     case V.JPair{+t1, +t2, +t3}:
-      Equal.trans(Laws.Tx,
-        Laws.tx.run(String.to_list(Print.quote(kk) ++ (":" ++ (Print.print(vv) ++ ("," ++ Print.print(V.JPair{t1, t2,
-        t3}))))), Laws.TxOut{}), Laws.tx.run(String.to_list(":" ++ (Print.print(vv) ++ ("," ++ Print.print(V.JPair{t1,
-        t2, t3})))), Laws.TxOut{}), Laws.TxOut{},
-        tseq(Print.quote(kk), ":" ++ (Print.print(vv) ++ ("," ++ Print.print(V.JPair{t1, t2, t3}))), Laws.TxOut{},
-          Laws.TxOut{}, tx_quote(kk)),
-        Equal.trans(Laws.Tx, Laws.tx.run(String.to_list(":" ++ (Print.print(vv) ++ ("," ++ Print.print(V.JPair{t1, t2,
-          t3})))), Laws.TxOut{}), Laws.tx.run(String.to_list(Print.print(vv) ++ ("," ++ Print.print(V.JPair{t1, t2,
-          t3}))), Laws.TxOut{}), Laws.TxOut{},
-        tseq(":", Print.print(vv) ++ ("," ++ Print.print(V.JPair{t1, t2, t3})), Laws.TxOut{}, Laws.TxOut{}, {==}),
-        Equal.trans(Laws.Tx, Laws.tx.run(String.to_list(Print.print(vv) ++ ("," ++ Print.print(V.JPair{t1, t2, t3}))),
-          Laws.TxOut{}), Laws.tx.run(String.to_list("," ++ Print.print(V.JPair{t1, t2, t3})), Laws.TxOut{}),
-          Laws.TxOut{},
-        tseq(Print.print(vv), "," ++ Print.print(V.JPair{t1, t2, t3}), Laws.TxOut{}, Laws.TxOut{},
-          ih_v(M2.stop_l(V.wf.go(vv, V.WVal{}), V.wf.go(V.JPair{t1, t2, t3}, V.WObj{}), h))),
-        Equal.trans(Laws.Tx, Laws.tx.run(String.to_list("," ++ Print.print(V.JPair{t1, t2, t3})), Laws.TxOut{}),
-          Laws.tx.run(String.to_list(Print.print(V.JPair{t1, t2, t3})), Laws.TxOut{}), Laws.TxOut{},
-        tseq(",", Print.print(V.JPair{t1, t2, t3}), Laws.TxOut{}, Laws.TxOut{}, {==}),
-        ih_r(M2.stop_r(V.wf.go(vv, V.WVal{}), V.wf.go(V.JPair{t1, t2, t3}, V.WObj{}), h))))))
+      txp_pair.go(V.JPair{kk, vv, V.JPair{t1, t2, t3}}, kk, vv, V.JPair{t1, t2, t3}, {==}, ih_v, ih_r)
     case V.JSpan{+t1, +t2}:
-      Equal.trans(Laws.Tx,
-        Laws.tx.run(String.to_list(Print.quote(kk) ++ (":" ++ (Print.print(vv) ++ ("," ++ Print.print(V.JSpan{t1,
-        t2}))))), Laws.TxOut{}), Laws.tx.run(String.to_list(":" ++ (Print.print(vv) ++ ("," ++ Print.print(V.JSpan{t1,
-        t2})))), Laws.TxOut{}), Laws.TxOut{},
-        tseq(Print.quote(kk), ":" ++ (Print.print(vv) ++ ("," ++ Print.print(V.JSpan{t1, t2}))), Laws.TxOut{},
-          Laws.TxOut{}, tx_quote(kk)),
-        Equal.trans(Laws.Tx, Laws.tx.run(String.to_list(":" ++ (Print.print(vv) ++ ("," ++ Print.print(V.JSpan{t1,
-          t2})))), Laws.TxOut{}), Laws.tx.run(String.to_list(Print.print(vv) ++ ("," ++ Print.print(V.JSpan{t1, t2}))),
-          Laws.TxOut{}), Laws.TxOut{},
-        tseq(":", Print.print(vv) ++ ("," ++ Print.print(V.JSpan{t1, t2})), Laws.TxOut{}, Laws.TxOut{}, {==}),
-        Equal.trans(Laws.Tx, Laws.tx.run(String.to_list(Print.print(vv) ++ ("," ++ Print.print(V.JSpan{t1, t2}))),
-          Laws.TxOut{}), Laws.tx.run(String.to_list("," ++ Print.print(V.JSpan{t1, t2})), Laws.TxOut{}), Laws.TxOut{},
-        tseq(Print.print(vv), "," ++ Print.print(V.JSpan{t1, t2}), Laws.TxOut{}, Laws.TxOut{},
-            ih_v(M2.stop_l(V.wf.go(vv,
-          V.WVal{}), V.wf.go(V.JSpan{t1, t2}, V.WObj{}), h))),
-        Equal.trans(Laws.Tx, Laws.tx.run(String.to_list("," ++ Print.print(V.JSpan{t1, t2})), Laws.TxOut{}),
-          Laws.tx.run(String.to_list(Print.print(V.JSpan{t1, t2})), Laws.TxOut{}), Laws.TxOut{},
-        tseq(",", Print.print(V.JSpan{t1, t2}), Laws.TxOut{}, Laws.TxOut{}, {==}),
-        ih_r(M2.stop_r(V.wf.go(vv, V.WVal{}), V.wf.go(V.JSpan{t1, t2}, V.WObj{}), h))))))
+      txp_pair.go(V.JPair{kk, vv, V.JSpan{t1, t2}}, kk, vv, V.JSpan{t1, t2}, {==}, ih_v, ih_r)
     case V.JBind{+t1, +t2, +t3, +t4}:
-      Equal.trans(Laws.Tx,
-        Laws.tx.run(String.to_list(Print.quote(kk) ++ (":" ++ (Print.print(vv) ++ ("," ++ Print.print(V.JBind{t1, t2,
-        t3, t4}))))), Laws.TxOut{}),
-        Laws.tx.run(String.to_list(":" ++ (Print.print(vv) ++ ("," ++ Print.print(V.JBind{t1, t2, t3, t4})))),
-        Laws.TxOut{}), Laws.TxOut{},
-        tseq(Print.quote(kk), ":" ++ (Print.print(vv) ++ ("," ++ Print.print(V.JBind{t1, t2, t3, t4}))), Laws.TxOut{},
-          Laws.TxOut{}, tx_quote(kk)),
-        Equal.trans(Laws.Tx, Laws.tx.run(String.to_list(":" ++ (Print.print(vv) ++ ("," ++ Print.print(V.JBind{t1, t2,
-          t3, t4})))), Laws.TxOut{}), Laws.tx.run(String.to_list(Print.print(vv) ++ ("," ++ Print.print(V.JBind{t1, t2,
-          t3, t4}))), Laws.TxOut{}), Laws.TxOut{},
-        tseq(":", Print.print(vv) ++ ("," ++ Print.print(V.JBind{t1, t2, t3, t4})), Laws.TxOut{}, Laws.TxOut{}, {==}),
-        Equal.trans(Laws.Tx, Laws.tx.run(String.to_list(Print.print(vv) ++ ("," ++ Print.print(V.JBind{t1, t2, t3,
-          t4}))), Laws.TxOut{}), Laws.tx.run(String.to_list("," ++ Print.print(V.JBind{t1, t2, t3, t4})),
-          Laws.TxOut{}), Laws.TxOut{},
-        tseq(Print.print(vv), "," ++ Print.print(V.JBind{t1, t2, t3, t4}), Laws.TxOut{}, Laws.TxOut{},
-          ih_v(M2.stop_l(V.wf.go(vv, V.WVal{}), V.wf.go(V.JBind{t1, t2, t3, t4}, V.WObj{}), h))),
-        Equal.trans(Laws.Tx, Laws.tx.run(String.to_list("," ++ Print.print(V.JBind{t1, t2, t3, t4})), Laws.TxOut{}),
-          Laws.tx.run(String.to_list(Print.print(V.JBind{t1, t2, t3, t4})), Laws.TxOut{}), Laws.TxOut{},
-        tseq(",", Print.print(V.JBind{t1, t2, t3, t4}), Laws.TxOut{}, Laws.TxOut{}, {==}),
-        ih_r(M2.stop_r(V.wf.go(vv, V.WVal{}), V.wf.go(V.JBind{t1, t2, t3, t4}, V.WObj{}), h))))))
+      txp_pair.go(V.JPair{kk, vv, V.JBind{t1, t2, t3, t4}}, kk, vv, V.JBind{t1, t2, t3, t4}, {==}, ih_v, ih_r)
 
-# tx_print for an object cell, by what follows it
+# tx_print for an object cell whose key is a span, by what follows it
 law txp_bind:
   for rr: V.Json
   for +src: String
   for +nn: U32
   for +vv: V.Json
-  for +h: {V.wf.go(V.JBind{src, nn, vv, rr}, V.WObj{}) == True{} : Bool}
-  for ih_v: {V.wf.go(vv, V.WVal{}) == True{} : Bool} -> {Laws.tx.run(String.to_list(Print.print(vv)),
-    Laws.TxOut{}) == Laws.TxOut{} : Laws.Tx}
-  for ih_r: {V.wf.go(rr, V.WObj{}) == True{} : Bool} -> {Laws.tx.run(String.to_list(Print.print(rr)),
-    Laws.TxOut{}) == Laws.TxOut{} : Laws.Tx}
-  {Laws.tx.run(String.to_list(Print.print(V.JBind{src, nn, vv, rr})), Laws.TxOut{}) == Laws.TxOut{} : Laws.Tx}
+  for ih_v: out(Print.print(vv))
+  for ih_r: out(Print.print(rr))
+  out(Print.print(V.JBind{src, nn, vv, rr}))
 
-def txp_bind(rr, src, nn, vv, h, ih_v, ih_r):
+def txp_bind(rr, src, nn, vv, ih_v, ih_r):
   match rr:
     case V.JNil{}:
-      Equal.trans(Laws.Tx, Laws.tx.run(String.to_list(Print.quote(V.span.str(src, nn,
-        U32.is_zero(nn))) ++ (":" ++ Print.print(vv))), Laws.TxOut{}),
-        Laws.tx.run(String.to_list(":" ++ Print.print(vv)), Laws.TxOut{}), Laws.TxOut{},
-        tseq(Print.quote(V.span.str(src, nn, U32.is_zero(nn))), ":" ++ Print.print(vv), Laws.TxOut{}, Laws.TxOut{},
-          tx_quote(V.span.str(src, nn, U32.is_zero(nn)))),
-        Equal.trans(Laws.Tx, Laws.tx.run(String.to_list(":" ++ Print.print(vv)), Laws.TxOut{}),
-          Laws.tx.run(String.to_list(Print.print(vv)), Laws.TxOut{}), Laws.TxOut{},
-        tseq(":", Print.print(vv), Laws.TxOut{}, Laws.TxOut{}, {==}),
-        ih_v(M2.stop_l(V.wf.go(vv, V.WVal{}), V.wf.go(V.JNil{}, V.WObj{}), h))))
+      out_key(V.span.str(src, nn, U32.is_zero(nn)), Print.print(vv), ih_v)
     case V.JNull{}:
-      Equal.trans(Laws.Tx, Laws.tx.run(String.to_list(Print.quote(V.span.str(src, nn,
-        U32.is_zero(nn))) ++ (":" ++ (Print.print(vv) ++ ("," ++ Print.print(V.JNull{}))))), Laws.TxOut{}),
-        Laws.tx.run(String.to_list(":" ++ (Print.print(vv) ++ ("," ++ Print.print(V.JNull{})))), Laws.TxOut{}),
-        Laws.TxOut{},
-        tseq(Print.quote(V.span.str(src, nn, U32.is_zero(nn))),
-          ":" ++ (Print.print(vv) ++ ("," ++ Print.print(V.JNull{}))), Laws.TxOut{}, Laws.TxOut{},
-          tx_quote(V.span.str(src, nn, U32.is_zero(nn)))),
-        Equal.trans(Laws.Tx, Laws.tx.run(String.to_list(":" ++ (Print.print(vv) ++ ("," ++ Print.print(V.JNull{})))),
-          Laws.TxOut{}), Laws.tx.run(String.to_list(Print.print(vv) ++ ("," ++ Print.print(V.JNull{}))), Laws.TxOut{}),
-          Laws.TxOut{},
-        tseq(":", Print.print(vv) ++ ("," ++ Print.print(V.JNull{})), Laws.TxOut{}, Laws.TxOut{}, {==}),
-        Equal.trans(Laws.Tx, Laws.tx.run(String.to_list(Print.print(vv) ++ ("," ++ Print.print(V.JNull{}))),
-          Laws.TxOut{}), Laws.tx.run(String.to_list("," ++ Print.print(V.JNull{})), Laws.TxOut{}), Laws.TxOut{},
-        tseq(Print.print(vv), "," ++ Print.print(V.JNull{}), Laws.TxOut{}, Laws.TxOut{}, ih_v(M2.stop_l(V.wf.go(vv,
-          V.WVal{}), V.wf.go(V.JNull{}, V.WObj{}), h))),
-        Equal.trans(Laws.Tx, Laws.tx.run(String.to_list("," ++ Print.print(V.JNull{})), Laws.TxOut{}),
-          Laws.tx.run(String.to_list(Print.print(V.JNull{})), Laws.TxOut{}), Laws.TxOut{},
-        tseq(",", Print.print(V.JNull{}), Laws.TxOut{}, Laws.TxOut{}, {==}),
-        ih_r(M2.stop_r(V.wf.go(vv, V.WVal{}), V.wf.go(V.JNull{}, V.WObj{}), h))))))
+      txp_pair.go(V.JBind{src, nn, vv, V.JNull{}}, V.span.str(src, nn, U32.is_zero(nn)), vv, V.JNull{}, {==}, ih_v,
+        ih_r)
     case V.JBool{+t1}:
-      Equal.trans(Laws.Tx, Laws.tx.run(String.to_list(Print.quote(V.span.str(src, nn,
-        U32.is_zero(nn))) ++ (":" ++ (Print.print(vv) ++ ("," ++ Print.print(V.JBool{t1}))))), Laws.TxOut{}),
-        Laws.tx.run(String.to_list(":" ++ (Print.print(vv) ++ ("," ++ Print.print(V.JBool{t1})))), Laws.TxOut{}),
-        Laws.TxOut{},
-        tseq(Print.quote(V.span.str(src, nn, U32.is_zero(nn))),
-          ":" ++ (Print.print(vv) ++ ("," ++ Print.print(V.JBool{t1}))), Laws.TxOut{}, Laws.TxOut{},
-          tx_quote(V.span.str(src, nn, U32.is_zero(nn)))),
-        Equal.trans(Laws.Tx, Laws.tx.run(String.to_list(":" ++ (Print.print(vv) ++ ("," ++ Print.print(V.JBool{t1})))),
-          Laws.TxOut{}), Laws.tx.run(String.to_list(Print.print(vv) ++ ("," ++ Print.print(V.JBool{t1}))),
-          Laws.TxOut{}), Laws.TxOut{},
-        tseq(":", Print.print(vv) ++ ("," ++ Print.print(V.JBool{t1})), Laws.TxOut{}, Laws.TxOut{}, {==}),
-        Equal.trans(Laws.Tx, Laws.tx.run(String.to_list(Print.print(vv) ++ ("," ++ Print.print(V.JBool{t1}))),
-          Laws.TxOut{}), Laws.tx.run(String.to_list("," ++ Print.print(V.JBool{t1})), Laws.TxOut{}), Laws.TxOut{},
-        tseq(Print.print(vv), "," ++ Print.print(V.JBool{t1}), Laws.TxOut{}, Laws.TxOut{}, ih_v(M2.stop_l(V.wf.go(vv,
-          V.WVal{}), V.wf.go(V.JBool{t1}, V.WObj{}), h))),
-        Equal.trans(Laws.Tx, Laws.tx.run(String.to_list("," ++ Print.print(V.JBool{t1})), Laws.TxOut{}),
-          Laws.tx.run(String.to_list(Print.print(V.JBool{t1})), Laws.TxOut{}), Laws.TxOut{},
-        tseq(",", Print.print(V.JBool{t1}), Laws.TxOut{}, Laws.TxOut{}, {==}),
-        ih_r(M2.stop_r(V.wf.go(vv, V.WVal{}), V.wf.go(V.JBool{t1}, V.WObj{}), h))))))
+      txp_pair.go(V.JBind{src, nn, vv, V.JBool{t1}}, V.span.str(src, nn, U32.is_zero(nn)), vv, V.JBool{t1}, {==}, ih_v,
+        ih_r)
     case V.JNum{+t1}:
-      Equal.trans(Laws.Tx, Laws.tx.run(String.to_list(Print.quote(V.span.str(src, nn,
-        U32.is_zero(nn))) ++ (":" ++ (Print.print(vv) ++ ("," ++ Print.print(V.JNum{t1}))))), Laws.TxOut{}),
-        Laws.tx.run(String.to_list(":" ++ (Print.print(vv) ++ ("," ++ Print.print(V.JNum{t1})))), Laws.TxOut{}),
-        Laws.TxOut{},
-        tseq(Print.quote(V.span.str(src, nn, U32.is_zero(nn))),
-          ":" ++ (Print.print(vv) ++ ("," ++ Print.print(V.JNum{t1}))), Laws.TxOut{}, Laws.TxOut{},
-          tx_quote(V.span.str(src, nn, U32.is_zero(nn)))),
-        Equal.trans(Laws.Tx, Laws.tx.run(String.to_list(":" ++ (Print.print(vv) ++ ("," ++ Print.print(V.JNum{t1})))),
-          Laws.TxOut{}), Laws.tx.run(String.to_list(Print.print(vv) ++ ("," ++ Print.print(V.JNum{t1}))),
-          Laws.TxOut{}), Laws.TxOut{},
-        tseq(":", Print.print(vv) ++ ("," ++ Print.print(V.JNum{t1})), Laws.TxOut{}, Laws.TxOut{}, {==}),
-        Equal.trans(Laws.Tx, Laws.tx.run(String.to_list(Print.print(vv) ++ ("," ++ Print.print(V.JNum{t1}))),
-          Laws.TxOut{}), Laws.tx.run(String.to_list("," ++ Print.print(V.JNum{t1})), Laws.TxOut{}), Laws.TxOut{},
-        tseq(Print.print(vv), "," ++ Print.print(V.JNum{t1}), Laws.TxOut{}, Laws.TxOut{}, ih_v(M2.stop_l(V.wf.go(vv,
-          V.WVal{}), V.wf.go(V.JNum{t1}, V.WObj{}), h))),
-        Equal.trans(Laws.Tx, Laws.tx.run(String.to_list("," ++ Print.print(V.JNum{t1})), Laws.TxOut{}),
-          Laws.tx.run(String.to_list(Print.print(V.JNum{t1})), Laws.TxOut{}), Laws.TxOut{},
-        tseq(",", Print.print(V.JNum{t1}), Laws.TxOut{}, Laws.TxOut{}, {==}),
-        ih_r(M2.stop_r(V.wf.go(vv, V.WVal{}), V.wf.go(V.JNum{t1}, V.WObj{}), h))))))
+      txp_pair.go(V.JBind{src, nn, vv, V.JNum{t1}}, V.span.str(src, nn, U32.is_zero(nn)), vv, V.JNum{t1}, {==}, ih_v,
+        ih_r)
     case V.JStr{+t1}:
-      Equal.trans(Laws.Tx, Laws.tx.run(String.to_list(Print.quote(V.span.str(src, nn,
-        U32.is_zero(nn))) ++ (":" ++ (Print.print(vv) ++ ("," ++ Print.print(V.JStr{t1}))))), Laws.TxOut{}),
-        Laws.tx.run(String.to_list(":" ++ (Print.print(vv) ++ ("," ++ Print.print(V.JStr{t1})))), Laws.TxOut{}),
-        Laws.TxOut{},
-        tseq(Print.quote(V.span.str(src, nn, U32.is_zero(nn))),
-          ":" ++ (Print.print(vv) ++ ("," ++ Print.print(V.JStr{t1}))), Laws.TxOut{}, Laws.TxOut{},
-          tx_quote(V.span.str(src, nn, U32.is_zero(nn)))),
-        Equal.trans(Laws.Tx, Laws.tx.run(String.to_list(":" ++ (Print.print(vv) ++ ("," ++ Print.print(V.JStr{t1})))),
-          Laws.TxOut{}), Laws.tx.run(String.to_list(Print.print(vv) ++ ("," ++ Print.print(V.JStr{t1}))),
-          Laws.TxOut{}), Laws.TxOut{},
-        tseq(":", Print.print(vv) ++ ("," ++ Print.print(V.JStr{t1})), Laws.TxOut{}, Laws.TxOut{}, {==}),
-        Equal.trans(Laws.Tx, Laws.tx.run(String.to_list(Print.print(vv) ++ ("," ++ Print.print(V.JStr{t1}))),
-          Laws.TxOut{}), Laws.tx.run(String.to_list("," ++ Print.print(V.JStr{t1})), Laws.TxOut{}), Laws.TxOut{},
-        tseq(Print.print(vv), "," ++ Print.print(V.JStr{t1}), Laws.TxOut{}, Laws.TxOut{}, ih_v(M2.stop_l(V.wf.go(vv,
-          V.WVal{}), V.wf.go(V.JStr{t1}, V.WObj{}), h))),
-        Equal.trans(Laws.Tx, Laws.tx.run(String.to_list("," ++ Print.print(V.JStr{t1})), Laws.TxOut{}),
-          Laws.tx.run(String.to_list(Print.print(V.JStr{t1})), Laws.TxOut{}), Laws.TxOut{},
-        tseq(",", Print.print(V.JStr{t1}), Laws.TxOut{}, Laws.TxOut{}, {==}),
-        ih_r(M2.stop_r(V.wf.go(vv, V.WVal{}), V.wf.go(V.JStr{t1}, V.WObj{}), h))))))
+      txp_pair.go(V.JBind{src, nn, vv, V.JStr{t1}}, V.span.str(src, nn, U32.is_zero(nn)), vv, V.JStr{t1}, {==}, ih_v,
+        ih_r)
     case V.JArr{+t1}:
-      Equal.trans(Laws.Tx, Laws.tx.run(String.to_list(Print.quote(V.span.str(src, nn,
-        U32.is_zero(nn))) ++ (":" ++ (Print.print(vv) ++ ("," ++ Print.print(V.JArr{t1}))))), Laws.TxOut{}),
-        Laws.tx.run(String.to_list(":" ++ (Print.print(vv) ++ ("," ++ Print.print(V.JArr{t1})))), Laws.TxOut{}),
-        Laws.TxOut{},
-        tseq(Print.quote(V.span.str(src, nn, U32.is_zero(nn))),
-          ":" ++ (Print.print(vv) ++ ("," ++ Print.print(V.JArr{t1}))), Laws.TxOut{}, Laws.TxOut{},
-          tx_quote(V.span.str(src, nn, U32.is_zero(nn)))),
-        Equal.trans(Laws.Tx, Laws.tx.run(String.to_list(":" ++ (Print.print(vv) ++ ("," ++ Print.print(V.JArr{t1})))),
-          Laws.TxOut{}), Laws.tx.run(String.to_list(Print.print(vv) ++ ("," ++ Print.print(V.JArr{t1}))),
-          Laws.TxOut{}), Laws.TxOut{},
-        tseq(":", Print.print(vv) ++ ("," ++ Print.print(V.JArr{t1})), Laws.TxOut{}, Laws.TxOut{}, {==}),
-        Equal.trans(Laws.Tx, Laws.tx.run(String.to_list(Print.print(vv) ++ ("," ++ Print.print(V.JArr{t1}))),
-          Laws.TxOut{}), Laws.tx.run(String.to_list("," ++ Print.print(V.JArr{t1})), Laws.TxOut{}), Laws.TxOut{},
-        tseq(Print.print(vv), "," ++ Print.print(V.JArr{t1}), Laws.TxOut{}, Laws.TxOut{}, ih_v(M2.stop_l(V.wf.go(vv,
-          V.WVal{}), V.wf.go(V.JArr{t1}, V.WObj{}), h))),
-        Equal.trans(Laws.Tx, Laws.tx.run(String.to_list("," ++ Print.print(V.JArr{t1})), Laws.TxOut{}),
-          Laws.tx.run(String.to_list(Print.print(V.JArr{t1})), Laws.TxOut{}), Laws.TxOut{},
-        tseq(",", Print.print(V.JArr{t1}), Laws.TxOut{}, Laws.TxOut{}, {==}),
-        ih_r(M2.stop_r(V.wf.go(vv, V.WVal{}), V.wf.go(V.JArr{t1}, V.WObj{}), h))))))
+      txp_pair.go(V.JBind{src, nn, vv, V.JArr{t1}}, V.span.str(src, nn, U32.is_zero(nn)), vv, V.JArr{t1}, {==}, ih_v,
+        ih_r)
     case V.JObj{+t1}:
-      Equal.trans(Laws.Tx, Laws.tx.run(String.to_list(Print.quote(V.span.str(src, nn,
-        U32.is_zero(nn))) ++ (":" ++ (Print.print(vv) ++ ("," ++ Print.print(V.JObj{t1}))))), Laws.TxOut{}),
-        Laws.tx.run(String.to_list(":" ++ (Print.print(vv) ++ ("," ++ Print.print(V.JObj{t1})))), Laws.TxOut{}),
-        Laws.TxOut{},
-        tseq(Print.quote(V.span.str(src, nn, U32.is_zero(nn))),
-          ":" ++ (Print.print(vv) ++ ("," ++ Print.print(V.JObj{t1}))), Laws.TxOut{}, Laws.TxOut{},
-          tx_quote(V.span.str(src, nn, U32.is_zero(nn)))),
-        Equal.trans(Laws.Tx, Laws.tx.run(String.to_list(":" ++ (Print.print(vv) ++ ("," ++ Print.print(V.JObj{t1})))),
-          Laws.TxOut{}), Laws.tx.run(String.to_list(Print.print(vv) ++ ("," ++ Print.print(V.JObj{t1}))),
-          Laws.TxOut{}), Laws.TxOut{},
-        tseq(":", Print.print(vv) ++ ("," ++ Print.print(V.JObj{t1})), Laws.TxOut{}, Laws.TxOut{}, {==}),
-        Equal.trans(Laws.Tx, Laws.tx.run(String.to_list(Print.print(vv) ++ ("," ++ Print.print(V.JObj{t1}))),
-          Laws.TxOut{}), Laws.tx.run(String.to_list("," ++ Print.print(V.JObj{t1})), Laws.TxOut{}), Laws.TxOut{},
-        tseq(Print.print(vv), "," ++ Print.print(V.JObj{t1}), Laws.TxOut{}, Laws.TxOut{}, ih_v(M2.stop_l(V.wf.go(vv,
-          V.WVal{}), V.wf.go(V.JObj{t1}, V.WObj{}), h))),
-        Equal.trans(Laws.Tx, Laws.tx.run(String.to_list("," ++ Print.print(V.JObj{t1})), Laws.TxOut{}),
-          Laws.tx.run(String.to_list(Print.print(V.JObj{t1})), Laws.TxOut{}), Laws.TxOut{},
-        tseq(",", Print.print(V.JObj{t1}), Laws.TxOut{}, Laws.TxOut{}, {==}),
-        ih_r(M2.stop_r(V.wf.go(vv, V.WVal{}), V.wf.go(V.JObj{t1}, V.WObj{}), h))))))
+      txp_pair.go(V.JBind{src, nn, vv, V.JObj{t1}}, V.span.str(src, nn, U32.is_zero(nn)), vv, V.JObj{t1}, {==}, ih_v,
+        ih_r)
     case V.JCons{+t1, +t2}:
-      Equal.trans(Laws.Tx, Laws.tx.run(String.to_list(Print.quote(V.span.str(src, nn,
-        U32.is_zero(nn))) ++ (":" ++ (Print.print(vv) ++ ("," ++ Print.print(V.JCons{t1, t2}))))), Laws.TxOut{}),
-        Laws.tx.run(String.to_list(":" ++ (Print.print(vv) ++ ("," ++ Print.print(V.JCons{t1, t2})))), Laws.TxOut{}),
-        Laws.TxOut{},
-        tseq(Print.quote(V.span.str(src, nn, U32.is_zero(nn))),
-          ":" ++ (Print.print(vv) ++ ("," ++ Print.print(V.JCons{t1, t2}))), Laws.TxOut{}, Laws.TxOut{},
-          tx_quote(V.span.str(src, nn, U32.is_zero(nn)))),
-        Equal.trans(Laws.Tx, Laws.tx.run(String.to_list(":" ++ (Print.print(vv) ++ ("," ++ Print.print(V.JCons{t1,
-          t2})))), Laws.TxOut{}), Laws.tx.run(String.to_list(Print.print(vv) ++ ("," ++ Print.print(V.JCons{t1, t2}))),
-          Laws.TxOut{}), Laws.TxOut{},
-        tseq(":", Print.print(vv) ++ ("," ++ Print.print(V.JCons{t1, t2})), Laws.TxOut{}, Laws.TxOut{}, {==}),
-        Equal.trans(Laws.Tx, Laws.tx.run(String.to_list(Print.print(vv) ++ ("," ++ Print.print(V.JCons{t1, t2}))),
-          Laws.TxOut{}), Laws.tx.run(String.to_list("," ++ Print.print(V.JCons{t1, t2})), Laws.TxOut{}), Laws.TxOut{},
-        tseq(Print.print(vv), "," ++ Print.print(V.JCons{t1, t2}), Laws.TxOut{}, Laws.TxOut{},
-            ih_v(M2.stop_l(V.wf.go(vv,
-          V.WVal{}), V.wf.go(V.JCons{t1, t2}, V.WObj{}), h))),
-        Equal.trans(Laws.Tx, Laws.tx.run(String.to_list("," ++ Print.print(V.JCons{t1, t2})), Laws.TxOut{}),
-          Laws.tx.run(String.to_list(Print.print(V.JCons{t1, t2})), Laws.TxOut{}), Laws.TxOut{},
-        tseq(",", Print.print(V.JCons{t1, t2}), Laws.TxOut{}, Laws.TxOut{}, {==}),
-        ih_r(M2.stop_r(V.wf.go(vv, V.WVal{}), V.wf.go(V.JCons{t1, t2}, V.WObj{}), h))))))
+      txp_pair.go(V.JBind{src, nn, vv, V.JCons{t1, t2}}, V.span.str(src, nn, U32.is_zero(nn)), vv, V.JCons{t1, t2},
+        {==}, ih_v,
+        ih_r)
     case V.JPair{+t1, +t2, +t3}:
-      Equal.trans(Laws.Tx, Laws.tx.run(String.to_list(Print.quote(V.span.str(src, nn,
-        U32.is_zero(nn))) ++ (":" ++ (Print.print(vv) ++ ("," ++ Print.print(V.JPair{t1, t2, t3}))))), Laws.TxOut{}),
-        Laws.tx.run(String.to_list(":" ++ (Print.print(vv) ++ ("," ++ Print.print(V.JPair{t1, t2, t3})))),
-        Laws.TxOut{}), Laws.TxOut{},
-        tseq(Print.quote(V.span.str(src, nn, U32.is_zero(nn))),
-          ":" ++ (Print.print(vv) ++ ("," ++ Print.print(V.JPair{t1, t2, t3}))), Laws.TxOut{}, Laws.TxOut{},
-          tx_quote(V.span.str(src, nn, U32.is_zero(nn)))),
-        Equal.trans(Laws.Tx, Laws.tx.run(String.to_list(":" ++ (Print.print(vv) ++ ("," ++ Print.print(V.JPair{t1, t2,
-          t3})))), Laws.TxOut{}), Laws.tx.run(String.to_list(Print.print(vv) ++ ("," ++ Print.print(V.JPair{t1, t2,
-          t3}))), Laws.TxOut{}), Laws.TxOut{},
-        tseq(":", Print.print(vv) ++ ("," ++ Print.print(V.JPair{t1, t2, t3})), Laws.TxOut{}, Laws.TxOut{}, {==}),
-        Equal.trans(Laws.Tx, Laws.tx.run(String.to_list(Print.print(vv) ++ ("," ++ Print.print(V.JPair{t1, t2, t3}))),
-          Laws.TxOut{}), Laws.tx.run(String.to_list("," ++ Print.print(V.JPair{t1, t2, t3})), Laws.TxOut{}),
-          Laws.TxOut{},
-        tseq(Print.print(vv), "," ++ Print.print(V.JPair{t1, t2, t3}), Laws.TxOut{}, Laws.TxOut{},
-          ih_v(M2.stop_l(V.wf.go(vv, V.WVal{}), V.wf.go(V.JPair{t1, t2, t3}, V.WObj{}), h))),
-        Equal.trans(Laws.Tx, Laws.tx.run(String.to_list("," ++ Print.print(V.JPair{t1, t2, t3})), Laws.TxOut{}),
-          Laws.tx.run(String.to_list(Print.print(V.JPair{t1, t2, t3})), Laws.TxOut{}), Laws.TxOut{},
-        tseq(",", Print.print(V.JPair{t1, t2, t3}), Laws.TxOut{}, Laws.TxOut{}, {==}),
-        ih_r(M2.stop_r(V.wf.go(vv, V.WVal{}), V.wf.go(V.JPair{t1, t2, t3}, V.WObj{}), h))))))
+      txp_pair.go(V.JBind{src, nn, vv, V.JPair{t1, t2, t3}}, V.span.str(src, nn, U32.is_zero(nn)), vv, V.JPair{t1, t2,
+        t3}, {==}, ih_v,
+        ih_r)
     case V.JSpan{+t1, +t2}:
-      Equal.trans(Laws.Tx, Laws.tx.run(String.to_list(Print.quote(V.span.str(src, nn,
-        U32.is_zero(nn))) ++ (":" ++ (Print.print(vv) ++ ("," ++ Print.print(V.JSpan{t1, t2}))))), Laws.TxOut{}),
-        Laws.tx.run(String.to_list(":" ++ (Print.print(vv) ++ ("," ++ Print.print(V.JSpan{t1, t2})))), Laws.TxOut{}),
-        Laws.TxOut{},
-        tseq(Print.quote(V.span.str(src, nn, U32.is_zero(nn))),
-          ":" ++ (Print.print(vv) ++ ("," ++ Print.print(V.JSpan{t1, t2}))), Laws.TxOut{}, Laws.TxOut{},
-          tx_quote(V.span.str(src, nn, U32.is_zero(nn)))),
-        Equal.trans(Laws.Tx, Laws.tx.run(String.to_list(":" ++ (Print.print(vv) ++ ("," ++ Print.print(V.JSpan{t1,
-          t2})))), Laws.TxOut{}), Laws.tx.run(String.to_list(Print.print(vv) ++ ("," ++ Print.print(V.JSpan{t1, t2}))),
-          Laws.TxOut{}), Laws.TxOut{},
-        tseq(":", Print.print(vv) ++ ("," ++ Print.print(V.JSpan{t1, t2})), Laws.TxOut{}, Laws.TxOut{}, {==}),
-        Equal.trans(Laws.Tx, Laws.tx.run(String.to_list(Print.print(vv) ++ ("," ++ Print.print(V.JSpan{t1, t2}))),
-          Laws.TxOut{}), Laws.tx.run(String.to_list("," ++ Print.print(V.JSpan{t1, t2})), Laws.TxOut{}), Laws.TxOut{},
-        tseq(Print.print(vv), "," ++ Print.print(V.JSpan{t1, t2}), Laws.TxOut{}, Laws.TxOut{},
-            ih_v(M2.stop_l(V.wf.go(vv,
-          V.WVal{}), V.wf.go(V.JSpan{t1, t2}, V.WObj{}), h))),
-        Equal.trans(Laws.Tx, Laws.tx.run(String.to_list("," ++ Print.print(V.JSpan{t1, t2})), Laws.TxOut{}),
-          Laws.tx.run(String.to_list(Print.print(V.JSpan{t1, t2})), Laws.TxOut{}), Laws.TxOut{},
-        tseq(",", Print.print(V.JSpan{t1, t2}), Laws.TxOut{}, Laws.TxOut{}, {==}),
-        ih_r(M2.stop_r(V.wf.go(vv, V.WVal{}), V.wf.go(V.JSpan{t1, t2}, V.WObj{}), h))))))
+      txp_pair.go(V.JBind{src, nn, vv, V.JSpan{t1, t2}}, V.span.str(src, nn, U32.is_zero(nn)), vv, V.JSpan{t1, t2},
+        {==}, ih_v,
+        ih_r)
     case V.JBind{+t1, +t2, +t3, +t4}:
-      Equal.trans(Laws.Tx, Laws.tx.run(String.to_list(Print.quote(V.span.str(src, nn,
-        U32.is_zero(nn))) ++ (":" ++ (Print.print(vv) ++ ("," ++ Print.print(V.JBind{t1, t2, t3, t4}))))),
-        Laws.TxOut{}), Laws.tx.run(String.to_list(":" ++ (Print.print(vv) ++ ("," ++ Print.print(V.JBind{t1, t2, t3,
-        t4})))), Laws.TxOut{}), Laws.TxOut{},
-        tseq(Print.quote(V.span.str(src, nn, U32.is_zero(nn))),
-          ":" ++ (Print.print(vv) ++ ("," ++ Print.print(V.JBind{t1, t2, t3, t4}))), Laws.TxOut{}, Laws.TxOut{},
-          tx_quote(V.span.str(src, nn, U32.is_zero(nn)))),
-        Equal.trans(Laws.Tx, Laws.tx.run(String.to_list(":" ++ (Print.print(vv) ++ ("," ++ Print.print(V.JBind{t1, t2,
-          t3, t4})))), Laws.TxOut{}), Laws.tx.run(String.to_list(Print.print(vv) ++ ("," ++ Print.print(V.JBind{t1, t2,
-          t3, t4}))), Laws.TxOut{}), Laws.TxOut{},
-        tseq(":", Print.print(vv) ++ ("," ++ Print.print(V.JBind{t1, t2, t3, t4})), Laws.TxOut{}, Laws.TxOut{}, {==}),
-        Equal.trans(Laws.Tx, Laws.tx.run(String.to_list(Print.print(vv) ++ ("," ++ Print.print(V.JBind{t1, t2, t3,
-          t4}))), Laws.TxOut{}), Laws.tx.run(String.to_list("," ++ Print.print(V.JBind{t1, t2, t3, t4})),
-          Laws.TxOut{}), Laws.TxOut{},
-        tseq(Print.print(vv), "," ++ Print.print(V.JBind{t1, t2, t3, t4}), Laws.TxOut{}, Laws.TxOut{},
-          ih_v(M2.stop_l(V.wf.go(vv, V.WVal{}), V.wf.go(V.JBind{t1, t2, t3, t4}, V.WObj{}), h))),
-        Equal.trans(Laws.Tx, Laws.tx.run(String.to_list("," ++ Print.print(V.JBind{t1, t2, t3, t4})), Laws.TxOut{}),
-          Laws.tx.run(String.to_list(Print.print(V.JBind{t1, t2, t3, t4})), Laws.TxOut{}), Laws.TxOut{},
-        tseq(",", Print.print(V.JBind{t1, t2, t3, t4}), Laws.TxOut{}, Laws.TxOut{}, {==}),
-        ih_r(M2.stop_r(V.wf.go(vv, V.WVal{}), V.wf.go(V.JBind{t1, t2, t3, t4}, V.WObj{}), h))))))
+      txp_pair.go(V.JBind{src, nn, vv, V.JBind{t1, t2, t3, t4}}, V.span.str(src, nn, U32.is_zero(nn)), vv, V.JBind{t1,
+        t2, t3, t4}, {==}, ih_v,
+        ih_r)
 
 # tx_print for a boolean
 law txp_bool:
@@ -1742,7 +1246,8 @@ def tx_print(val, sh, h):
         case V.WVal{}:
           M2.no({Laws.tx.run(String.to_list(Print.print(V.JCons{hd, tl})), Laws.TxOut{}) == Laws.TxOut{} : Laws.Tx}, h)
         case V.WArr{}:
-          txp_cons(tl, hd, h, xx => tx_print(hd, V.WVal{}, xx), xx => tx_print(tl, V.WArr{}, xx))
+          txp_cons(tl, hd, tx_print(hd, V.WVal{}, M2.stop_l(V.wf.go(hd, V.WVal{}), V.wf.go(tl, V.WArr{}), h)),
+            tx_print(tl, V.WArr{}, M2.stop_r(V.wf.go(hd, V.WVal{}), V.wf.go(tl, V.WArr{}), h)))
         case V.WObj{}:
           M2.no({Laws.tx.run(String.to_list(Print.print(V.JCons{hd, tl})), Laws.TxOut{}) == Laws.TxOut{} : Laws.Tx}, h)
     case V.JPair{+kk, +vv, +rr}:
@@ -1754,7 +1259,8 @@ def tx_print(val, sh, h):
           M2.no({Laws.tx.run(String.to_list(Print.print(V.JPair{kk, vv, rr})),
               Laws.TxOut{}) == Laws.TxOut{} : Laws.Tx}, h)
         case V.WObj{}:
-          txp_pair(rr, kk, vv, h, xx => tx_print(vv, V.WVal{}, xx), xx => tx_print(rr, V.WObj{}, xx))
+          txp_pair(rr, kk, vv, tx_print(vv, V.WVal{}, M2.stop_l(V.wf.go(vv, V.WVal{}), V.wf.go(rr, V.WObj{}), h)),
+            tx_print(rr, V.WObj{}, M2.stop_r(V.wf.go(vv, V.WVal{}), V.wf.go(rr, V.WObj{}), h)))
     case V.JSpan{+src, +nn}:
       match sh:
         case V.WVal{}:
@@ -1772,7 +1278,8 @@ def tx_print(val, sh, h):
           M2.no({Laws.tx.run(String.to_list(Print.print(V.JBind{src, nn, vv, rr})),
             Laws.TxOut{}) == Laws.TxOut{} : Laws.Tx}, h)
         case V.WObj{}:
-          txp_bind(rr, src, nn, vv, h, xx => tx_print(vv, V.WVal{}, xx), xx => tx_print(rr, V.WObj{}, xx))
+          txp_bind(rr, src, nn, vv, tx_print(vv, V.WVal{}, M2.stop_l(V.wf.go(vv, V.WVal{}), V.wf.go(rr, V.WObj{}), h)),
+            tx_print(rr, V.WObj{}, M2.stop_r(V.wf.go(vv, V.WVal{}), V.wf.go(rr, V.WObj{}), h)))
 
 # laws/PrintIsCompactAndStable.bend, the first half
 def Laws.print_compact(txt, jj, e_p):

@@ -14,6 +14,7 @@ import ./lemmas/ErrorToken.bend as M4
 import ./lemmas/LexemeOrder.bend as M5
 import ./lemmas/LexerErrorSticks.bend as M6
 import ./lemmas/OwnedParse.bend as M7
+import ./lemmas/StringPieceLexing.bend as M9
 import ./lemmas/StringTokens.bend as M8
 
 # the character after a backslash, when it is no escape at all
@@ -58,6 +59,86 @@ def esc_text(pre, cc, post):
         M5.append_nil(String.from_list(String.to_list(post))),
         M5.from_to(post))))))
 
+# a text the lexer reads as one character in a string
+def Reads(mid: String, +cc: Char) -> Type:
+  @bf: List<&2, Char> -> {Lex.run(String.to_list(mid), Lex.Lex{Lex.Str{}, bf, []})
+    == Lex.Lex{Lex.Str{}, cc <> bf, []} : Lex.Lex}
+
+# a string with raw characters, an escape and raw characters, read by the
+# character lexer
+def in_str(
+  +pre: String,
+  +mid: String,
+  +cc: Char,
+  +post: String,
+  +tail: String,
+  et: {mid ++ (post ++ "\"") == tail : String},
+  +h_p: {D1.raw_ok(String.to_list(pre)) == True{} : Bool},
+  em: Reads(mid, cc),
+  +h_q: {D1.raw_ok(String.to_list(post)) == True{} : Bool}
+) -> {Lex.finish(Lex.run(String.to_list("\"" ++ (pre ++ tail)), Lex.Lex{Lex.Idle{}, [],
+  []})) == [Lex.TStr{pre ++ SCon{cc, post}}]
+  : List<&2, Lex.Tok>}:
+  %et : {Lex.finish(Lex.run(String.to_list("\"" ++ (pre ++ _)), Lex.Lex{Lex.Idle{}, [],
+    []})) == [Lex.TStr{pre ++ SCon{cc, post}}]
+    : List<&2, Lex.Tok>}
+  +from = {Lex.Lex{Lex.Idle{}, [], []} : Lex.Lex}
+  +more = {post ++ "\"" : String}
+  +body = {pre ++ (mid ++ more) : String}
+  +b1 = {List.reverse.go(&2, Char, String.to_list(pre), []) : List<&2, Char>}
+  +b2 = {List.reverse.go(&2, Char, String.to_list(post), cc <> b1) : List<&2, Char>}
+  +s0 = {Lex.Lex{Lex.Str{}, [], []} : Lex.Lex}
+  +s1 = {Lex.Lex{Lex.Str{}, b1, []} : Lex.Lex}
+  +s2 = {Lex.Lex{Lex.Str{}, cc <> b1, []} : Lex.Lex}
+  +s3 = {Lex.Lex{Lex.Str{}, b2, []} : Lex.Lex}
+  +last = {Lex.run(String.to_list("\""), s3) : Lex.Lex}
+  +r1 = {Lex.run(String.to_list(body), s0) : Lex.Lex}
+  +r2 = {Lex.run(String.to_list(mid ++ more), s1) : Lex.Lex}
+  +r3 = {Lex.run(String.to_list(more), s2) : Lex.Lex}
+  Equal.trans(List<&2, Lex.Tok>, Lex.finish(Lex.run(String.to_list("\"" ++ body), from)), Lex.finish(last),
+    [Lex.TStr{pre ++ SCon{cc, post}}],
+    Equal.cong(Lex.Lex, List<&2, Lex.Tok>, zz => Lex.finish(zz), Lex.run(String.to_list("\"" ++ body), from), last,
+      Equal.trans(Lex.Lex, Lex.run(String.to_list("\"" ++ body), from), r1, last,
+        M8.seq("\"", body, from, s0, {==}),
+        Equal.trans(Lex.Lex, r1, r2, last,
+          M8.seq(pre, mid ++ more, s0, s1, M8.lex_raw(String.to_list(pre), h_p, [], [])),
+          Equal.trans(Lex.Lex, r2, r3, last, M8.seq(mid, more, s1, s2, em(b1)),
+            M8.seq(post, "\"", s2, s3, M8.lex_raw(String.to_list(post), h_q, cc <> b1, [])))))),
+    Equal.cong(String, List<&2, Lex.Tok>, zz => [Lex.TStr{zz}], Lex.text(b2), pre ++ SCon{cc, post},
+      esc_text(pre, cc, post)))
+
+# the same for any well spelled piece
+def piece_str(
+  +pre: String,
+  +pc: D2.Piece,
+  +cc: Char,
+  ec: {D2.piece.char(pc) == cc : Char},
+  +post: String,
+  +tail: String,
+  et: {D2.piece.text(pc) ++ (post ++ "\"") == tail : String},
+  +h_p: {D1.raw_ok(String.to_list(pre)) == True{} : Bool},
+  +h_c: {D2.piece.ok(pc) == True{} : Bool},
+  +h_q: {D1.raw_ok(String.to_list(post)) == True{} : Bool}
+) -> {Lex.finish(Lex.run(String.to_list("\"" ++ (pre ++ tail)), Lex.Lex{Lex.Idle{}, [],
+  []})) == [Lex.TStr{pre ++ SCon{cc, post}}]
+  : List<&2, Lex.Tok>}:
+  %ec : {Lex.finish(Lex.run(String.to_list("\"" ++ (pre ++ tail)), Lex.Lex{Lex.Idle{}, [],
+    []})) == [Lex.TStr{pre ++ SCon{_, post}}]
+    : List<&2, Lex.Tok>}
+  in_str(pre, D2.piece.text(pc), D2.piece.char(pc), post, tail, et, h_p, +bf => M9.piece_lex(pc, h_c, bf), h_q)
+
+# a text the character lexer reads as one string token parses as its string
+def str_parse(
+  +txt: String,
+  +body: String,
+  h_s: {D1.short(txt) == True{} : Bool},
+  h: {Lex.finish(Lex.run(String.to_list(txt), Lex.Lex{Lex.Idle{}, [], []})) == [Lex.TStr{body}] : List<&2, Lex.Tok>}
+) -> {D1.str_of(Ezjson.parse(txt)) == Some{body} : Maybe<&2, String>}:
+  +toks = {Lex.finish(Lex.run(String.to_list(txt), Lex.Lex{Lex.Idle{}, [], []})) : List<&2, Lex.Tok>}
+  M8.one_str(Lex.tokens(txt), body, Equal.trans(List<&2, Lex.Tok>, M5.dens(Lex.tokens(txt)), M5.dens(toks),
+    [Lex.TStr{body}], M2.lexers_agree(txt, h_s),
+    Equal.cong(List<&2, Lex.Tok>, List<&2, Lex.Tok>, zz => M5.dens(zz), toks, [Lex.TStr{body}], h)))
+
 # the character lexer on a string with a two-character escape
 law esc_lex:
   for +pre: String
@@ -71,58 +152,14 @@ law esc_lex:
     []})) == [Lex.TStr{pre ++ SCon{cc, post}}] : List<&2, Lex.Tok>}
 
 def esc_lex(pre, uu, cc, post, h_p, h_e, h_q):
-  Equal.trans(List<&2, Lex.Tok>, Lex.finish(Lex.run(String.to_list("\"" ++ pre ++ SCon{'\\', SCon{Chr{uu},
-    post}} ++ "\""), Lex.Lex{Lex.Idle{}, [], []})), Lex.finish(Lex.run(String.to_list(pre ++ SCon{'\\', SCon{Chr{uu},
-    post}} ++ "\""), Lex.Lex{Lex.Str{}, [], []})), [Lex.TStr{pre ++ SCon{cc, post}}], Equal.cong(Lex.Lex, List<&2,
-    Lex.Tok>, zz => Lex.finish(zz), Lex.run(String.to_list("\"" ++ pre ++ SCon{'\\', SCon{Chr{uu}, post}} ++ "\""),
-    Lex.Lex{Lex.Idle{}, [], []}), Lex.run(String.to_list(pre ++ SCon{'\\', SCon{Chr{uu}, post}} ++ "\""),
-    Lex.Lex{Lex.Str{}, [], []}),
-    M8.seq("\"", pre ++ SCon{'\\', SCon{Chr{uu}, post}} ++ "\"", Lex.Lex{Lex.Idle{}, [], []}, Lex.Lex{Lex.Str{}, [],
-        []},
-      {==})),
-    Equal.trans(List<&2, Lex.Tok>, Lex.finish(Lex.run(String.to_list(pre ++ SCon{'\\', SCon{Chr{uu}, post}} ++ "\""),
-      Lex.Lex{Lex.Str{}, [], []})), Lex.finish(Lex.run(String.to_list(SCon{'\\', SCon{Chr{uu}, post}} ++ "\""),
-      Lex.Lex{Lex.Str{}, List.reverse.go(&2, Char, String.to_list(pre), []), []})), [Lex.TStr{pre ++ SCon{cc, post}}],
-      Equal.cong(Lex.Lex, List<&2, Lex.Tok>, zz => Lex.finish(zz), Lex.run(String.to_list(pre ++ SCon{'\\',
-      SCon{Chr{uu}, post}} ++ "\""), Lex.Lex{Lex.Str{}, [], []}), Lex.run(String.to_list(SCon{'\\', SCon{Chr{uu},
-      post}} ++ "\""), Lex.Lex{Lex.Str{}, List.reverse.go(&2, Char, String.to_list(pre), []), []}),
-    M8.seq(pre, SCon{'\\', SCon{Chr{uu}, post}} ++ "\"", Lex.Lex{Lex.Str{}, [], []}, Lex.Lex{Lex.Str{},
-      List.reverse.go(&2, Char, String.to_list(pre), []), []}, M8.lex_raw(String.to_list(pre), h_p, [], []))),
-    Equal.trans(List<&2, Lex.Tok>, Lex.finish(Lex.run(String.to_list(SCon{'\\', SCon{Chr{uu}, post}} ++ "\""),
-      Lex.Lex{Lex.Str{}, List.reverse.go(&2, Char, String.to_list(pre), []), []})),
-      Lex.finish(Lex.run(String.to_list(post ++ "\""), Lex.Lex{Lex.Str{}, cc <> List.reverse.go(&2, Char,
-      String.to_list(pre), []), []})), [Lex.TStr{pre ++ SCon{cc, post}}], Equal.cong(Lex.Lex, List<&2, Lex.Tok>,
-      zz => Lex.finish(Lex.run(String.to_list(post ++ "\""), zz)), Lex.feed(Chr{uu}, Lex.Lex{Lex.Esc{},
-      List.reverse.go(&2, Char, String.to_list(pre), []), []}),
-    Lex.Lex{Lex.Str{}, cc <> List.reverse.go(&2, Char, String.to_list(pre), []), []}, M3.esc_to(U32.is_eq(uu, 117), uu,
-      cc, List.reverse.go(&2, Char, String.to_list(pre), []), {==}, h_e)),
-    Equal.trans(List<&2, Lex.Tok>, Lex.finish(Lex.run(String.to_list(post ++ "\""), Lex.Lex{Lex.Str{},
-      cc <> List.reverse.go(&2, Char, String.to_list(pre), []), []})), Lex.finish(Lex.run(String.to_list("\""),
-      Lex.Lex{Lex.Str{}, List.reverse.go(&2, Char, String.to_list(post), cc <> List.reverse.go(&2, Char,
-      String.to_list(pre), [])), []})), [Lex.TStr{pre ++ SCon{cc, post}}], Equal.cong(Lex.Lex, List<&2, Lex.Tok>,
-      zz => Lex.finish(zz), Lex.run(String.to_list(post ++ "\""), Lex.Lex{Lex.Str{}, cc <> List.reverse.go(&2, Char,
-      String.to_list(pre), []), []}), Lex.run(String.to_list("\""), Lex.Lex{Lex.Str{}, List.reverse.go(&2, Char,
-      String.to_list(post), cc <> List.reverse.go(&2, Char, String.to_list(pre), [])), []}),
-    M8.seq(post, "\"", Lex.Lex{Lex.Str{}, cc <> List.reverse.go(&2, Char, String.to_list(pre), []), []},
-      Lex.Lex{Lex.Str{}, List.reverse.go(&2, Char, String.to_list(post), cc <> List.reverse.go(&2, Char,
-      String.to_list(pre), [])), []}, M8.lex_raw(String.to_list(post), h_q, cc <> List.reverse.go(&2, Char,
-      String.to_list(pre), []), []))),
-    Equal.cong(String, List<&2, Lex.Tok>, zz => [Lex.TStr{zz}], Lex.text(List.reverse.go(&2, Char,
-      String.to_list(post), cc <> List.reverse.go(&2, Char, String.to_list(pre), []))), pre ++ SCon{cc, post},
-      esc_text(pre, cc, post))))))
+  in_str(pre, SCon{'\\', SCon{Chr{uu}, ""}}, cc, post, SCon{'\\', SCon{Chr{uu}, post}} ++ "\"", {==}, h_p,
+    +bf => M3.esc_to(U32.is_eq(uu, 117), uu, cc, bf, {==}, h_e), h_q)
 
 def Laws.esc_decodes(pre, ch, cc, post, h_p, h_e, h_q, h_s):
   match ch:
     case Chr{+uu}:
-      M8.one_str(Lex.tokens("\"" ++ pre ++ SCon{'\\', SCon{Chr{uu}, post}} ++ "\""), pre ++ SCon{cc, post},
-        Equal.trans(List<&2, Lex.Tok>, M5.dens(Lex.tokens("\"" ++ pre ++ SCon{'\\', SCon{Chr{uu}, post}} ++ "\"")),
-        M5.dens(Lex.finish(Lex.run(String.to_list("\"" ++ pre ++ SCon{'\\', SCon{Chr{uu}, post}} ++ "\""),
-        Lex.Lex{Lex.Idle{}, [], []}))),
-        [Lex.TStr{pre ++ SCon{cc, post}}], M2.lexers_agree("\"" ++ pre ++ SCon{'\\', SCon{Chr{uu}, post}} ++ "\"", h_s),
-        Equal.cong(List<&2, Lex.Tok>, List<&2, Lex.Tok>, zz => M5.dens(zz),
-          Lex.finish(Lex.run(String.to_list("\"" ++ pre ++ SCon{'\\', SCon{Chr{uu}, post}} ++ "\""),
-          Lex.Lex{Lex.Idle{}, [], []})), [Lex.TStr{pre ++ SCon{cc, post}}],
-          esc_lex(pre, uu, cc, post, h_p, h_e, h_q))))
+      str_parse("\"" ++ pre ++ SCon{'\\', SCon{Chr{uu}, post}} ++ "\"", pre ++ SCon{cc, post}, h_s,
+        esc_lex(pre, uu, cc, post, h_p, h_e, h_q))
 
 # the character lexer on a string with a bad escape
 law esc_bad_lex:
@@ -164,41 +201,10 @@ def esc_bad_lex(pre, uu, rest, h_p, h_u, h_e):
 def Laws.esc_bad(pre, ch, rest, h_p, h_e, h_u, h_s):
   match ch:
     case Chr{+uu}:
-      M6.own_m_none(Ezjson.parse("\"" ++ pre ++ SCon{'\\', SCon{Chr{uu}, rest}}),
-        Equal.trans(Maybe<&2, V.Json>, D1.own_m(Parse.finish(Parse.run(Lex.tokens("\"" ++ pre ++ SCon{'\\',
-          SCon{Chr{uu}, rest}}), Parse.P{False{}, None{}, Nil{}}))),
-          Parse.finish(M7.ownp(Parse.run(Lex.tokens("\"" ++ pre ++ SCon{'\\', SCon{Chr{uu}, rest}}), Parse.P{False{},
-          None{}, Nil{}}))), None{}, M7.fin_own(Parse.run(Lex.tokens("\"" ++ pre ++ SCon{'\\', SCon{Chr{uu}, rest}}),
-          Parse.P{False{}, None{}, Nil{}})),
-          Equal.trans(Maybe<&2, V.Json>, Parse.finish(M7.ownp(Parse.run(Lex.tokens("\"" ++ pre ++ SCon{'\\',
-              SCon{Chr{uu},
-            rest}}), Parse.P{False{}, None{}, Nil{}}))),
-            Parse.finish(Parse.run(M5.dens(Lex.tokens("\"" ++ pre ++ SCon{'\\', SCon{Chr{uu}, rest}})), Parse.P{False{},
-            None{}, Nil{}})), None{}, Equal.cong(Parse.P, Maybe<&2, V.Json>, zz => Parse.finish(zz),
-            M7.ownp(Parse.run(Lex.tokens("\"" ++ pre ++ SCon{'\\', SCon{Chr{uu}, rest}}), Parse.P{False{}, None{},
-            Nil{}})), Parse.run(M5.dens(Lex.tokens("\"" ++ pre ++ SCon{'\\', SCon{Chr{uu}, rest}})), Parse.P{False{},
-            None{}, Nil{}}),
-          M7.run_own(Lex.tokens("\"" ++ pre ++ SCon{'\\', SCon{Chr{uu}, rest}}), Parse.P{False{}, None{}, Nil{}})),
-          Equal.trans(Maybe<&2, V.Json>, Parse.finish(Parse.run(M5.dens(Lex.tokens("\"" ++ pre ++ SCon{'\\',
-              SCon{Chr{uu},
-            rest}})), Parse.P{False{}, None{}, Nil{}})),
-            Parse.finish(Parse.run(M5.dens(Lex.finish(Lex.run(String.to_list("\"" ++ pre ++ SCon{'\\', SCon{Chr{uu},
-            rest}}), Lex.Lex{Lex.Idle{}, [], []}))), Parse.P{False{}, None{}, Nil{}})), None{}, Equal.cong(List<&2,
-            Lex.Tok>, Maybe<&2, V.Json>, zz => Parse.finish(Parse.run(zz, Parse.P{False{}, None{}, Nil{}})),
-            M5.dens(Lex.tokens("\"" ++ pre ++ SCon{'\\', SCon{Chr{uu}, rest}})),
-            M5.dens(Lex.finish(Lex.run(String.to_list("\"" ++ pre ++ SCon{'\\', SCon{Chr{uu}, rest}}),
-                Lex.Lex{Lex.Idle{},
-            [], []}))), M2.lexers_agree("\"" ++ pre ++ SCon{'\\', SCon{Chr{uu}, rest}}, h_s)),
-          M4.bad_none(M5.dens(Lex.finish(Lex.run(String.to_list("\"" ++ pre ++ SCon{'\\', SCon{Chr{uu}, rest}}),
-            Lex.Lex{Lex.Idle{}, [], []}))), Parse.P{False{}, None{}, Nil{}}, Equal.trans(Bool,
-            M4.has_bad(M5.dens(Lex.finish(Lex.run(String.to_list("\"" ++ pre ++ SCon{'\\', SCon{Chr{uu}, rest}}),
-            Lex.Lex{Lex.Idle{}, [], []})))), M4.has_bad(Lex.finish(Lex.run(String.to_list("\"" ++ pre ++ SCon{'\\',
-            SCon{Chr{uu}, rest}}), Lex.Lex{Lex.Idle{}, [], []}))), True{},
-            M4.hb_dens(Lex.finish(Lex.run(String.to_list("\"" ++ pre ++ SCon{'\\', SCon{Chr{uu}, rest}}),
-            Lex.Lex{Lex.Idle{}, [], []}))),
-          Equal.cong(List<&2, Lex.Tok>, Bool, zz => M4.has_bad(zz),
-            Lex.finish(Lex.run(String.to_list("\"" ++ pre ++ SCon{'\\', SCon{Chr{uu}, rest}}), Lex.Lex{Lex.Idle{}, [],
-            []})), [Lex.TBad{}], esc_bad_lex(pre, uu, rest, h_p, h_u, h_e))))))))
+      +txt = {"\"" ++ pre ++ SCon{'\\', SCon{Chr{uu}, rest}} : String}
+      M4.lex_none(txt, h_s, Equal.cong(List<&2, Lex.Tok>, Bool, zz => M4.has_bad(zz),
+        Lex.finish(Lex.run(String.to_list(txt), Lex.Lex{Lex.Idle{}, [], []})), [Lex.TBad{}], esc_bad_lex(pre, uu, rest,
+          h_p, h_u, h_e)))
 
 # the character lexer on a string with a \u escape
 law esc_u_lex:
@@ -217,76 +223,14 @@ law esc_u_lex:
     post}}] : List<&2, Lex.Tok>}
 
 def esc_u_lex(pre, aa, bb, cc, dd, post, h_p, h_h, h_n, h_q):
-  Equal.trans(List<&2, Lex.Tok>, Lex.finish(Lex.run(String.to_list("\"" ++ pre ++ SCon{'\\', SCon{'u', SCon{aa,
-    SCon{bb, SCon{cc, SCon{dd, post}}}}}} ++ "\""), Lex.Lex{Lex.Idle{}, [], []})),
-    Lex.finish(Lex.run(String.to_list(pre ++ SCon{'\\', SCon{'u', SCon{aa, SCon{bb, SCon{cc, SCon{dd,
-    post ++ "\""}}}}}}), Lex.Lex{Lex.Str{}, [], []})), [Lex.TStr{pre ++ SCon{Chr{D2.hex4(aa, bb, cc, dd)}, post}}],
-    Equal.cong(Lex.Lex, List<&2, Lex.Tok>, zz => Lex.finish(zz), Lex.run(String.to_list("\"" ++ pre ++ SCon{'\\',
-    SCon{'u', SCon{aa, SCon{bb, SCon{cc, SCon{dd, post}}}}}} ++ "\""), Lex.Lex{Lex.Idle{}, [], []}),
-    Lex.run(String.to_list(pre ++ SCon{'\\', SCon{'u', SCon{aa, SCon{bb, SCon{cc, SCon{dd, post ++ "\""}}}}}}),
-    Lex.Lex{Lex.Str{}, [], []}),
-    M8.seq("\"", pre ++ SCon{'\\', SCon{'u', SCon{aa, SCon{bb, SCon{cc, SCon{dd, post ++ "\""}}}}}}, Lex.Lex{Lex.Idle{},
-      [], []}, Lex.Lex{Lex.Str{}, [], []}, {==})),
-    Equal.trans(List<&2, Lex.Tok>, Lex.finish(Lex.run(String.to_list(pre ++ SCon{'\\', SCon{'u', SCon{aa, SCon{bb,
-      SCon{cc, SCon{dd, post ++ "\""}}}}}}), Lex.Lex{Lex.Str{}, [], []})), Lex.finish(Lex.run(String.to_list(SCon{'\\',
-      SCon{'u', SCon{aa, SCon{bb, SCon{cc, SCon{dd, post ++ "\""}}}}}}), Lex.Lex{Lex.Str{}, List.reverse.go(&2, Char,
-      String.to_list(pre), []), []})), [Lex.TStr{pre ++ SCon{Chr{D2.hex4(aa, bb, cc, dd)}, post}}],
-      Equal.cong(Lex.Lex, List<&2, Lex.Tok>, zz => Lex.finish(zz), Lex.run(String.to_list(pre ++ SCon{'\\', SCon{'u',
-      SCon{aa, SCon{bb, SCon{cc, SCon{dd, post ++ "\""}}}}}}), Lex.Lex{Lex.Str{}, [], []}),
-      Lex.run(String.to_list(SCon{'\\', SCon{'u', SCon{aa, SCon{bb, SCon{cc, SCon{dd, post ++ "\""}}}}}}),
-      Lex.Lex{Lex.Str{}, List.reverse.go(&2, Char, String.to_list(pre), []), []}),
-    M8.seq(pre, SCon{'\\', SCon{'u', SCon{aa, SCon{bb, SCon{cc, SCon{dd, post ++ "\""}}}}}}, Lex.Lex{Lex.Str{}, [], []},
-      Lex.Lex{Lex.Str{}, List.reverse.go(&2, Char, String.to_list(pre), []), []}, M8.lex_raw(String.to_list(pre), h_p,
-          [],
-      []))),
-    Equal.trans(List<&2, Lex.Tok>, Lex.finish(Lex.run(String.to_list(SCon{'\\', SCon{'u', SCon{aa, SCon{bb, SCon{cc,
-      SCon{dd, post ++ "\""}}}}}}), Lex.Lex{Lex.Str{}, List.reverse.go(&2, Char, String.to_list(pre), []), []})),
-      Lex.finish(Lex.run(String.to_list(post ++ "\""), Lex.Lex{Lex.Str{}, Chr{D2.hex4(aa, bb, cc,
-      dd)} <> List.reverse.go(&2, Char, String.to_list(pre), []), []})), [Lex.TStr{pre ++ SCon{Chr{D2.hex4(aa, bb,
-      cc, dd)}, post}}], Equal.cong(Lex.Lex, List<&2, Lex.Tok>, zz => Lex.finish(Lex.run(String.to_list(post ++ "\""),
-      zz)), Lex.feed(dd, Lex.feed(cc, Lex.feed(bb, Lex.feed(aa, Lex.Lex{Lex.Uni{3n, 0}, List.reverse.go(&2, Char,
-      String.to_list(pre), []), []})))),
-    Lex.Lex{Lex.Str{}, Chr{D2.hex4(aa, bb, cc, dd)} <> List.reverse.go(&2, Char, String.to_list(pre), []), []},
-      Equal.trans(Lex.Lex, Lex.feed(dd, Lex.feed(cc, Lex.feed(bb, Lex.feed(aa, Lex.Lex{Lex.Uni{3n, 0},
-      List.reverse.go(&2, Char, String.to_list(pre), []), []})))), Lex.unicode.end(D2.hex4(aa, bb, cc, dd),
-      List.reverse.go(&2, Char, String.to_list(pre), []), []), Lex.Lex{Lex.Str{}, Chr{D2.hex4(aa, bb, cc,
-      dd)} <> List.reverse.go(&2, Char, String.to_list(pre), []), []},
-    M3.u4_feed(aa, bb, cc, dd, List.reverse.go(&2, Char, String.to_list(pre), []), M3.and4_1(D2.hexd(aa), D2.hexd(bb),
-      D2.hexd(cc), D2.hexd(dd), h_h), M3.and4_2(D2.hexd(aa), D2.hexd(bb), D2.hexd(cc), D2.hexd(dd), h_h),
-      M3.and4_3(D2.hexd(aa), D2.hexd(bb), D2.hexd(cc), D2.hexd(dd), h_h), M3.and4_4(D2.hexd(aa), D2.hexd(bb),
-      D2.hexd(cc), D2.hexd(dd), h_h)),
-    Equal.cong(Lex.Sur, Lex.Lex, zz => Lex.unicode.end.go(D2.hex4(aa, bb, cc, dd), List.reverse.go(&2, Char,
-      String.to_list(pre), []), [], zz), Lex.unicode.sur(D2.hex4(aa, bb, cc, dd)), Lex.SOk{},
-      M3.sur_ok(D2.hex4(aa, bb, cc, dd), h_n)))),
-    Equal.trans(List<&2, Lex.Tok>, Lex.finish(Lex.run(String.to_list(post ++ "\""), Lex.Lex{Lex.Str{},
-      Chr{D2.hex4(aa, bb, cc, dd)} <> List.reverse.go(&2, Char, String.to_list(pre), []), []})),
-      Lex.finish(Lex.run(String.to_list("\""), Lex.Lex{Lex.Str{}, List.reverse.go(&2, Char, String.to_list(post),
-      Chr{D2.hex4(aa, bb, cc, dd)} <> List.reverse.go(&2, Char, String.to_list(pre), [])), []})),
-      [Lex.TStr{pre ++ SCon{Chr{D2.hex4(aa, bb, cc, dd)}, post}}], Equal.cong(Lex.Lex, List<&2, Lex.Tok>,
-      zz => Lex.finish(zz), Lex.run(String.to_list(post ++ "\""), Lex.Lex{Lex.Str{}, Chr{D2.hex4(aa, bb, cc,
-      dd)} <> List.reverse.go(&2, Char, String.to_list(pre), []), []}), Lex.run(String.to_list("\""),
-      Lex.Lex{Lex.Str{}, List.reverse.go(&2, Char, String.to_list(post), Chr{D2.hex4(aa, bb, cc,
-      dd)} <> List.reverse.go(&2, Char, String.to_list(pre), [])), []}),
-    M8.seq(post, "\"", Lex.Lex{Lex.Str{}, Chr{D2.hex4(aa, bb, cc, dd)} <> List.reverse.go(&2, Char, String.to_list(pre),
-      []), []}, Lex.Lex{Lex.Str{}, List.reverse.go(&2, Char, String.to_list(post), Chr{D2.hex4(aa, bb, cc,
-      dd)} <> List.reverse.go(&2, Char, String.to_list(pre), [])), []}, M8.lex_raw(String.to_list(post), h_q,
-      Chr{D2.hex4(aa, bb, cc, dd)} <> List.reverse.go(&2, Char, String.to_list(pre), []), []))),
-    Equal.cong(String, List<&2, Lex.Tok>, zz => [Lex.TStr{zz}], Lex.text(List.reverse.go(&2, Char,
-      String.to_list(post), Chr{D2.hex4(aa, bb, cc, dd)} <> List.reverse.go(&2, Char, String.to_list(pre), []))),
-      pre ++ SCon{Chr{D2.hex4(aa, bb, cc, dd)}, post}, esc_text(pre, Chr{D2.hex4(aa, bb, cc, dd)}, post))))))
+  piece_str(pre, D2.PU{aa, bb, cc, dd}, Chr{D2.hex4(aa, bb, cc, dd)}, {==}, post, SCon{'\\', SCon{'u', SCon{aa,
+    SCon{bb, SCon{cc, SCon{dd, post}}}}}} ++ "\"", {==}, h_p,
+    M3.pu_is(aa, bb, cc, dd, h_h, h_n), h_q)
 
 def Laws.esc_u(pre, aa, bb, cc, dd, post, h_p, h_h, h_n, h_q, h_s):
-  M8.one_str(Lex.tokens("\"" ++ pre ++ SCon{'\\', SCon{'u', SCon{aa, SCon{bb, SCon{cc, SCon{dd, post}}}}}} ++ "\""),
-    pre ++ SCon{Chr{D2.hex4(aa, bb, cc, dd)}, post}, Equal.trans(List<&2, Lex.Tok>,
-    M5.dens(Lex.tokens("\"" ++ pre ++ SCon{'\\', SCon{'u', SCon{aa, SCon{bb, SCon{cc, SCon{dd, post}}}}}} ++ "\"")),
-    M5.dens(Lex.finish(Lex.run(String.to_list("\"" ++ pre ++ SCon{'\\', SCon{'u', SCon{aa, SCon{bb, SCon{cc, SCon{dd,
-    post}}}}}} ++ "\""), Lex.Lex{Lex.Idle{}, [], []}))),
-    [Lex.TStr{pre ++ SCon{Chr{D2.hex4(aa, bb, cc, dd)}, post}}], M2.lexers_agree("\"" ++ pre ++ SCon{'\\', SCon{'u',
-      SCon{aa, SCon{bb, SCon{cc, SCon{dd, post}}}}}} ++ "\"", h_s),
-    Equal.cong(List<&2, Lex.Tok>, List<&2, Lex.Tok>, zz => M5.dens(zz),
-      Lex.finish(Lex.run(String.to_list("\"" ++ pre ++ SCon{'\\', SCon{'u', SCon{aa, SCon{bb, SCon{cc, SCon{dd,
-      post}}}}}} ++ "\""), Lex.Lex{Lex.Idle{}, [], []})), [Lex.TStr{pre ++ SCon{Chr{D2.hex4(aa, bb, cc, dd)}, post}}],
-      esc_u_lex(pre, aa, bb, cc, dd, post, h_p, h_h, h_n, h_q))))
+  str_parse("\"" ++ pre ++ SCon{'\\', SCon{'u', SCon{aa, SCon{bb, SCon{cc, SCon{dd, post}}}}}} ++ "\"",
+    pre ++ SCon{Chr{D2.hex4(aa, bb, cc, dd)}, post}, h_s,
+    esc_u_lex(pre, aa, bb, cc, dd, post, h_p, h_h, h_n, h_q))
 
 # the character lexer on a string with a surrogate pair
 law esc_pair_lex:
@@ -312,116 +256,16 @@ law esc_pair_lex:
     post}}] : List<&2, Lex.Tok>}
 
 def esc_pair_lex(pre, h1, h2, h3, h4, l1, l2, l3, l4, post, h_p, h_h, h_l, h_hi, h_lo, h_q):
-  Equal.trans(List<&2, Lex.Tok>, Lex.finish(Lex.run(String.to_list("\"" ++ pre ++ SCon{'\\', SCon{'u', SCon{h1,
-    SCon{h2, SCon{h3, SCon{h4, SCon{'\\', SCon{'u', SCon{l1, SCon{l2, SCon{l3, SCon{l4, post}}}}}}}}}}}} ++ "\""),
-    Lex.Lex{Lex.Idle{}, [], []})), Lex.finish(Lex.run(String.to_list(pre ++ SCon{'\\', SCon{'u', SCon{h1, SCon{h2,
-    SCon{h3, SCon{h4, SCon{'\\', SCon{'u', SCon{l1, SCon{l2, SCon{l3, SCon{l4, post ++ "\""}}}}}}}}}}}}),
-    Lex.Lex{Lex.Str{}, [], []})), [Lex.TStr{pre ++ SCon{Chr{D1.pair(D2.hex4(h1, h2, h3, h4), D2.hex4(l1, l2, l3,
-    l4))}, post}}], Equal.cong(Lex.Lex, List<&2, Lex.Tok>, zz => Lex.finish(zz),
-    Lex.run(String.to_list("\"" ++ pre ++ SCon{'\\', SCon{'u', SCon{h1, SCon{h2, SCon{h3, SCon{h4, SCon{'\\', SCon{'u',
-    SCon{l1, SCon{l2, SCon{l3, SCon{l4, post}}}}}}}}}}}} ++ "\""), Lex.Lex{Lex.Idle{}, [], []}),
-    Lex.run(String.to_list(pre ++ SCon{'\\', SCon{'u', SCon{h1, SCon{h2, SCon{h3, SCon{h4, SCon{'\\', SCon{'u',
-    SCon{l1, SCon{l2, SCon{l3, SCon{l4, post ++ "\""}}}}}}}}}}}}), Lex.Lex{Lex.Str{}, [], []}),
-    M8.seq("\"", pre ++ SCon{'\\', SCon{'u', SCon{h1, SCon{h2, SCon{h3, SCon{h4, SCon{'\\', SCon{'u', SCon{l1, SCon{l2,
-      SCon{l3, SCon{l4, post ++ "\""}}}}}}}}}}}}, Lex.Lex{Lex.Idle{}, [], []}, Lex.Lex{Lex.Str{}, [], []}, {==})),
-    Equal.trans(List<&2, Lex.Tok>, Lex.finish(Lex.run(String.to_list(pre ++ SCon{'\\', SCon{'u', SCon{h1, SCon{h2,
-      SCon{h3, SCon{h4, SCon{'\\', SCon{'u', SCon{l1, SCon{l2, SCon{l3, SCon{l4, post ++ "\""}}}}}}}}}}}}),
-      Lex.Lex{Lex.Str{}, [], []})), Lex.finish(Lex.run(String.to_list(SCon{'\\', SCon{'u', SCon{h1, SCon{h2, SCon{h3,
-      SCon{h4, SCon{'\\', SCon{'u', SCon{l1, SCon{l2, SCon{l3, SCon{l4, post ++ "\""}}}}}}}}}}}}), Lex.Lex{Lex.Str{},
-      List.reverse.go(&2, Char, String.to_list(pre), []), []})), [Lex.TStr{pre ++ SCon{Chr{D1.pair(D2.hex4(h1, h2,
-      h3, h4), D2.hex4(l1, l2, l3, l4))}, post}}], Equal.cong(Lex.Lex, List<&2, Lex.Tok>, zz => Lex.finish(zz),
-      Lex.run(String.to_list(pre ++ SCon{'\\', SCon{'u', SCon{h1, SCon{h2, SCon{h3, SCon{h4, SCon{'\\', SCon{'u',
-      SCon{l1, SCon{l2, SCon{l3, SCon{l4, post ++ "\""}}}}}}}}}}}}), Lex.Lex{Lex.Str{}, [], []}),
-      Lex.run(String.to_list(SCon{'\\', SCon{'u', SCon{h1, SCon{h2, SCon{h3, SCon{h4, SCon{'\\', SCon{'u', SCon{l1,
-      SCon{l2, SCon{l3, SCon{l4, post ++ "\""}}}}}}}}}}}}), Lex.Lex{Lex.Str{}, List.reverse.go(&2, Char,
-      String.to_list(pre), []), []}),
-    M8.seq(pre, SCon{'\\', SCon{'u', SCon{h1, SCon{h2, SCon{h3, SCon{h4, SCon{'\\', SCon{'u', SCon{l1, SCon{l2, SCon{l3,
-      SCon{l4, post ++ "\""}}}}}}}}}}}}, Lex.Lex{Lex.Str{}, [], []}, Lex.Lex{Lex.Str{}, List.reverse.go(&2, Char,
-      String.to_list(pre), []), []}, M8.lex_raw(String.to_list(pre), h_p, [], []))),
-    Equal.trans(List<&2, Lex.Tok>, Lex.finish(Lex.run(String.to_list(SCon{'\\', SCon{'u', SCon{h1, SCon{h2, SCon{h3,
-      SCon{h4, SCon{'\\', SCon{'u', SCon{l1, SCon{l2, SCon{l3, SCon{l4, post ++ "\""}}}}}}}}}}}}), Lex.Lex{Lex.Str{},
-      List.reverse.go(&2, Char, String.to_list(pre), []), []})), Lex.finish(Lex.run(String.to_list(post ++ "\""),
-      Lex.Lex{Lex.Str{}, Chr{D1.pair(D2.hex4(h1, h2, h3, h4), D2.hex4(l1, l2, l3, l4))} <> List.reverse.go(&2,
-      Char, String.to_list(pre), []), []})), [Lex.TStr{pre ++ SCon{Chr{D1.pair(D2.hex4(h1, h2, h3, h4),
-      D2.hex4(l1, l2, l3, l4))}, post}}], Equal.cong(Lex.Lex, List<&2, Lex.Tok>,
-      zz => Lex.finish(Lex.run(String.to_list(post ++ "\""), zz)), Lex.feed(l4, Lex.feed(l3, Lex.feed(l2, Lex.feed(l1,
-      Lex.feed('u', Lex.feed('\\', Lex.feed(h4, Lex.feed(h3, Lex.feed(h2, Lex.feed(h1, Lex.Lex{Lex.Uni{3n, 0},
-      List.reverse.go(&2, Char, String.to_list(pre), []), []})))))))))),
-    Lex.Lex{Lex.Str{}, Chr{D1.pair(D2.hex4(h1, h2, h3, h4), D2.hex4(l1, l2, l3, l4))} <> List.reverse.go(&2,
-      Char, String.to_list(pre), []), []}, Equal.trans(Lex.Lex, Lex.feed(l4, Lex.feed(l3, Lex.feed(l2, Lex.feed(l1,
-      Lex.feed('u', Lex.feed('\\', Lex.feed(h4, Lex.feed(h3, Lex.feed(h2, Lex.feed(h1, Lex.Lex{Lex.Uni{3n, 0},
-      List.reverse.go(&2, Char, String.to_list(pre), []), []})))))))))), Lex.feed(l4, Lex.feed(l3, Lex.feed(l2,
-      Lex.feed(l1, Lex.feed('u', Lex.feed('\\', Lex.Lex{Lex.Hi{D2.hex4(h1, h2, h3, h4)}, List.reverse.go(&2, Char,
-      String.to_list(pre), []), []})))))), Lex.Lex{Lex.Str{}, Chr{D1.pair(D2.hex4(h1, h2, h3, h4), D2.hex4(l1,
-      l2, l3, l4))} <> List.reverse.go(&2, Char, String.to_list(pre), []), []}, Equal.cong(Lex.Lex, Lex.Lex,
-      zz => Lex.feed(l4, Lex.feed(l3, Lex.feed(l2, Lex.feed(l1, Lex.feed('u', Lex.feed('\\', zz)))))),
-    Lex.feed(h4, Lex.feed(h3, Lex.feed(h2, Lex.feed(h1, Lex.Lex{Lex.Uni{3n, 0}, List.reverse.go(&2, Char,
-      String.to_list(pre), []), []})))), Lex.Lex{Lex.Hi{D2.hex4(h1, h2, h3, h4)}, List.reverse.go(&2, Char,
-      String.to_list(pre), []), []},
-    Equal.trans(Lex.Lex, Lex.feed(h4, Lex.feed(h3, Lex.feed(h2, Lex.feed(h1, Lex.Lex{Lex.Uni{3n, 0},
-      List.reverse.go(&2, Char, String.to_list(pre), []), []})))), Lex.unicode.end(D2.hex4(h1, h2, h3, h4),
-      List.reverse.go(&2, Char, String.to_list(pre), []), []), Lex.Lex{Lex.Hi{D2.hex4(h1, h2, h3, h4)},
-      List.reverse.go(&2, Char, String.to_list(pre), []), []}, M3.u4_feed(h1, h2, h3, h4, List.reverse.go(&2, Char,
-      String.to_list(pre), []), M3.and4_1(D2.hexd(h1), D2.hexd(h2), D2.hexd(h3), D2.hexd(h4), h_h),
-      M3.and4_2(D2.hexd(h1), D2.hexd(h2), D2.hexd(h3), D2.hexd(h4), h_h), M3.and4_3(D2.hexd(h1), D2.hexd(h2),
-      D2.hexd(h3), D2.hexd(h4), h_h), M3.and4_4(D2.hexd(h1), D2.hexd(h2), D2.hexd(h3), D2.hexd(h4), h_h)),
-      Equal.cong(Lex.Sur, Lex.Lex, zz => Lex.unicode.end.go(D2.hex4(h1, h2, h3, h4), List.reverse.go(&2, Char,
-        String.to_list(pre), []), [], zz), Lex.unicode.sur(D2.hex4(h1, h2, h3, h4)), Lex.SHi{}, M3.sur_hi(D2.hex4(h1,
-        h2, h3, h4), h_hi)))),
-    Equal.trans(Lex.Lex, Lex.feed(l4, Lex.feed(l3, Lex.feed(l2, Lex.feed(l1, Lex.feed('u', Lex.feed('\\',
-      Lex.Lex{Lex.Hi{D2.hex4(h1, h2, h3, h4)}, List.reverse.go(&2, Char, String.to_list(pre), []), []})))))),
-      Lex.feed(l4, Lex.feed(l3, Lex.feed(l2, Lex.feed(l1, Lex.Lex{Lex.Lo{3n, 0, D2.hex4(h1, h2, h3, h4)},
-      List.reverse.go(&2, Char, String.to_list(pre), []), []})))), Lex.Lex{Lex.Str{}, Chr{D1.pair(D2.hex4(h1, h2,
-      h3, h4), D2.hex4(l1, l2, l3, l4))} <> List.reverse.go(&2, Char, String.to_list(pre), []), []}, {==},
-    Equal.trans(Lex.Lex, Lex.feed(l4, Lex.feed(l3, Lex.feed(l2, Lex.feed(l1, Lex.Lex{Lex.Lo{3n, 0, D2.hex4(h1, h2,
-      h3, h4)}, List.reverse.go(&2, Char, String.to_list(pre), []), []})))), Lex.unicode.low.end(D2.hex4(l1, l2, l3,
-      l4), D2.hex4(h1, h2, h3, h4), List.reverse.go(&2, Char, String.to_list(pre), []), []), Lex.Lex{Lex.Str{},
-      Chr{D1.pair(D2.hex4(h1, h2, h3, h4), D2.hex4(l1, l2, l3, l4))} <> List.reverse.go(&2, Char,
-      String.to_list(pre), []), []}, M3.l4_feed(l1, l2, l3, l4, D2.hex4(h1, h2, h3, h4), List.reverse.go(&2, Char,
-      String.to_list(pre), []), M3.and4_1(D2.hexd(l1), D2.hexd(l2), D2.hexd(l3), D2.hexd(l4), h_l),
-      M3.and4_2(D2.hexd(l1), D2.hexd(l2), D2.hexd(l3), D2.hexd(l4), h_l), M3.and4_3(D2.hexd(l1), D2.hexd(l2),
-      D2.hexd(l3), D2.hexd(l4), h_l), M3.and4_4(D2.hexd(l1), D2.hexd(l2), D2.hexd(l3), D2.hexd(l4), h_l)),
-    Equal.cong(Lex.Sur, Lex.Lex, zz => Lex.unicode.low.end.go(D2.hex4(l1, l2, l3, l4), D2.hex4(h1, h2, h3, h4),
-      List.reverse.go(&2, Char, String.to_list(pre), []), [], zz), Lex.unicode.sur(D2.hex4(l1, l2, l3, l4)),
-      Lex.SLo{},
-    M3.sur_lo(D2.hex4(l1, l2, l3, l4), h_lo)))))),
-    Equal.trans(List<&2, Lex.Tok>, Lex.finish(Lex.run(String.to_list(post ++ "\""), Lex.Lex{Lex.Str{},
-      Chr{D1.pair(D2.hex4(h1, h2, h3, h4), D2.hex4(l1, l2, l3, l4))} <> List.reverse.go(&2, Char,
-      String.to_list(pre), []), []})), Lex.finish(Lex.run(String.to_list("\""), Lex.Lex{Lex.Str{}, List.reverse.go(&2,
-      Char, String.to_list(post), Chr{D1.pair(D2.hex4(h1, h2, h3, h4), D2.hex4(l1, l2, l3,
-      l4))} <> List.reverse.go(&2, Char, String.to_list(pre), [])), []})),
-      [Lex.TStr{pre ++ SCon{Chr{D1.pair(D2.hex4(h1, h2, h3, h4), D2.hex4(l1, l2, l3, l4))}, post}}],
-      Equal.cong(Lex.Lex, List<&2, Lex.Tok>, zz => Lex.finish(zz), Lex.run(String.to_list(post ++ "\""),
-      Lex.Lex{Lex.Str{}, Chr{D1.pair(D2.hex4(h1, h2, h3, h4), D2.hex4(l1, l2, l3, l4))} <> List.reverse.go(&2,
-      Char, String.to_list(pre), []), []}), Lex.run(String.to_list("\""), Lex.Lex{Lex.Str{}, List.reverse.go(&2, Char,
-      String.to_list(post), Chr{D1.pair(D2.hex4(h1, h2, h3, h4), D2.hex4(l1, l2, l3, l4))} <> List.reverse.go(&2,
-      Char, String.to_list(pre), [])), []}),
-    M8.seq(post, "\"", Lex.Lex{Lex.Str{}, Chr{D1.pair(D2.hex4(h1, h2, h3, h4), D2.hex4(l1, l2, l3,
-      l4))} <> List.reverse.go(&2, Char, String.to_list(pre), []), []}, Lex.Lex{Lex.Str{}, List.reverse.go(&2, Char,
-      String.to_list(post), Chr{D1.pair(D2.hex4(h1, h2, h3, h4), D2.hex4(l1, l2, l3, l4))} <> List.reverse.go(&2,
-      Char, String.to_list(pre), [])), []}, M8.lex_raw(String.to_list(post), h_q, Chr{D1.pair(D2.hex4(h1, h2, h3, h4),
-      D2.hex4(l1, l2, l3, l4))} <> List.reverse.go(&2, Char, String.to_list(pre), []), []))),
-    Equal.cong(String, List<&2, Lex.Tok>, zz => [Lex.TStr{zz}], Lex.text(List.reverse.go(&2, Char,
-      String.to_list(post), Chr{D1.pair(D2.hex4(h1, h2, h3, h4), D2.hex4(l1, l2, l3, l4))} <> List.reverse.go(&2,
-      Char, String.to_list(pre), []))), pre ++ SCon{Chr{D1.pair(D2.hex4(h1, h2, h3, h4), D2.hex4(l1, l2, l3,
-      l4))}, post}, esc_text(pre, Chr{D1.pair(D2.hex4(h1, h2, h3, h4), D2.hex4(l1, l2, l3, l4))}, post))))))
+  piece_str(pre, D2.PPair{h1, h2, h3, h4, l1, l2, l3, l4}, Chr{D1.pair(D2.hex4(h1, h2, h3, h4), D2.hex4(l1, l2, l3,
+    l4))}, {==}, post, SCon{'\\', SCon{'u', SCon{h1, SCon{h2, SCon{h3, SCon{h4, SCon{'\\', SCon{'u', SCon{l1, SCon{l2,
+    SCon{l3, SCon{l4, post}}}}}}}}}}}} ++ "\"", {==}, h_p,
+    M3.pp_is(h1, h2, h3, h4, l1, l2, l3, l4, h_h, h_l, h_hi, h_lo), h_q)
 
 def Laws.esc_pair(pre, h1, h2, h3, h4, l1, l2, l3, l4, post, h_p, h_h, h_l, h_hi, h_lo, h_q, h_s):
-  M8.one_str(Lex.tokens("\"" ++ pre ++ SCon{'\\', SCon{'u', SCon{h1, SCon{h2, SCon{h3, SCon{h4, SCon{'\\', SCon{'u',
-    SCon{l1, SCon{l2, SCon{l3, SCon{l4, post}}}}}}}}}}}} ++ "\""), pre ++ SCon{Chr{D1.pair(D2.hex4(h1, h2, h3, h4),
-    D2.hex4(l1, l2, l3, l4))}, post}, Equal.trans(List<&2, Lex.Tok>, M5.dens(Lex.tokens("\"" ++ pre ++ SCon{'\\',
-    SCon{'u', SCon{h1, SCon{h2, SCon{h3, SCon{h4, SCon{'\\', SCon{'u', SCon{l1, SCon{l2, SCon{l3, SCon{l4,
-    post}}}}}}}}}}}} ++ "\"")), M5.dens(Lex.finish(Lex.run(String.to_list("\"" ++ pre ++ SCon{'\\', SCon{'u', SCon{h1,
-    SCon{h2, SCon{h3, SCon{h4, SCon{'\\', SCon{'u', SCon{l1, SCon{l2, SCon{l3, SCon{l4, post}}}}}}}}}}}} ++ "\""),
-    Lex.Lex{Lex.Idle{}, [], []}))),
-    [Lex.TStr{pre ++ SCon{Chr{D1.pair(D2.hex4(h1, h2, h3, h4), D2.hex4(l1, l2, l3, l4))}, post}}],
-      M2.lexers_agree("\"" ++ pre ++ SCon{'\\', SCon{'u', SCon{h1, SCon{h2, SCon{h3, SCon{h4, SCon{'\\', SCon{'u',
-      SCon{l1, SCon{l2, SCon{l3, SCon{l4, post}}}}}}}}}}}} ++ "\"", h_s),
-    Equal.cong(List<&2, Lex.Tok>, List<&2, Lex.Tok>, zz => M5.dens(zz),
-      Lex.finish(Lex.run(String.to_list("\"" ++ pre ++ SCon{'\\', SCon{'u', SCon{h1, SCon{h2, SCon{h3, SCon{h4,
-      SCon{'\\', SCon{'u', SCon{l1, SCon{l2, SCon{l3, SCon{l4, post}}}}}}}}}}}} ++ "\""), Lex.Lex{Lex.Idle{}, [],
-      []})), [Lex.TStr{pre ++ SCon{Chr{D1.pair(D2.hex4(h1, h2, h3, h4), D2.hex4(l1, l2, l3, l4))}, post}}],
-      esc_pair_lex(pre, h1, h2, h3, h4, l1, l2, l3, l4, post, h_p, h_h, h_l, h_hi, h_lo, h_q))))
+  str_parse("\"" ++ pre ++ SCon{'\\', SCon{'u', SCon{h1, SCon{h2, SCon{h3, SCon{h4, SCon{'\\', SCon{'u', SCon{l1,
+    SCon{l2, SCon{l3, SCon{l4, post}}}}}}}}}}}} ++ "\"", pre ++ SCon{Chr{D1.pair(D2.hex4(h1, h2, h3, h4), D2.hex4(l1,
+    l2, l3, l4))}, post}, h_s,
+    esc_pair_lex(pre, h1, h2, h3, h4, l1, l2, l3, l4, post, h_p, h_h, h_l, h_hi, h_lo, h_q))
 
 # the rejecting lexer rejects whatever follows
 law rej_bad:
@@ -752,60 +596,42 @@ def Laws.esc_u_bad(pre, rest, h_p, h_x, h_s):
     pre_u(pre, rest, h_p)), uni_rej(String.to_list(rest), 3n, 0, List.reverse.go(&2, Char, String.to_list(pre), []),
     h_x)))
 
+# a string's characters, last first
+def rchars(ss: String) -> List<&2, Char>:
+  List.reverse.go(&2, Char, String.to_list(ss), [])
+
+# a \u escape after which the lexer rejects the rest does not parse
+def digits_bad(
+  +pre: String,
+  +aa: Char,
+  +bb: Char,
+  +cc: Char,
+  +dd: Char,
+  +rest: String,
+  +h_p: {D1.raw_ok(String.to_list(pre)) == True{} : Bool},
+  +h_h: {M3.quad(aa, bb, cc, dd) == True{} : Bool},
+  +key: Lex.Sur,
+  ek: {Lex.unicode.sur(D2.hex4(aa, bb, cc, dd)) == key : Lex.Sur},
+  hb: M4.rj(Lex.run(String.to_list(rest), Lex.unicode.end.go(D2.hex4(aa, bb, cc, dd), rchars(pre), [], key))),
+  h_s: {D1.short("\"" ++ pre ++ SCon{'\\', SCon{'u', SCon{aa, SCon{bb, SCon{cc, SCon{dd, rest}}}}}}) == True{} : Bool}
+) -> {Ezjson.parse("\"" ++ pre ++ SCon{'\\', SCon{'u', SCon{aa, SCon{bb, SCon{cc, SCon{dd,
+  rest}}}}}}) == None{} : Maybe<&2, V.Json>}:
+  +digits = {SCon{aa, SCon{bb, SCon{cc, SCon{dd, rest}}}} : String}
+  +txt = {"\"" ++ pre ++ SCon{'\\', SCon{'u', SCon{aa, SCon{bb, SCon{cc, SCon{dd, rest}}}}}} : String}
+  +b1 = {List.reverse.go(&2, Char, String.to_list(pre), []) : List<&2, Char>}
+  +from = {Lex.Lex{Lex.Idle{}, [], []} : Lex.Lex}
+  +in = {Lex.run(String.to_list(digits), Lex.Lex{Lex.Uni{3n, 0}, b1, []}) : Lex.Lex}
+  +end = {Lex.run(String.to_list(rest), Lex.unicode.end.go(D2.hex4(aa, bb, cc, dd), b1, [], key)) : Lex.Lex}
+  er = Equal.trans(Lex.Lex, Lex.run(String.to_list(txt), from), in, end, pre_u(pre, digits, h_p),
+    M9.uni_run(aa, bb, cc, dd, h_h, key, ek, rest, b1))
+  M4.lex_none(txt, h_s, Equal.trans(Bool, M4.has_bad(Lex.finish(Lex.run(String.to_list(txt), from))),
+    M4.has_bad(Lex.finish(end)), True{},
+    Equal.cong(Lex.Lex, Bool, zz => M4.has_bad(Lex.finish(zz)), Lex.run(String.to_list(txt), from), end, er), hb))
+
 def Laws.esc_lo_bad(pre, aa, bb, cc, dd, rest, h_p, h_h, h_lo, h_s):
-  M4.lex_none("\"" ++ pre ++ SCon{'\\', SCon{'u', SCon{aa, SCon{bb, SCon{cc, SCon{dd, rest}}}}}}, h_s, Equal.trans(Bool,
-    M4.has_bad(Lex.finish(Lex.run(String.to_list("\"" ++ pre ++ SCon{'\\', SCon{'u', SCon{aa, SCon{bb, SCon{cc, SCon{dd,
-    rest}}}}}}), Lex.Lex{Lex.Idle{}, [], []}))), M4.has_bad(Lex.finish(Lex.run(String.to_list(rest), Lex.feed(dd,
-    Lex.feed(cc, Lex.feed(bb, Lex.feed(aa, Lex.Lex{Lex.Uni{3n, 0}, List.reverse.go(&2, Char, String.to_list(pre), []),
-    []}))))))), True{}, Equal.cong(Lex.Lex, Bool, zz => M4.has_bad(Lex.finish(zz)),
-    Lex.run(String.to_list("\"" ++ pre ++ SCon{'\\', SCon{'u', SCon{aa, SCon{bb, SCon{cc, SCon{dd, rest}}}}}}),
-    Lex.Lex{Lex.Idle{}, [], []}), Lex.run(String.to_list(rest), Lex.feed(dd, Lex.feed(cc, Lex.feed(bb, Lex.feed(aa,
-    Lex.Lex{Lex.Uni{3n, 0}, List.reverse.go(&2, Char, String.to_list(pre), []), []}))))), pre_u(pre, SCon{aa, SCon{bb,
-    SCon{cc, SCon{dd, rest}}}}, h_p)), Equal.trans(Bool, M4.has_bad(Lex.finish(Lex.run(String.to_list(rest),
-        Lex.feed(dd,
-    Lex.feed(cc, Lex.feed(bb, Lex.feed(aa, Lex.Lex{Lex.Uni{3n, 0}, List.reverse.go(&2, Char, String.to_list(pre), []),
-    []}))))))), M4.has_bad(Lex.finish(Lex.run(String.to_list(rest), Lex.unicode.end.go(D2.hex4(aa, bb, cc, dd),
-    List.reverse.go(&2, Char, String.to_list(pre), []), [], Lex.unicode.sur(D2.hex4(aa, bb, cc, dd)))))), True{},
-    Equal.cong(Lex.Lex, Bool, zz => M4.has_bad(Lex.finish(Lex.run(String.to_list(rest), zz))), Lex.feed(dd, Lex.feed(cc,
-    Lex.feed(bb, Lex.feed(aa, Lex.Lex{Lex.Uni{3n, 0}, List.reverse.go(&2, Char, String.to_list(pre), []), []})))),
-    Lex.unicode.end(D2.hex4(aa, bb, cc, dd), List.reverse.go(&2, Char, String.to_list(pre), []), []), M3.u4_feed(aa, bb,
-    cc, dd, List.reverse.go(&2, Char, String.to_list(pre), []), M3.and4_1(D2.hexd(aa), D2.hexd(bb), D2.hexd(cc),
-    D2.hexd(dd), h_h), M3.and4_2(D2.hexd(aa), D2.hexd(bb), D2.hexd(cc), D2.hexd(dd), h_h), M3.and4_3(D2.hexd(aa),
-    D2.hexd(bb), D2.hexd(cc), D2.hexd(dd), h_h), M3.and4_4(D2.hexd(aa), D2.hexd(bb), D2.hexd(cc),
-    D2.hexd(dd), h_h))), Equal.trans(Bool, M4.has_bad(Lex.finish(Lex.run(String.to_list(rest),
-    Lex.unicode.end.go(D2.hex4(aa, bb, cc, dd), List.reverse.go(&2, Char, String.to_list(pre), []), [],
-    Lex.unicode.sur(D2.hex4(aa, bb, cc, dd)))))), M4.has_bad(Lex.finish(Lex.run(String.to_list(rest),
-    Lex.unicode.end.go(D2.hex4(aa, bb, cc, dd), List.reverse.go(&2, Char, String.to_list(pre), []), [],
-    Lex.SLo{})))), True{}, Equal.cong(Lex.Sur, Bool, zz => M4.has_bad(Lex.finish(Lex.run(String.to_list(rest),
-    Lex.unicode.end.go(D2.hex4(aa, bb, cc, dd), List.reverse.go(&2, Char, String.to_list(pre), []), [], zz)))),
-    Lex.unicode.sur(D2.hex4(aa, bb, cc, dd)), Lex.SLo{}, M3.sur_lo(D2.hex4(aa, bb, cc, dd), h_lo)),
-    rej_bad(String.to_list(rest))))))
+  digits_bad(pre, aa, bb, cc, dd, rest, h_p, h_h, Lex.SLo{}, M3.sur_lo(D2.hex4(aa, bb, cc, dd), h_lo),
+    rej_bad(String.to_list(rest)), h_s)
 
 def Laws.esc_hi_bad(pre, aa, bb, cc, dd, rest, h_p, h_h, h_hi, h_n, h_s):
-  M4.lex_none("\"" ++ pre ++ SCon{'\\', SCon{'u', SCon{aa, SCon{bb, SCon{cc, SCon{dd, rest}}}}}}, h_s, Equal.trans(Bool,
-    M4.has_bad(Lex.finish(Lex.run(String.to_list("\"" ++ pre ++ SCon{'\\', SCon{'u', SCon{aa, SCon{bb, SCon{cc, SCon{dd,
-    rest}}}}}}), Lex.Lex{Lex.Idle{}, [], []}))), M4.has_bad(Lex.finish(Lex.run(String.to_list(rest), Lex.feed(dd,
-    Lex.feed(cc, Lex.feed(bb, Lex.feed(aa, Lex.Lex{Lex.Uni{3n, 0}, List.reverse.go(&2, Char, String.to_list(pre), []),
-    []}))))))), True{}, Equal.cong(Lex.Lex, Bool, zz => M4.has_bad(Lex.finish(zz)),
-    Lex.run(String.to_list("\"" ++ pre ++ SCon{'\\', SCon{'u', SCon{aa, SCon{bb, SCon{cc, SCon{dd, rest}}}}}}),
-    Lex.Lex{Lex.Idle{}, [], []}), Lex.run(String.to_list(rest), Lex.feed(dd, Lex.feed(cc, Lex.feed(bb, Lex.feed(aa,
-    Lex.Lex{Lex.Uni{3n, 0}, List.reverse.go(&2, Char, String.to_list(pre), []), []}))))), pre_u(pre, SCon{aa, SCon{bb,
-    SCon{cc, SCon{dd, rest}}}}, h_p)), Equal.trans(Bool, M4.has_bad(Lex.finish(Lex.run(String.to_list(rest),
-        Lex.feed(dd,
-    Lex.feed(cc, Lex.feed(bb, Lex.feed(aa, Lex.Lex{Lex.Uni{3n, 0}, List.reverse.go(&2, Char, String.to_list(pre), []),
-    []}))))))), M4.has_bad(Lex.finish(Lex.run(String.to_list(rest), Lex.unicode.end.go(D2.hex4(aa, bb, cc, dd),
-    List.reverse.go(&2, Char, String.to_list(pre), []), [], Lex.unicode.sur(D2.hex4(aa, bb, cc, dd)))))), True{},
-    Equal.cong(Lex.Lex, Bool, zz => M4.has_bad(Lex.finish(Lex.run(String.to_list(rest), zz))), Lex.feed(dd, Lex.feed(cc,
-    Lex.feed(bb, Lex.feed(aa, Lex.Lex{Lex.Uni{3n, 0}, List.reverse.go(&2, Char, String.to_list(pre), []), []})))),
-    Lex.unicode.end(D2.hex4(aa, bb, cc, dd), List.reverse.go(&2, Char, String.to_list(pre), []), []), M3.u4_feed(aa, bb,
-    cc, dd, List.reverse.go(&2, Char, String.to_list(pre), []), M3.and4_1(D2.hexd(aa), D2.hexd(bb), D2.hexd(cc),
-    D2.hexd(dd), h_h), M3.and4_2(D2.hexd(aa), D2.hexd(bb), D2.hexd(cc), D2.hexd(dd), h_h), M3.and4_3(D2.hexd(aa),
-    D2.hexd(bb), D2.hexd(cc), D2.hexd(dd), h_h), M3.and4_4(D2.hexd(aa), D2.hexd(bb), D2.hexd(cc),
-    D2.hexd(dd), h_h))), Equal.trans(Bool, M4.has_bad(Lex.finish(Lex.run(String.to_list(rest),
-    Lex.unicode.end.go(D2.hex4(aa, bb, cc, dd), List.reverse.go(&2, Char, String.to_list(pre), []), [],
-    Lex.unicode.sur(D2.hex4(aa, bb, cc, dd)))))), M4.has_bad(Lex.finish(Lex.run(String.to_list(rest),
-    Lex.unicode.end.go(D2.hex4(aa, bb, cc, dd), List.reverse.go(&2, Char, String.to_list(pre), []), [],
-    Lex.SHi{})))), True{}, Equal.cong(Lex.Sur, Bool, zz => M4.has_bad(Lex.finish(Lex.run(String.to_list(rest),
-    Lex.unicode.end.go(D2.hex4(aa, bb, cc, dd), List.reverse.go(&2, Char, String.to_list(pre), []), [], zz)))),
-    Lex.unicode.sur(D2.hex4(aa, bb, cc, dd)), Lex.SHi{}, M3.sur_hi(D2.hex4(aa, bb, cc, dd), h_hi)),
-    hi_rej(String.to_list(rest), D2.hex4(aa, bb, cc, dd), List.reverse.go(&2, Char, String.to_list(pre), []), h_n)))))
+  digits_bad(pre, aa, bb, cc, dd, rest, h_p, h_h, Lex.SHi{}, M3.sur_hi(D2.hex4(aa, bb, cc, dd), h_hi),
+    hi_rej(String.to_list(rest), D2.hex4(aa, bb, cc, dd), List.reverse.go(&2, Char, String.to_list(pre), []), h_n), h_s)
