@@ -103,6 +103,18 @@ def arr.go(items: List<&2, Json>, acc: Json) -> Json:
 def arr(items: List<&2, Json>) -> Json:
   JArr{reverse(arr.go(items, JNil{}), JNil{})}
 
+# a list's elements as array cells, each as `one` writes it, reversed onto `acc`
+def arr_of.go(~A: Data, ~one: A -> Json, xs: List<&2, A>, acc: Json) -> Json:
+  match xs:
+    case Nil{}:
+      acc
+    case Con{h, t}:
+      arr_of.go(~A, ~one, t, JCons{one(h), acc})
+
+# an array from a list, each element as `one` writes it
+def arr_of(~A: Data, ~one: A -> Json, xs: List<&2, A>) -> Json:
+  JArr{reverse(arr_of.go(~A, ~one, xs, JNil{}), JNil{})}
+
 # a list's pairs as object cells, reversed onto `acc`
 def obj.go(pairs: List<&1, String & Json>, acc: Json) -> Json:
   match pairs:
@@ -463,6 +475,45 @@ def items(val: Json) -> List<&2, Json>:
       List.reverse(&2, Json, items.go(cells, []))
     case _:
       []
+
+# an element read, put on the ones before it; none when it or one of them did
+# not read
+def as_list.add(-A: Data, got: Maybe<&2, A>, acc: Maybe<&2, List<&2, A>>) -> Maybe<&2, List<&2, A>>:
+  match got acc:
+    case Some{x} Some{xs}:
+      Some{x <> xs}
+    case _ _:
+      None{}
+
+# the elements of a chain of array cells as `one` reads them, reversed onto `acc`
+def as_list.go(
+  ~A: Data,
+  ~one: Json -> Maybe<&2, A>,
+  cells: Json,
+  acc: Maybe<&2, List<&2, A>>
+) -> Maybe<&2, List<&2, A>>:
+  match cells:
+    case JCons{hd, tl}:
+      as_list.go(~A, ~one, tl, as_list.add(A, one(hd), acc))
+    case _:
+      acc
+
+# the elements read, in their own order
+def as_list.turn(-A: Data, got: Maybe<&2, List<&2, A>>) -> Maybe<&2, List<&2, A>>:
+  match got:
+    case Some{xs}:
+      Some{List.reverse(&2, A, xs)}
+    case None{}:
+      None{}
+
+# an array's elements as `one` reads them, in order; none when the value is not
+# an array, or when `one` reads an element as none
+def as_list(~A: Data, ~one: Json -> Maybe<&2, A>, val: Json) -> Maybe<&2, List<&2, A>>:
+  match val:
+    case JArr{cells}:
+      as_list.turn(A, as_list.go(~A, ~one, cells, Some{[]}))
+    case _:
+      None{}
 
 # whether a value is an array
 def is_arr(val: Json) -> Bool:

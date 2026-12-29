@@ -51,6 +51,11 @@ def obj(pairs: List<&1, String & Value.Json>) -> Value.Json:
 def arr(items: List<&2, Value.Json>) -> Value.Json:
   Value.arr(items)
 
+# an array from a list, each element as `one` writes it: `arr_of(~String, ~str,
+# names)` is an array of strings
+def arr_of(~A: Data, ~one: A -> Value.Json, items: List<&2, A>) -> Value.Json:
+  Value.arr_of(~A, ~one, items)
+
 # an object's value at a key; JNull when it is not an object or has no such
 # key
 def get(val: Value.Json, key: String) -> Value.Json:
@@ -73,6 +78,12 @@ def len(val: Value.Json) -> U32:
 # walk of the array, where a loop over `at` walks it again for every index
 def items(val: Value.Json) -> List<&2, Value.Json>:
   Value.items(val)
+
+# an array's elements as `one` reads them, in order; none when the value is not
+# an array, or when `one` reads any element as none: `as_list(~String, ~as_str,
+# val)` is an array of strings and nothing else
+def as_list(~A: Data, ~one: Value.Json -> Maybe<&2, A>, val: Value.Json) -> Maybe<&2, List<&2, A>>:
+  Value.as_list(~A, ~one, val)
 
 # whether a value is an array
 def is_arr(val: Value.Json) -> Bool:

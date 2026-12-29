@@ -75,6 +75,12 @@ array's elements in order in one walk (a loop over `at` walks the array again
 for every index), and gives `[]` for anything that is not an array. `is_arr`
 and `is_obj` tell whether a value is an array or an object.
 
+`arr_of` and `as_list` are `arr` and `items` for a list of your own type. Each
+takes the function for one element: `arr_of(~String, ~Ezjson.str, names)` is an
+array of strings, and `as_list(~String, ~Ezjson.as_str, val)` reads one back.
+`as_list` is none when the value is not an array or when any element does not
+read, so nothing is dropped in silence.
+
 `num.fixed(s, n)` writes a number's text with exactly `n` decimals, as
 Python's `'%.Nf'` does, but rounding half to even on the decimal digits
 rather than through a binary float: `num.fixed("2.675", 2n)` is
@@ -99,16 +105,10 @@ the text is not a JSON number or its exponent does not fit a U32.
 import ezjson@1.7.0.0/main.bend as Ezjson
 import ezjson@1.7.0.0/src/value.bend as Value
 
-def names.go(users: List<&2, Value.Json>) -> List<&2, Maybe<&2, String>>:
-  match users:
-    case Nil{}:
-      []
-    case uu <> rest:
-      Ezjson.as_str(Ezjson.get(uu, "name")) <> names.go(rest)
-
-# the name of every user in doc's "users" array, in order
-def names(doc: Value.Json) -> List<&2, Maybe<&2, String>>:
-  names.go(Ezjson.items(Ezjson.get(doc, "users")))
+# the name of every user in doc's "users" array, in order; none when it is not
+# an array, or a user has no name
+def names(doc: Value.Json) -> Maybe<&2, List<&2, String>>:
+  Ezjson.as_list(~String, ~(user => Ezjson.as_str(Ezjson.get(user, "name"))), Ezjson.get(doc, "users"))
 ```
 <!-- x-release-please-end -->
 
