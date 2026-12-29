@@ -2,7 +2,9 @@
 # `bend PROOF.bend` prints exactly `ALL PROOFS CHECK` as its first line.
 import Base
 import ./LAWS.bend as Laws
+import ./proofs/ArrOfWritesEachElement.bend as PArrOfWritesEachElement
 import ./proofs/AsF32ReadsFiniteFloats.bend as PAsF32ReadsFiniteFloats
+import ./proofs/AsListReadsEveryElement.bend as PAsListReadsEveryElement
 import ./proofs/AsU32ReadsPlainDigits.bend as PAsU32ReadsPlainDigits
 import ./proofs/AtIndexesArrays.bend as PAtIndexesArrays
 import ./proofs/BareWordsAreLiteralsOrNumbers.bend as PBareWordsAreLiteralsOrNumbers

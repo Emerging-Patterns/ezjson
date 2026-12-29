@@ -29,7 +29,9 @@
 # guarantees by the requirement IDs of docs/SPEC.md, the table these files
 # replaced.
 import Base
+import ./laws/ArrOfWritesEachElement.bend as ArrOfWritesEachElement
 import ./laws/AsF32ReadsFiniteFloats.bend as AsF32ReadsFiniteFloats
+import ./laws/AsListReadsEveryElement.bend as AsListReadsEveryElement
 import ./laws/AsU32ReadsPlainDigits.bend as AsU32ReadsPlainDigits
 import ./laws/AtIndexesArrays.bend as AtIndexesArrays
 import ./laws/BareWordsAreLiteralsOrNumbers.bend as BareWordsAreLiteralsOrNumbers
