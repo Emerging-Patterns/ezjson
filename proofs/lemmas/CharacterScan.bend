@@ -658,6 +658,87 @@ def p_ch(ch, h_nw, aa, yy, hy):
       ch), fin_stepc(yy, Lex.classify(ch), ch, h_nw)),
     Equal.cong(Sc, Sc, zz => sc.fin(sc.stepc(zz, Lex.classify(ch), ch)), sc.fin(yy), aa, hy))
 
+# a class equal to one that is no word character is none either
+def p_nw(
+  +c1: Lex.Class,
+  +c2: Lex.Class,
+  ec: {c1 == c2 : Lex.Class},
+  h_nw: {is_oth(c1) == False{} : Bool}
+) -> {is_oth(c2) == False{} : Bool}:
+  %ec : {is_oth(_) == False{} : Bool}
+  h_nw
+
+# p_ch for a character whose class is known
+def p_cls(
+  +ch: Char,
+  +cls: Lex.Class,
+  ec: {cls == Lex.classify(ch) : Lex.Class},
+  h_nw: {is_oth(cls) == False{} : Bool},
+  +aa: Sc,
+  +yy: Sc,
+  hy: {sc.fin(yy) == aa : Sc}
+) -> {sc.fin(sc.run(SCon{ch, ""}, yy)) == sc.fin(sc.stepc(aa, cls, ch)) : Sc}:
+  +ce = {ec : {cls == Lex.classify(ch) : Lex.Class}}
+  %Equal.sym(Lex.Class, cls, Lex.classify(ch), ce) :
+    {sc.fin(sc.run(SCon{ch, ""}, yy)) == sc.fin(sc.stepc(aa, _, ch)) : Sc}
+  p_ch(ch, p_nw(cls, Lex.classify(ch), ce, h_nw), aa, yy, hy)
+
+# p_ch for a quotation mark
+def p_quote(
+  +aa: Sc,
+  +yy: Sc,
+  hy: {sc.fin(yy) == aa : Sc}
+) -> {sc.fin(sc.run("\"", yy)) == sc.fin(sc.stepc(aa, Lex.CQuote{}, '"')) : Sc}:
+  p_cls('"', Lex.CQuote{}, {==}, {==}, aa, yy, hy)
+
+# p_ch for an opening bracket
+def p_oarr(
+  +aa: Sc,
+  +yy: Sc,
+  hy: {sc.fin(yy) == aa : Sc}
+) -> {sc.fin(sc.run("[", yy)) == sc.fin(sc.stepc(aa, Lex.CPunct{Lex.TOpenArr{}}, '[')) : Sc}:
+  p_cls('[', Lex.CPunct{Lex.TOpenArr{}}, {==}, {==}, aa, yy, hy)
+
+# p_ch for a closing bracket
+def p_carr(
+  +aa: Sc,
+  +yy: Sc,
+  hy: {sc.fin(yy) == aa : Sc}
+) -> {sc.fin(sc.run("]", yy)) == sc.fin(sc.stepc(aa, Lex.CPunct{Lex.TCloseArr{}}, ']')) : Sc}:
+  p_cls(']', Lex.CPunct{Lex.TCloseArr{}}, {==}, {==}, aa, yy, hy)
+
+# p_ch for an opening brace
+def p_oobj(
+  +aa: Sc,
+  +yy: Sc,
+  hy: {sc.fin(yy) == aa : Sc}
+) -> {sc.fin(sc.run("{", yy)) == sc.fin(sc.stepc(aa, Lex.CPunct{Lex.TOpenObj{}}, '{')) : Sc}:
+  p_cls('{', Lex.CPunct{Lex.TOpenObj{}}, {==}, {==}, aa, yy, hy)
+
+# p_ch for a closing brace
+def p_cobj(
+  +aa: Sc,
+  +yy: Sc,
+  hy: {sc.fin(yy) == aa : Sc}
+) -> {sc.fin(sc.run("}", yy)) == sc.fin(sc.stepc(aa, Lex.CPunct{Lex.TCloseObj{}}, '}')) : Sc}:
+  p_cls('}', Lex.CPunct{Lex.TCloseObj{}}, {==}, {==}, aa, yy, hy)
+
+# p_ch for a colon
+def p_colon(
+  +aa: Sc,
+  +yy: Sc,
+  hy: {sc.fin(yy) == aa : Sc}
+) -> {sc.fin(sc.run(":", yy)) == sc.fin(sc.stepc(aa, Lex.CPunct{Lex.TColon{}}, ':')) : Sc}:
+  p_cls(':', Lex.CPunct{Lex.TColon{}}, {==}, {==}, aa, yy, hy)
+
+# p_ch for a comma
+def p_comma(
+  +aa: Sc,
+  +yy: Sc,
+  hy: {sc.fin(yy) == aa : Sc}
+) -> {sc.fin(sc.run(",", yy)) == sc.fin(sc.stepc(aa, Lex.CPunct{Lex.TComma{}}, ',')) : Sc}:
+  p_cls(',', Lex.CPunct{Lex.TComma{}}, {==}, {==}, aa, yy, hy)
+
 # a whitespace character's class
 law ws_cls:
   for +ch: Char
@@ -1058,6 +1139,164 @@ law hex_step:
 def hex_step(ch, rest, h, dd):
   in_step(ch, rest, hex_ne(ch, 34, h, {==}), hex_ne(ch, 92, h, {==}), dd)
 
+# whether four characters are hex digits, as an escape's check says it
+def quad(+aa: Char, +bb: Char, +cc: Char, +dd: Char) -> Bool:
+  Bool.and(D2.hexd(aa), Bool.and(D2.hexd(bb), Bool.and(D2.hexd(cc), D2.hexd(dd))))
+
+# the first of them is one
+def quad_1(
+  +aa: Char,
+  +bb: Char,
+  +cc: Char,
+  +dd: Char,
+  h: {quad(aa, bb, cc, dd) == True{} : Bool}
+) -> {D2.hexd(aa) == True{} : Bool}:
+  and4_1(D2.hexd(aa), D2.hexd(bb), D2.hexd(cc), D2.hexd(dd), h)
+
+# the second of them is one
+def quad_2(
+  +aa: Char,
+  +bb: Char,
+  +cc: Char,
+  +dd: Char,
+  h: {quad(aa, bb, cc, dd) == True{} : Bool}
+) -> {D2.hexd(bb) == True{} : Bool}:
+  and4_2(D2.hexd(aa), D2.hexd(bb), D2.hexd(cc), D2.hexd(dd), h)
+
+# the third of them is one
+def quad_3(
+  +aa: Char,
+  +bb: Char,
+  +cc: Char,
+  +dd: Char,
+  h: {quad(aa, bb, cc, dd) == True{} : Bool}
+) -> {D2.hexd(cc) == True{} : Bool}:
+  and4_3(D2.hexd(aa), D2.hexd(bb), D2.hexd(cc), D2.hexd(dd), h)
+
+# the fourth of them is one
+def quad_4(
+  +aa: Char,
+  +bb: Char,
+  +cc: Char,
+  +dd: Char,
+  h: {quad(aa, bb, cc, dd) == True{} : Bool}
+) -> {D2.hexd(dd) == True{} : Bool}:
+  and4_4(D2.hexd(aa), D2.hexd(bb), D2.hexd(cc), D2.hexd(dd), h)
+
+# what the check of a \u escape says
+def pu_ok(
+  +aa: Char,
+  +bb: Char,
+  +cc: Char,
+  +dd: Char,
+  h: {D2.piece.ok(D2.PU{aa, bb, cc, dd}) == True{} : Bool}
+) -> {Bool.and(quad(aa, bb, cc, dd), D2.non_sur(D2.hex4(aa, bb, cc, dd))) == True{} : Bool}:
+  h
+
+# whether two code points are a high and a low surrogate
+def surs(+hi: U32, +lo: U32) -> Bool:
+  Bool.and(D2.in_hi(hi), D2.lo_sur(lo))
+
+# what the check of a surrogate pair's two escapes says
+def pp_ok(
+  +h1: Char,
+  +h2: Char,
+  +h3: Char,
+  +h4: Char,
+  +l1: Char,
+  +l2: Char,
+  +l3: Char,
+  +l4: Char,
+  h: {D2.piece.ok(D2.PPair{h1, h2, h3, h4, l1, l2, l3, l4}) == True{} : Bool}
+) -> {Bool.and(quad(h1, h2, h3, h4), Bool.and(quad(l1, l2, l3, l4),
+  surs(D2.hex4(h1, h2, h3, h4), D2.hex4(l1, l2, l3, l4)))) == True{} : Bool}:
+  h
+
+# four hex digits, each known to be one
+def quad_is(
+  +aa: Char,
+  +bb: Char,
+  +cc: Char,
+  +dd: Char,
+  ha: {D2.hexd(aa) == True{} : Bool},
+  hb: {D2.hexd(bb) == True{} : Bool},
+  hc: {D2.hexd(cc) == True{} : Bool},
+  hd: {D2.hexd(dd) == True{} : Bool}
+) -> {quad(aa, bb, cc, dd) == True{} : Bool}:
+  +xa = {D2.hexd(aa) : Bool}
+  +xb = {D2.hexd(bb) : Bool}
+  +xc = {D2.hexd(cc) : Bool}
+  +xd = {D2.hexd(dd) : Bool}
+  M3.and2(xa, Bool.and(xb, Bool.and(xc, xd)), ha,
+    M3.and2(xb, Bool.and(xc, xd), hb, M3.and2(xc, xd, hc, hd)))
+
+# four hex digits that spell a character are a well spelled \u escape
+def pu_is(
+  +aa: Char,
+  +bb: Char,
+  +cc: Char,
+  +dd: Char,
+  h_q: {quad(aa, bb, cc, dd) == True{} : Bool},
+  h_n: {D2.non_sur(D2.hex4(aa, bb, cc, dd)) == True{} : Bool}
+) -> {D2.piece.ok(D2.PU{aa, bb, cc, dd}) == True{} : Bool}:
+  M3.and2(quad(aa, bb, cc, dd), D2.non_sur(D2.hex4(aa, bb, cc, dd)), h_q, h_n)
+
+# two times four that spell a high and a low surrogate are a well spelled pair
+def pp_is(
+  +h1: Char,
+  +h2: Char,
+  +h3: Char,
+  +h4: Char,
+  +l1: Char,
+  +l2: Char,
+  +l3: Char,
+  +l4: Char,
+  h_h: {quad(h1, h2, h3, h4) == True{} : Bool},
+  h_l: {quad(l1, l2, l3, l4) == True{} : Bool},
+  h_hi: {D2.in_hi(D2.hex4(h1, h2, h3, h4)) == True{} : Bool},
+  h_lo: {D2.lo_sur(D2.hex4(l1, l2, l3, l4)) == True{} : Bool}
+) -> {D2.piece.ok(D2.PPair{h1, h2, h3, h4, l1, l2, l3, l4}) == True{} : Bool}:
+  +hi = {D2.in_hi(D2.hex4(h1, h2, h3, h4)) : Bool}
+  +lo = {D2.lo_sur(D2.hex4(l1, l2, l3, l4)) : Bool}
+  +low = {quad(l1, l2, l3, l4) : Bool}
+  M3.and2(quad(h1, h2, h3, h4), Bool.and(low, Bool.and(hi, lo)), h_h,
+    M3.and2(low, Bool.and(hi, lo), h_l, M3.and2(hi, lo, h_hi, h_lo)))
+
+# four hex digits, read in a string, leave the scan in it
+def quad_in(
+  +aa: Char,
+  +bb: Char,
+  +cc: Char,
+  +ee: Char,
+  +rest: String,
+  +h: {quad(aa, bb, cc, ee) == True{} : Bool},
+  +dd: Nat
+) -> {sc.run(SCon{aa, SCon{bb, SCon{cc, SCon{ee, rest}}}}, SIn{dd}) == sc.run(rest, SIn{dd}) : Sc}:
+  +r1 = {SCon{ee, rest} : String}
+  +r2 = {SCon{cc, r1} : String}
+  +r3 = {SCon{bb, r2} : String}
+  +out = {sc.run(rest, SIn{dd}) : Sc}
+  Equal.trans(Sc, sc.run(SCon{aa, r3}, SIn{dd}), sc.run(r3, SIn{dd}), out,
+    hex_step(aa, r3, quad_1(aa, bb, cc, ee, h), dd),
+    Equal.trans(Sc, sc.run(r3, SIn{dd}), sc.run(r2, SIn{dd}), out, hex_step(bb, r2, quad_2(aa, bb, cc, ee, h), dd),
+      Equal.trans(Sc, sc.run(r2, SIn{dd}), sc.run(r1, SIn{dd}), out,
+        hex_step(cc, r1, quad_3(aa, bb, cc, ee, h), dd), hex_step(ee, rest, quad_4(aa, bb, cc, ee, h), dd))))
+
+# so does the \u in front of them
+def esc_u_in(+rest: String, +dd: Nat) -> {sc.run(SCon{'\\', SCon{'u', rest}}, SIn{dd}) == sc.run(rest, SIn{dd}) : Sc}:
+  {==}
+
+# a \u escape leaves the scan in the string if what follows the \u does
+def text_in(
+  +pc: D2.Piece,
+  +rest: String,
+  et: {SCon{'\\', SCon{'u', rest}} == D2.piece.text(pc) : String},
+  +dd: Nat,
+  er: {sc.run(rest, SIn{dd}) == SIn{dd} : Sc}
+) -> {sc.run(D2.piece.text(pc), SIn{dd}) == SIn{dd} : Sc}:
+  %et : {sc.run(_, SIn{dd}) == SIn{dd} : Sc}
+  Equal.trans(Sc, sc.run(SCon{'\\', SCon{'u', rest}}, SIn{dd}), sc.run(rest, SIn{dd}), SIn{dd}, esc_u_in(rest, dd), er)
+
 # a piece of a string, read in a string, leaves the scan in it
 law pc_in:
   for +pc: D2.Piece
@@ -1075,87 +1314,22 @@ def pc_in(pc, h, dd):
     case D2.PEsc{_ch}:
       {==}
     case D2.PU{+a1, +a2, +a3, +a4}:
-      Equal.trans(Sc, sc.run(SCon{a1, SCon{a2, SCon{a3, SCon{a4, ""}}}}, SIn{dd}), sc.run(SCon{a2, SCon{a3, SCon{a4,
-        ""}}}, SIn{dd}), sc.run("", SIn{dd}), hex_step(a1, SCon{a2, SCon{a3, SCon{a4, ""}}}, M3.and_left(D2.hexd(a1),
-        Bool.and(D2.hexd(a2), Bool.and(D2.hexd(a3), D2.hexd(a4))), M3.and_left(Bool.and(D2.hexd(a1),
-        Bool.and(D2.hexd(a2), Bool.and(D2.hexd(a3), D2.hexd(a4)))), D2.non_sur(D2.hex4(a1, a2, a3, a4)), h)),
-        dd), Equal.trans(Sc, sc.run(SCon{a2, SCon{a3, SCon{a4, ""}}}, SIn{dd}), sc.run(SCon{a3, SCon{a4, ""}},
-        SIn{dd}), sc.run("", SIn{dd}), hex_step(a2, SCon{a3, SCon{a4, ""}}, M3.and_left(D2.hexd(a2),
-        Bool.and(D2.hexd(a3), D2.hexd(a4)), M3.and_right(D2.hexd(a1), Bool.and(D2.hexd(a2),
-        Bool.and(D2.hexd(a3), D2.hexd(a4))), M3.and_left(Bool.and(D2.hexd(a1), Bool.and(D2.hexd(a2),
-        Bool.and(D2.hexd(a3), D2.hexd(a4)))), D2.non_sur(D2.hex4(a1, a2, a3, a4)), h))), dd), Equal.trans(Sc,
-        sc.run(SCon{a3, SCon{a4, ""}}, SIn{dd}), sc.run(SCon{a4, ""}, SIn{dd}), sc.run("", SIn{dd}), hex_step(a3,
-        SCon{a4, ""}, M3.and_left(D2.hexd(a3), D2.hexd(a4), M3.and_right(D2.hexd(a2), Bool.and(D2.hexd(a3),
-        D2.hexd(a4)), M3.and_right(D2.hexd(a1), Bool.and(D2.hexd(a2), Bool.and(D2.hexd(a3), D2.hexd(a4))),
-        M3.and_left(Bool.and(D2.hexd(a1), Bool.and(D2.hexd(a2), Bool.and(D2.hexd(a3), D2.hexd(a4)))),
-        D2.non_sur(D2.hex4(a1, a2, a3, a4)), h)))), dd), hex_step(a4, "", M3.and_right(D2.hexd(a3), D2.hexd(a4),
-        M3.and_right(D2.hexd(a2), Bool.and(D2.hexd(a3), D2.hexd(a4)), M3.and_right(D2.hexd(a1),
-        Bool.and(D2.hexd(a2), Bool.and(D2.hexd(a3), D2.hexd(a4))), M3.and_left(Bool.and(D2.hexd(a1),
-        Bool.and(D2.hexd(a2), Bool.and(D2.hexd(a3), D2.hexd(a4)))), D2.non_sur(D2.hex4(a1, a2, a3, a4)),
-        h)))), dd))))
+      +text = {SCon{a1, SCon{a2, SCon{a3, SCon{a4, ""}}}} : String}
+      text_in(D2.PU{a1, a2, a3, a4}, text, {==}, dd, quad_in(a1, a2, a3, a4, "", M3.and_left(quad(a1, a2, a3, a4),
+          D2.non_sur(D2.hex4(a1, a2, a3, a4)), pu_ok(a1, a2, a3, a4, h)), dd))
     case D2.PPair{+a1, +a2, +a3, +a4, +a5, +a6, +a7, +a8}:
-      Equal.trans(Sc, sc.run(SCon{a1, SCon{a2, SCon{a3, SCon{a4, SCon{'\\', SCon{'u', SCon{a5, SCon{a6, SCon{a7,
-        SCon{a8, ""}}}}}}}}}}, SIn{dd}), sc.run(SCon{a2, SCon{a3, SCon{a4, SCon{'\\', SCon{'u', SCon{a5, SCon{a6,
-        SCon{a7, SCon{a8, ""}}}}}}}}}, SIn{dd}), sc.run("", SIn{dd}), hex_step(a1, SCon{a2, SCon{a3, SCon{a4,
-        SCon{'\\', SCon{'u', SCon{a5, SCon{a6, SCon{a7, SCon{a8, ""}}}}}}}}}, M3.and_left(D2.hexd(a1),
-        Bool.and(D2.hexd(a2), Bool.and(D2.hexd(a3), D2.hexd(a4))), M3.and_left(Bool.and(D2.hexd(a1),
-        Bool.and(D2.hexd(a2), Bool.and(D2.hexd(a3), D2.hexd(a4)))), Bool.and(Bool.and(D2.hexd(a5),
-        Bool.and(D2.hexd(a6), Bool.and(D2.hexd(a7), D2.hexd(a8)))), Bool.and(D2.in_hi(D2.hex4(a1, a2, a3,
-        a4)), D2.lo_sur(D2.hex4(a5, a6, a7, a8)))), h)), dd), Equal.trans(Sc, sc.run(SCon{a2, SCon{a3, SCon{a4,
-        SCon{'\\', SCon{'u', SCon{a5, SCon{a6, SCon{a7, SCon{a8, ""}}}}}}}}}, SIn{dd}), sc.run(SCon{a3, SCon{a4,
-        SCon{'\\', SCon{'u', SCon{a5, SCon{a6, SCon{a7, SCon{a8, ""}}}}}}}}, SIn{dd}), sc.run("", SIn{dd}),
-        hex_step(a2, SCon{a3, SCon{a4, SCon{'\\', SCon{'u', SCon{a5, SCon{a6, SCon{a7, SCon{a8, ""}}}}}}}},
-        M3.and_left(D2.hexd(a2), Bool.and(D2.hexd(a3), D2.hexd(a4)), M3.and_right(D2.hexd(a1),
-        Bool.and(D2.hexd(a2), Bool.and(D2.hexd(a3), D2.hexd(a4))), M3.and_left(Bool.and(D2.hexd(a1),
-        Bool.and(D2.hexd(a2), Bool.and(D2.hexd(a3), D2.hexd(a4)))), Bool.and(Bool.and(D2.hexd(a5),
-        Bool.and(D2.hexd(a6), Bool.and(D2.hexd(a7), D2.hexd(a8)))), Bool.and(D2.in_hi(D2.hex4(a1, a2, a3,
-        a4)), D2.lo_sur(D2.hex4(a5, a6, a7, a8)))), h))), dd), Equal.trans(Sc, sc.run(SCon{a3, SCon{a4, SCon{'\\',
-        SCon{'u', SCon{a5, SCon{a6, SCon{a7, SCon{a8, ""}}}}}}}}, SIn{dd}), sc.run(SCon{a4, SCon{'\\', SCon{'u',
-        SCon{a5, SCon{a6, SCon{a7, SCon{a8, ""}}}}}}}, SIn{dd}), sc.run("", SIn{dd}), hex_step(a3, SCon{a4, SCon{'\\',
-        SCon{'u', SCon{a5, SCon{a6, SCon{a7, SCon{a8, ""}}}}}}}, M3.and_left(D2.hexd(a3), D2.hexd(a4),
-        M3.and_right(D2.hexd(a2), Bool.and(D2.hexd(a3), D2.hexd(a4)), M3.and_right(D2.hexd(a1),
-        Bool.and(D2.hexd(a2), Bool.and(D2.hexd(a3), D2.hexd(a4))), M3.and_left(Bool.and(D2.hexd(a1),
-        Bool.and(D2.hexd(a2), Bool.and(D2.hexd(a3), D2.hexd(a4)))), Bool.and(Bool.and(D2.hexd(a5),
-        Bool.and(D2.hexd(a6), Bool.and(D2.hexd(a7), D2.hexd(a8)))), Bool.and(D2.in_hi(D2.hex4(a1, a2, a3,
-        a4)), D2.lo_sur(D2.hex4(a5, a6, a7, a8)))), h)))), dd), Equal.trans(Sc, sc.run(SCon{a4, SCon{'\\',
-        SCon{'u', SCon{a5, SCon{a6, SCon{a7, SCon{a8, ""}}}}}}}, SIn{dd}), sc.run(SCon{a5, SCon{a6, SCon{a7, SCon{a8,
-        ""}}}}, SIn{dd}), sc.run("", SIn{dd}), hex_step(a4, SCon{'\\', SCon{'u', SCon{a5, SCon{a6, SCon{a7, SCon{a8,
-        ""}}}}}}, M3.and_right(D2.hexd(a3), D2.hexd(a4), M3.and_right(D2.hexd(a2), Bool.and(D2.hexd(a3),
-        D2.hexd(a4)), M3.and_right(D2.hexd(a1), Bool.and(D2.hexd(a2), Bool.and(D2.hexd(a3), D2.hexd(a4))),
-        M3.and_left(Bool.and(D2.hexd(a1), Bool.and(D2.hexd(a2), Bool.and(D2.hexd(a3), D2.hexd(a4)))),
-        Bool.and(Bool.and(D2.hexd(a5), Bool.and(D2.hexd(a6), Bool.and(D2.hexd(a7), D2.hexd(a8)))),
-        Bool.and(D2.in_hi(D2.hex4(a1, a2, a3, a4)), D2.lo_sur(D2.hex4(a5, a6, a7, a8)))), h)))), dd),
-        Equal.trans(Sc, sc.run(SCon{a5, SCon{a6, SCon{a7, SCon{a8, ""}}}}, SIn{dd}), sc.run(SCon{a6, SCon{a7, SCon{a8,
-        ""}}}, SIn{dd}), sc.run("", SIn{dd}), hex_step(a5, SCon{a6, SCon{a7, SCon{a8, ""}}}, M3.and_left(D2.hexd(a5),
-        Bool.and(D2.hexd(a6), Bool.and(D2.hexd(a7), D2.hexd(a8))), M3.and_left(Bool.and(D2.hexd(a5),
-        Bool.and(D2.hexd(a6), Bool.and(D2.hexd(a7), D2.hexd(a8)))), Bool.and(D2.in_hi(D2.hex4(a1, a2, a3,
-        a4)), D2.lo_sur(D2.hex4(a5, a6, a7, a8))), M3.and_right(Bool.and(D2.hexd(a1), Bool.and(D2.hexd(a2),
-        Bool.and(D2.hexd(a3), D2.hexd(a4)))), Bool.and(Bool.and(D2.hexd(a5), Bool.and(D2.hexd(a6),
-        Bool.and(D2.hexd(a7), D2.hexd(a8)))), Bool.and(D2.in_hi(D2.hex4(a1, a2, a3, a4)),
-        D2.lo_sur(D2.hex4(a5, a6, a7, a8)))), h))), dd), Equal.trans(Sc, sc.run(SCon{a6, SCon{a7, SCon{a8, ""}}},
-        SIn{dd}), sc.run(SCon{a7, SCon{a8, ""}}, SIn{dd}), sc.run("", SIn{dd}), hex_step(a6, SCon{a7, SCon{a8, ""}},
-        M3.and_left(D2.hexd(a6), Bool.and(D2.hexd(a7), D2.hexd(a8)), M3.and_right(D2.hexd(a5),
-        Bool.and(D2.hexd(a6), Bool.and(D2.hexd(a7), D2.hexd(a8))), M3.and_left(Bool.and(D2.hexd(a5),
-        Bool.and(D2.hexd(a6), Bool.and(D2.hexd(a7), D2.hexd(a8)))), Bool.and(D2.in_hi(D2.hex4(a1, a2, a3,
-        a4)), D2.lo_sur(D2.hex4(a5, a6, a7, a8))), M3.and_right(Bool.and(D2.hexd(a1), Bool.and(D2.hexd(a2),
-        Bool.and(D2.hexd(a3), D2.hexd(a4)))), Bool.and(Bool.and(D2.hexd(a5), Bool.and(D2.hexd(a6),
-        Bool.and(D2.hexd(a7), D2.hexd(a8)))), Bool.and(D2.in_hi(D2.hex4(a1, a2, a3, a4)),
-        D2.lo_sur(D2.hex4(a5, a6, a7, a8)))), h)))), dd), Equal.trans(Sc, sc.run(SCon{a7, SCon{a8, ""}}, SIn{dd}),
-        sc.run(SCon{a8, ""}, SIn{dd}), sc.run("", SIn{dd}), hex_step(a7, SCon{a8, ""}, M3.and_left(D2.hexd(a7),
-        D2.hexd(a8), M3.and_right(D2.hexd(a6), Bool.and(D2.hexd(a7), D2.hexd(a8)), M3.and_right(D2.hexd(a5),
-        Bool.and(D2.hexd(a6), Bool.and(D2.hexd(a7), D2.hexd(a8))), M3.and_left(Bool.and(D2.hexd(a5),
-        Bool.and(D2.hexd(a6), Bool.and(D2.hexd(a7), D2.hexd(a8)))), Bool.and(D2.in_hi(D2.hex4(a1, a2, a3,
-        a4)), D2.lo_sur(D2.hex4(a5, a6, a7, a8))), M3.and_right(Bool.and(D2.hexd(a1), Bool.and(D2.hexd(a2),
-        Bool.and(D2.hexd(a3), D2.hexd(a4)))), Bool.and(Bool.and(D2.hexd(a5), Bool.and(D2.hexd(a6),
-        Bool.and(D2.hexd(a7), D2.hexd(a8)))), Bool.and(D2.in_hi(D2.hex4(a1, a2, a3, a4)),
-        D2.lo_sur(D2.hex4(a5, a6, a7, a8)))), h))))), dd), hex_step(a8, "", M3.and_right(D2.hexd(a7), D2.hexd(a8),
-        M3.and_right(D2.hexd(a6), Bool.and(D2.hexd(a7), D2.hexd(a8)), M3.and_right(D2.hexd(a5),
-        Bool.and(D2.hexd(a6), Bool.and(D2.hexd(a7), D2.hexd(a8))), M3.and_left(Bool.and(D2.hexd(a5),
-        Bool.and(D2.hexd(a6), Bool.and(D2.hexd(a7), D2.hexd(a8)))), Bool.and(D2.in_hi(D2.hex4(a1, a2, a3,
-        a4)), D2.lo_sur(D2.hex4(a5, a6, a7, a8))), M3.and_right(Bool.and(D2.hexd(a1), Bool.and(D2.hexd(a2),
-        Bool.and(D2.hexd(a3), D2.hexd(a4)))), Bool.and(Bool.and(D2.hexd(a5), Bool.and(D2.hexd(a6),
-        Bool.and(D2.hexd(a7), D2.hexd(a8)))), Bool.and(D2.in_hi(D2.hex4(a1, a2, a3, a4)),
-        D2.lo_sur(D2.hex4(a5, a6, a7, a8)))), h))))), dd))))))))
+      +low = {SCon{a5, SCon{a6, SCon{a7, SCon{a8, ""}}}} : String}
+      +rest = {SCon{'\\', SCon{'u', low}} : String}
+      +text = {SCon{a1, SCon{a2, SCon{a3, SCon{a4, rest}}}} : String}
+      +q1 = {quad(a1, a2, a3, a4) : Bool}
+      +q2 = {quad(a5, a6, a7, a8) : Bool}
+      +ss = {surs(D2.hex4(a1, a2, a3, a4), D2.hex4(a5, a6, a7, a8)) : Bool}
+      +hp = {pp_ok(a1, a2, a3, a4, a5, a6, a7, a8, h) : {Bool.and(q1, Bool.and(q2, ss)) == True{} : Bool}}
+      text_in(D2.PPair{a1, a2, a3, a4, a5, a6, a7, a8}, text, {==}, dd,
+        Equal.trans(Sc, sc.run(text, SIn{dd}), sc.run(rest, SIn{dd}), SIn{dd},
+          quad_in(a1, a2, a3, a4, rest, M3.and_left(q1, Bool.and(q2, ss), hp), dd),
+          Equal.trans(Sc, sc.run(rest, SIn{dd}), sc.run(low, SIn{dd}), SIn{dd}, esc_u_in(low, dd),
+            quad_in(a5, a6, a7, a8, "", M3.and_left(q2, ss, M3.and_right(q1, Bool.and(q2, ss), hp)), dd))))
 
 # a string's pieces, read in a string, leave the scan in it
 law sp_in:
@@ -1190,6 +1364,140 @@ def p_sp(ps, h, dd, yy, hy):
     sc.run(D2.spell(ps), SIn{dd}), SIn{dd}, Equal.cong(Sc, Sc, zz => sc.run(D2.spell(ps), zz), yy, SIn{dd},
     fin_ex_i(yy, dd, hy)), sp_in(ps, h, dd)))
 
+# a quotation mark where a value may come starts a string
+def at_quote(
+  +lt: Lt,
+  +h_lt: {notval(lt) == True{} : Bool},
+  +dd: Nat,
+  +yy: Sc,
+  hy: {sc.fin(yy) == SOut{lt, dd} : Sc}
+) -> {sc.fin(sc.run("\"", yy)) == SIn{dd} : Sc}:
+  Equal.trans(Sc, sc.fin(sc.run("\"", yy)), sc.fin(sc.quote(lt, dd)), SIn{dd}, p_quote(SOut{lt, dd}, yy, hy),
+    Equal.cong(Sc, Sc, zz => sc.fin(zz), sc.quote(lt, dd), SIn{dd}, quote_ok(lt, dd, h_lt)))
+
+# a quotation mark in a string ends it
+def end_quote(
+  +dd: Nat,
+  +yy: Sc,
+  hy: {sc.fin(yy) == SIn{dd} : Sc}
+) -> {sc.fin(sc.run("\"", yy)) == SOut{LVal{}, dd} : Sc}:
+  p_quote(SIn{dd}, yy, hy)
+
+# an opening bracket where a value may come starts an array
+def at_arr(
+  +lt: Lt,
+  +h_lt: {notval(lt) == True{} : Bool},
+  +dd: Nat,
+  +yy: Sc,
+  hy: {sc.fin(yy) == SOut{lt, dd} : Sc}
+) -> {sc.fin(sc.run("[", yy)) == SOut{LOp{}, 1n+dd} : Sc}:
+  Equal.trans(Sc, sc.fin(sc.run("[", yy)), sc.fin(sc.open(lt, dd)), SOut{LOp{}, 1n+dd}, p_oarr(SOut{lt, dd}, yy, hy),
+    Equal.cong(Sc, Sc, zz => sc.fin(zz), sc.open(lt, dd), SOut{LOp{}, 1n+dd}, open_ok(lt, dd, h_lt)))
+
+# an opening brace where a value may come starts an object
+def at_obj(
+  +lt: Lt,
+  +h_lt: {notval(lt) == True{} : Bool},
+  +dd: Nat,
+  +yy: Sc,
+  hy: {sc.fin(yy) == SOut{lt, dd} : Sc}
+) -> {sc.fin(sc.run("{", yy)) == SOut{LOp{}, 1n+dd} : Sc}:
+  Equal.trans(Sc, sc.fin(sc.run("{", yy)), sc.fin(sc.open(lt, dd)), SOut{LOp{}, 1n+dd}, p_oobj(SOut{lt, dd}, yy, hy),
+    Equal.cong(Sc, Sc, zz => sc.fin(zz), sc.open(lt, dd), SOut{LOp{}, 1n+dd}, open_ok(lt, dd, h_lt)))
+
+# a comma after a value starts the next cell
+def at_comma(
+  +dd: Nat,
+  +yy: Sc,
+  hy: {sc.fin(yy) == SOut{LVal{}, dd} : Sc}
+) -> {sc.fin(sc.run(",", yy)) == SOut{LSt{}, dd} : Sc}:
+  p_comma(SOut{LVal{}, dd}, yy, hy)
+
+# a colon after a key starts the member's value
+def at_colon(
+  +dd: Nat,
+  +yy: Sc,
+  hy: {sc.fin(yy) == SOut{LVal{}, dd} : Sc}
+) -> {sc.fin(sc.run(":", yy)) == SOut{LSt{}, dd} : Sc}:
+  p_colon(SOut{LVal{}, dd}, yy, hy)
+
+# how the scan goes on through a text, from where it stands to where it ends
+def Goes(text: String, +from: Sc, +to: Sc) -> Type:
+  @yy: Sc -> {sc.fin(yy) == from : Sc} -> {sc.fin(sc.run(text, yy)) == to : Sc}
+
+# a value between whitespace, and what follows it
+def cell_in(
+  +w0: String,
+  +vv: D2.Gv,
+  +w1: String,
+  +rest: String,
+  +h0: {D1.all_ws(w0) == True{} : Bool},
+  +h1: {D1.all_ws(w1) == True{} : Bool},
+  +lt: Lt,
+  +dd: Nat,
+  +to: Sc,
+  h_vv: Goes(D2.g.text(vv), SOut{lt, dd}, SOut{LVal{}, dd}),
+  h_rest: Goes(rest, SOut{LVal{}, dd}, to),
+  +yy: Sc,
+  +hy: {sc.fin(yy) == SOut{lt, dd} : Sc}
+) -> {sc.fin(sc.run(w0 ++ D2.g.text(vv) ++ w1 ++ rest, yy)) == to : Sc}:
+  tr(w0, D2.g.text(vv) ++ w1 ++ rest, yy, SOut{lt, dd}, to, p_ws(w0, h0, lt, dd, yy, hy),
+    +y1 => e1 => tr(D2.g.text(vv), w1 ++ rest, y1, SOut{LVal{}, dd}, to, h_vv(y1, e1),
+      +y2 => +e2 => tr(w1, rest, y2, SOut{LVal{}, dd}, to, p_ws(w1, h1, LVal{}, dd, y2, e2), h_rest)))
+
+# a key between whitespace and its colon, and what follows them
+def key_in(
+  +w0: String,
+  +ps: List<&2, D2.Piece>,
+  +w1: String,
+  +rest: String,
+  +h0: {D1.all_ws(w0) == True{} : Bool},
+  +hp: {D2.spell_ok(ps) == True{} : Bool},
+  +h1: {D1.all_ws(w1) == True{} : Bool},
+  +lt: Lt,
+  +h_lt: {notval(lt) == True{} : Bool},
+  +dd: Nat,
+  +to: Sc,
+  h_rest: Goes(rest, SOut{LSt{}, dd}, to),
+  +yy: Sc,
+  +hy: {sc.fin(yy) == SOut{lt, dd} : Sc}
+) -> {sc.fin(sc.run(w0 ++ "\"" ++ D2.spell(ps) ++ "\"" ++ w1 ++ ":" ++ rest, yy)) == to : Sc}:
+  +r1 = {":" ++ rest : String}
+  +r2 = {w1 ++ r1 : String}
+  +r3 = {"\"" ++ r2 : String}
+  +r4 = {D2.spell(ps) ++ r3 : String}
+  +val = {SOut{LVal{}, dd} : Sc}
+  tr(w0, "\"" ++ r4, yy, SOut{lt, dd}, to, p_ws(w0, h0, lt, dd, yy, hy),
+    +y1 => e1 => tr("\"", r4, y1, SIn{dd}, to, at_quote(lt, h_lt, dd, y1, e1),
+      +y2 => +e2 => tr(D2.spell(ps), r3, y2, SIn{dd}, to, p_sp(ps, hp, dd, y2, e2),
+        +y3 => e3 => tr("\"", r2, y3, val, to, end_quote(dd, y3, e3),
+          +y4 => +e4 => tr(w1, r1, y4, val, to, p_ws(w1, h1, LVal{}, dd, y4, e4),
+            +y5 => e5 => tr(":", rest, y5, SOut{LSt{}, dd}, to, at_colon(dd, y5, e5), h_rest))))))
+
+# the scan of a derivation that may not stand where it is
+def g1_no(
+  +gg: D2.Gv,
+  +dd: Nat,
+  +yy: Sc,
+  h: {False{} == True{} : Bool}
+) -> {sc.fin(sc.run(D2.g.text(gg), yy)) == SOut{LVal{}, dd} : Sc}:
+  M3.no({sc.fin(sc.run(D2.g.text(gg), yy)) == SOut{LVal{}, dd} : Sc}, h)
+
+# a list of cells starts after a value
+def at_val(
+  +lt: Lt,
+  +dd: Nat,
+  h_lt: {Bool.not(notval(lt)) == True{} : Bool},
+  +yy: Sc,
+  hy: {sc.fin(yy) == SOut{lt, dd} : Sc}
+) -> {sc.fin(yy) == SOut{LVal{}, dd} : Sc}:
+  %lv_eq(lt, h_lt) : {sc.fin(yy) == SOut{_, dd} : Sc}
+  hy
+
+# the check of a member after its colon
+def member_ok(+w0: String, vv: D2.Gv, +w1: String, rr: D2.Gv) -> Bool:
+  Bool.and(D1.all_ws(w0), Bool.and(D2.g.ok(vv, D2.GKVal{}), Bool.and(D1.all_ws(w1), D2.g.ok(rr, D2.GKObj{}))))
+
 # a derivation's text, read from where it may start, ends where a value
 # ends: at the depth it started, a value just read
 law g1:
@@ -1210,246 +1518,126 @@ def g1(gg, kk, h_ok, lt, dd, h_lt, yy, hy):
         case D2.GKVal{}:
           g1_word(a1, h_ok, lt, dd, h_lt, yy, hy)
         case D2.GKArr{}:
-          M3.no({sc.fin(sc.run(D2.g.text(D2.GWord{a1}), yy)) == SOut{LVal{}, dd} : Sc}, h_ok)
+          g1_no(D2.GWord{a1}, dd, yy, h_ok)
         case D2.GKObj{}:
-          M3.no({sc.fin(sc.run(D2.g.text(D2.GWord{a1}), yy)) == SOut{LVal{}, dd} : Sc}, h_ok)
+          g1_no(D2.GWord{a1}, dd, yy, h_ok)
     case D2.GStr{+a1}:
       match kk:
         case D2.GKVal{}:
-          tr("\"", D2.spell(a1) ++ "\"", yy, SIn{dd}, SOut{LVal{}, dd}, Equal.trans(Sc, sc.fin(sc.run("\"", yy)),
-            sc.fin(sc.quote(lt, dd)), SIn{dd}, p_ch('"', {==}, SOut{lt, dd}, yy, hy), Equal.cong(Sc, Sc,
-            zz => sc.fin(zz), sc.quote(lt, dd), SIn{dd}, quote_ok(lt, dd, h_lt))), +y0 => e0 => tr(D2.spell(a1),
-            "\"", y0, SIn{dd}, SOut{LVal{}, dd}, p_sp(a1, h_ok, dd, y0, e0), +y1 => e1 => p_ch('"', {==}, SIn{dd}, y1,
-            e1)))
+          tr("\"", D2.spell(a1) ++ "\"", yy, SIn{dd}, SOut{LVal{}, dd}, at_quote(lt, h_lt, dd, yy, hy),
+            +y0 => +e0 => tr(D2.spell(a1), "\"", y0, SIn{dd}, SOut{LVal{}, dd}, p_sp(a1, h_ok, dd, y0, e0),
+              +y1 => e1 => end_quote(dd, y1, e1)))
         case D2.GKArr{}:
-          M3.no({sc.fin(sc.run(D2.g.text(D2.GStr{a1}), yy)) == SOut{LVal{}, dd} : Sc}, h_ok)
+          g1_no(D2.GStr{a1}, dd, yy, h_ok)
         case D2.GKObj{}:
-          M3.no({sc.fin(sc.run(D2.g.text(D2.GStr{a1}), yy)) == SOut{LVal{}, dd} : Sc}, h_ok)
+          g1_no(D2.GStr{a1}, dd, yy, h_ok)
     case D2.GArr0{+a1}:
       match kk:
         case D2.GKVal{}:
-          tr("[", a1 ++ "]", yy, SOut{LOp{}, 1n+dd}, SOut{LVal{}, dd}, Equal.trans(Sc, sc.fin(sc.run(SCon{'[', ""},
-            yy)), sc.fin(sc.open(lt, dd)), SOut{LOp{}, 1n+dd}, p_ch('[', {==}, SOut{lt, dd}, yy, hy), Equal.cong(Sc,
-            Sc, zz => sc.fin(zz), sc.open(lt, dd), SOut{LOp{}, 1n+dd}, open_ok(lt, dd, h_lt))), +y0 => e0 => tr(a1,
-            "]", y0, SOut{LOp{}, 1n+dd}, SOut{LVal{}, dd}, p_ws(a1, h_ok, LOp{}, 1n+dd, y0, e0), +y1 => e1 => p_ch(']',
-            {==}, SOut{LOp{}, 1n+dd}, y1, e1)))
+          tr("[", a1 ++ "]", yy, SOut{LOp{}, 1n+dd}, SOut{LVal{}, dd}, at_arr(lt, h_lt, dd, yy, hy),
+            +y0 => +e0 => tr(a1, "]", y0, SOut{LOp{}, 1n+dd}, SOut{LVal{}, dd}, p_ws(a1, h_ok, LOp{}, 1n+dd, y0, e0),
+              +y1 => e1 => p_carr(SOut{LOp{}, 1n+dd}, y1, e1)))
         case D2.GKArr{}:
-          M3.no({sc.fin(sc.run(D2.g.text(D2.GArr0{a1}), yy)) == SOut{LVal{}, dd} : Sc}, h_ok)
+          g1_no(D2.GArr0{a1}, dd, yy, h_ok)
         case D2.GKObj{}:
-          M3.no({sc.fin(sc.run(D2.g.text(D2.GArr0{a1}), yy)) == SOut{LVal{}, dd} : Sc}, h_ok)
+          g1_no(D2.GArr0{a1}, dd, yy, h_ok)
     case D2.GArr{+a1, +a2, +a3, +a4}:
       match kk:
         case D2.GKVal{}:
+          +h1 = and4_1(D1.all_ws(a1), D2.g.ok(a2, D2.GKVal{}), D1.all_ws(a3), D2.g.ok(a4, D2.GKArr{}), h_ok)
+          +h2 = and4_2(D1.all_ws(a1), D2.g.ok(a2, D2.GKVal{}), D1.all_ws(a3), D2.g.ok(a4, D2.GKArr{}), h_ok)
+          +h3 = and4_3(D1.all_ws(a1), D2.g.ok(a2, D2.GKVal{}), D1.all_ws(a3), D2.g.ok(a4, D2.GKArr{}), h_ok)
+          +h4 = and4_4(D1.all_ws(a1), D2.g.ok(a2, D2.GKVal{}), D1.all_ws(a3), D2.g.ok(a4, D2.GKArr{}), h_ok)
           tr("[", a1 ++ D2.g.text(a2) ++ a3 ++ D2.g.text(a4) ++ "]", yy, SOut{LOp{}, 1n+dd}, SOut{LVal{}, dd},
-            Equal.trans(Sc, sc.fin(sc.run(SCon{'[', ""}, yy)), sc.fin(sc.open(lt, dd)), SOut{LOp{}, 1n+dd}, p_ch('[',
-            {==}, SOut{lt, dd}, yy, hy), Equal.cong(Sc, Sc, zz => sc.fin(zz), sc.open(lt, dd), SOut{LOp{}, 1n+dd},
-            open_ok(lt, dd, h_lt))), +y0 => e0 => tr(a1, D2.g.text(a2) ++ a3 ++ D2.g.text(a4) ++ "]", y0,
-            SOut{LOp{}, 1n+dd}, SOut{LVal{}, dd}, p_ws(a1, M3.and_left(D1.all_ws(a1), Bool.and(D2.g.ok(a2,
-            D2.GKVal{}), Bool.and(D1.all_ws(a3), D2.g.ok(a4, D2.GKArr{}))), h_ok), LOp{}, 1n+dd, y0, e0),
-            +y1 => e1 => tr(D2.g.text(a2), a3 ++ D2.g.text(a4) ++ "]", y1, SOut{LVal{}, 1n+dd}, SOut{LVal{}, dd},
-            g1(a2, D2.GKVal{}, M3.and_left(D2.g.ok(a2, D2.GKVal{}), Bool.and(D1.all_ws(a3), D2.g.ok(a4,
-            D2.GKArr{})), M3.and_right(D1.all_ws(a1), Bool.and(D2.g.ok(a2, D2.GKVal{}), Bool.and(D1.all_ws(a3),
-            D2.g.ok(a4, D2.GKArr{}))), h_ok)), LOp{}, 1n+dd, {==}, y1, e1), +y2 => e2 => tr(a3,
-            D2.g.text(a4) ++ "]", y2, SOut{LVal{}, 1n+dd}, SOut{LVal{}, dd}, p_ws(a3, M3.and_left(D1.all_ws(a3),
-            D2.g.ok(a4, D2.GKArr{}), M3.and_right(D2.g.ok(a2, D2.GKVal{}), Bool.and(D1.all_ws(a3), D2.g.ok(a4,
-            D2.GKArr{})), M3.and_right(D1.all_ws(a1), Bool.and(D2.g.ok(a2, D2.GKVal{}), Bool.and(D1.all_ws(a3),
-            D2.g.ok(a4, D2.GKArr{}))), h_ok))), LVal{}, 1n+dd, y2, e2), +y3 => e3 => tr(D2.g.text(a4), "]", y3,
-            SOut{LVal{}, 1n+dd}, SOut{LVal{}, dd}, g1(a4, D2.GKArr{}, M3.and_right(D1.all_ws(a3), D2.g.ok(a4,
-            D2.GKArr{}), M3.and_right(D2.g.ok(a2, D2.GKVal{}), Bool.and(D1.all_ws(a3), D2.g.ok(a4,
-            D2.GKArr{})), M3.and_right(D1.all_ws(a1), Bool.and(D2.g.ok(a2, D2.GKVal{}), Bool.and(D1.all_ws(a3),
-            D2.g.ok(a4, D2.GKArr{}))), h_ok))), LVal{}, 1n+dd, {==}, y3, e3), +y4 => e4 => p_ch(']', {==},
-            SOut{LVal{}, 1n+dd}, y4, e4))))))
+            at_arr(lt, h_lt, dd, yy, hy),
+            +y0 => +e0 => cell_in(a1, a2, a3, D2.g.text(a4) ++ "]", h1, h3, LOp{}, 1n+dd, SOut{LVal{}, dd},
+              +y => +e => g1(a2, D2.GKVal{}, h2, LOp{}, 1n+dd, {==}, y, e), +y => +e => tr(D2.g.text(a4), "]", y,
+              SOut{LVal{}, 1n+dd}, SOut{LVal{}, dd}, g1(a4, D2.GKArr{}, h4, LVal{}, 1n+dd, {==}, y, e),
+              +z => ez => p_carr(SOut{LVal{}, 1n+dd}, z, ez)), y0, e0))
         case D2.GKArr{}:
-          M3.no({sc.fin(sc.run(D2.g.text(D2.GArr{a1, a2, a3, a4}), yy)) == SOut{LVal{}, dd} : Sc}, h_ok)
+          g1_no(D2.GArr{a1, a2, a3, a4}, dd, yy, h_ok)
         case D2.GKObj{}:
-          M3.no({sc.fin(sc.run(D2.g.text(D2.GArr{a1, a2, a3, a4}), yy)) == SOut{LVal{}, dd} : Sc}, h_ok)
+          g1_no(D2.GArr{a1, a2, a3, a4}, dd, yy, h_ok)
     case D2.GObj0{+a1}:
       match kk:
         case D2.GKVal{}:
-          tr("{", a1 ++ "}", yy, SOut{LOp{}, 1n+dd}, SOut{LVal{}, dd}, Equal.trans(Sc, sc.fin(sc.run(SCon{'{', ""},
-            yy)), sc.fin(sc.open(lt, dd)), SOut{LOp{}, 1n+dd}, p_ch('{', {==}, SOut{lt, dd}, yy, hy), Equal.cong(Sc,
-            Sc, zz => sc.fin(zz), sc.open(lt, dd), SOut{LOp{}, 1n+dd}, open_ok(lt, dd, h_lt))), +y0 => e0 => tr(a1,
-            "}", y0, SOut{LOp{}, 1n+dd}, SOut{LVal{}, dd}, p_ws(a1, h_ok, LOp{}, 1n+dd, y0, e0), +y1 => e1 => p_ch('}',
-            {==}, SOut{LOp{}, 1n+dd}, y1, e1)))
+          tr("{", a1 ++ "}", yy, SOut{LOp{}, 1n+dd}, SOut{LVal{}, dd}, at_obj(lt, h_lt, dd, yy, hy),
+            +y0 => +e0 => tr(a1, "}", y0, SOut{LOp{}, 1n+dd}, SOut{LVal{}, dd}, p_ws(a1, h_ok, LOp{}, 1n+dd, y0, e0),
+              +y1 => e1 => p_cobj(SOut{LOp{}, 1n+dd}, y1, e1)))
         case D2.GKArr{}:
-          M3.no({sc.fin(sc.run(D2.g.text(D2.GObj0{a1}), yy)) == SOut{LVal{}, dd} : Sc}, h_ok)
+          g1_no(D2.GObj0{a1}, dd, yy, h_ok)
         case D2.GKObj{}:
-          M3.no({sc.fin(sc.run(D2.g.text(D2.GObj0{a1}), yy)) == SOut{LVal{}, dd} : Sc}, h_ok)
+          g1_no(D2.GObj0{a1}, dd, yy, h_ok)
     case D2.GObj{+a1, +a2, +a3, +a4, +a5, +a6, +a7}:
       match kk:
         case D2.GKVal{}:
-          tr("{",
-            a1 ++ "\"" ++ D2.spell(a2) ++ "\"" ++ a3 ++ ":" ++ a4 ++ D2.g.text(a5) ++ a6 ++ D2.g.text(a7) ++ "}",
-            yy, SOut{LOp{}, 1n+dd}, SOut{LVal{}, dd}, Equal.trans(Sc, sc.fin(sc.run(SCon{'{', ""}, yy)),
-            sc.fin(sc.open(lt, dd)), SOut{LOp{}, 1n+dd}, p_ch('{', {==}, SOut{lt, dd}, yy, hy), Equal.cong(Sc, Sc,
-            zz => sc.fin(zz), sc.open(lt, dd), SOut{LOp{}, 1n+dd}, open_ok(lt, dd, h_lt))), +y0 => e0 => tr(a1,
-            "\"" ++ D2.spell(a2) ++ "\"" ++ a3 ++ ":" ++ a4 ++ D2.g.text(a5) ++ a6 ++ D2.g.text(a7) ++ "}", y0,
-            SOut{LOp{}, 1n+dd}, SOut{LVal{}, dd}, p_ws(a1, M3.and_left(D1.all_ws(a1), Bool.and(D2.spell_ok(a2),
-            Bool.and(D1.all_ws(a3), Bool.and(D1.all_ws(a4), Bool.and(D2.g.ok(a5, D2.GKVal{}),
-            Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{})))))), h_ok), LOp{}, 1n+dd, y0, e0),
-            +y1 => e1 => tr("\"",
-            D2.spell(a2) ++ "\"" ++ a3 ++ ":" ++ a4 ++ D2.g.text(a5) ++ a6 ++ D2.g.text(a7) ++ "}", y1,
-            SIn{1n+dd}, SOut{LVal{}, dd}, p_ch('"', {==}, SOut{LOp{}, 1n+dd}, y1, e1), +y2 => e2 => tr(D2.spell(a2),
-            "\"" ++ a3 ++ ":" ++ a4 ++ D2.g.text(a5) ++ a6 ++ D2.g.text(a7) ++ "}", y2, SIn{1n+dd}, SOut{LVal{},
-            dd}, p_sp(a2, M3.and_left(D2.spell_ok(a2), Bool.and(D1.all_ws(a3), Bool.and(D1.all_ws(a4),
-            Bool.and(D2.g.ok(a5, D2.GKVal{}), Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{}))))),
-            M3.and_right(D1.all_ws(a1), Bool.and(D2.spell_ok(a2), Bool.and(D1.all_ws(a3), Bool.and(D1.all_ws(a4),
-            Bool.and(D2.g.ok(a5, D2.GKVal{}), Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{})))))), h_ok)),
-            1n+dd, y2, e2), +y3 => e3 => tr("\"", a3 ++ ":" ++ a4 ++ D2.g.text(a5) ++ a6 ++ D2.g.text(a7) ++ "}",
-            y3, SOut{LVal{}, 1n+dd}, SOut{LVal{}, dd}, p_ch('"', {==}, SIn{1n+dd}, y3, e3), +y4 => e4 => tr(a3,
-            ":" ++ a4 ++ D2.g.text(a5) ++ a6 ++ D2.g.text(a7) ++ "}", y4, SOut{LVal{}, 1n+dd}, SOut{LVal{}, dd},
-            p_ws(a3, M3.and_left(D1.all_ws(a3), Bool.and(D1.all_ws(a4), Bool.and(D2.g.ok(a5, D2.GKVal{}),
-            Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{})))), M3.and_right(D2.spell_ok(a2),
-            Bool.and(D1.all_ws(a3), Bool.and(D1.all_ws(a4), Bool.and(D2.g.ok(a5, D2.GKVal{}),
-            Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{}))))), M3.and_right(D1.all_ws(a1),
-            Bool.and(D2.spell_ok(a2), Bool.and(D1.all_ws(a3), Bool.and(D1.all_ws(a4), Bool.and(D2.g.ok(a5,
-            D2.GKVal{}), Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{})))))), h_ok))), LVal{}, 1n+dd, y4, e4),
-            +y5 => e5 => tr(":", a4 ++ D2.g.text(a5) ++ a6 ++ D2.g.text(a7) ++ "}", y5, SOut{LSt{}, 1n+dd},
-            SOut{LVal{}, dd}, p_ch(':', {==}, SOut{LVal{}, 1n+dd}, y5, e5), +y6 => e6 => tr(a4,
-            D2.g.text(a5) ++ a6 ++ D2.g.text(a7) ++ "}", y6, SOut{LSt{}, 1n+dd}, SOut{LVal{}, dd}, p_ws(a4,
-            M3.and_left(D1.all_ws(a4), Bool.and(D2.g.ok(a5, D2.GKVal{}), Bool.and(D1.all_ws(a6), D2.g.ok(a7,
-            D2.GKObj{}))), M3.and_right(D1.all_ws(a3), Bool.and(D1.all_ws(a4), Bool.and(D2.g.ok(a5, D2.GKVal{}),
-            Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{})))), M3.and_right(D2.spell_ok(a2),
-            Bool.and(D1.all_ws(a3), Bool.and(D1.all_ws(a4), Bool.and(D2.g.ok(a5, D2.GKVal{}),
-            Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{}))))), M3.and_right(D1.all_ws(a1),
-            Bool.and(D2.spell_ok(a2), Bool.and(D1.all_ws(a3), Bool.and(D1.all_ws(a4), Bool.and(D2.g.ok(a5,
-            D2.GKVal{}), Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{})))))), h_ok)))), LSt{}, 1n+dd, y6, e6),
-            +y7 => e7 => tr(D2.g.text(a5), a6 ++ D2.g.text(a7) ++ "}", y7, SOut{LVal{}, 1n+dd}, SOut{LVal{}, dd},
-            g1(a5, D2.GKVal{}, M3.and_left(D2.g.ok(a5, D2.GKVal{}), Bool.and(D1.all_ws(a6), D2.g.ok(a7,
-            D2.GKObj{})), M3.and_right(D1.all_ws(a4), Bool.and(D2.g.ok(a5, D2.GKVal{}), Bool.and(D1.all_ws(a6),
-            D2.g.ok(a7, D2.GKObj{}))), M3.and_right(D1.all_ws(a3), Bool.and(D1.all_ws(a4), Bool.and(D2.g.ok(a5,
-            D2.GKVal{}), Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{})))), M3.and_right(D2.spell_ok(a2),
-            Bool.and(D1.all_ws(a3), Bool.and(D1.all_ws(a4), Bool.and(D2.g.ok(a5, D2.GKVal{}),
-            Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{}))))), M3.and_right(D1.all_ws(a1),
-            Bool.and(D2.spell_ok(a2), Bool.and(D1.all_ws(a3), Bool.and(D1.all_ws(a4), Bool.and(D2.g.ok(a5,
-            D2.GKVal{}), Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{})))))), h_ok))))), LSt{}, 1n+dd, {==},
-            y7, e7), +y8 => e8 => tr(a6, D2.g.text(a7) ++ "}", y8, SOut{LVal{}, 1n+dd}, SOut{LVal{}, dd}, p_ws(a6,
-            M3.and_left(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{}), M3.and_right(D2.g.ok(a5, D2.GKVal{}),
-            Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{})), M3.and_right(D1.all_ws(a4), Bool.and(D2.g.ok(a5,
-            D2.GKVal{}), Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{}))), M3.and_right(D1.all_ws(a3),
-            Bool.and(D1.all_ws(a4), Bool.and(D2.g.ok(a5, D2.GKVal{}), Bool.and(D1.all_ws(a6), D2.g.ok(a7,
-            D2.GKObj{})))), M3.and_right(D2.spell_ok(a2), Bool.and(D1.all_ws(a3), Bool.and(D1.all_ws(a4),
-            Bool.and(D2.g.ok(a5, D2.GKVal{}), Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{}))))),
-            M3.and_right(D1.all_ws(a1), Bool.and(D2.spell_ok(a2), Bool.and(D1.all_ws(a3), Bool.and(D1.all_ws(a4),
-            Bool.and(D2.g.ok(a5, D2.GKVal{}), Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{})))))),
-            h_ok)))))), LVal{}, 1n+dd, y8, e8), +y9 => e9 => tr(D2.g.text(a7), "}", y9, SOut{LVal{}, 1n+dd},
-            SOut{LVal{}, dd}, g1(a7, D2.GKObj{}, M3.and_right(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{}),
-            M3.and_right(D2.g.ok(a5, D2.GKVal{}), Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{})),
-            M3.and_right(D1.all_ws(a4), Bool.and(D2.g.ok(a5, D2.GKVal{}), Bool.and(D1.all_ws(a6), D2.g.ok(a7,
-            D2.GKObj{}))), M3.and_right(D1.all_ws(a3), Bool.and(D1.all_ws(a4), Bool.and(D2.g.ok(a5, D2.GKVal{}),
-            Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{})))), M3.and_right(D2.spell_ok(a2),
-            Bool.and(D1.all_ws(a3), Bool.and(D1.all_ws(a4), Bool.and(D2.g.ok(a5, D2.GKVal{}),
-            Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{}))))), M3.and_right(D1.all_ws(a1),
-            Bool.and(D2.spell_ok(a2), Bool.and(D1.all_ws(a3), Bool.and(D1.all_ws(a4), Bool.and(D2.g.ok(a5,
-            D2.GKVal{}), Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{})))))), h_ok)))))), LVal{}, 1n+dd, {==},
-            y9, e9), +y10 => e10 => p_ch('}', {==}, SOut{LVal{}, 1n+dd}, y10, e10))))))))))))
+          +more = {member_ok(a4, a5, a6, a7) : Bool}
+          +k1 = and4_1(D1.all_ws(a1), D2.spell_ok(a2), D1.all_ws(a3), more, h_ok)
+          +k2 = and4_2(D1.all_ws(a1), D2.spell_ok(a2), D1.all_ws(a3), more, h_ok)
+          +k3 = and4_3(D1.all_ws(a1), D2.spell_ok(a2), D1.all_ws(a3), more, h_ok)
+          +k4 = and4_4(D1.all_ws(a1), D2.spell_ok(a2), D1.all_ws(a3), more, h_ok)
+          +h1 = and4_1(D1.all_ws(a4), D2.g.ok(a5, D2.GKVal{}), D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{}), k4)
+          +h2 = and4_2(D1.all_ws(a4), D2.g.ok(a5, D2.GKVal{}), D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{}), k4)
+          +h3 = and4_3(D1.all_ws(a4), D2.g.ok(a5, D2.GKVal{}), D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{}), k4)
+          +h4 = and4_4(D1.all_ws(a4), D2.g.ok(a5, D2.GKVal{}), D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{}), k4)
+          +rest = {a4 ++ D2.g.text(a5) ++ a6 ++ D2.g.text(a7) ++ "}" : String}
+          tr("{", a1 ++ "\"" ++ D2.spell(a2) ++ "\"" ++ a3 ++ ":" ++ rest, yy, SOut{LOp{}, 1n+dd}, SOut{LVal{}, dd},
+            at_obj(lt, h_lt, dd, yy, hy),
+            +y0 => +e0 => key_in(a1, a2, a3, rest, k1, k2, k3, LOp{}, {==}, 1n+dd, SOut{LVal{}, dd},
+              +ya => +ea => cell_in(a4, a5, a6, D2.g.text(a7) ++ "}", h1, h3, LSt{}, 1n+dd, SOut{LVal{}, dd},
+              +y => +e => g1(a5, D2.GKVal{}, h2, LSt{}, 1n+dd, {==}, y, e), +y => +e => tr(D2.g.text(a7), "}", y,
+              SOut{LVal{}, 1n+dd}, SOut{LVal{}, dd}, g1(a7, D2.GKObj{}, h4, LVal{}, 1n+dd, {==}, y, e),
+              +z => ez => p_cobj(SOut{LVal{}, 1n+dd}, z, ez)), ya, ea), y0, e0))
         case D2.GKArr{}:
-          M3.no({sc.fin(sc.run(D2.g.text(D2.GObj{a1, a2, a3, a4, a5, a6, a7}), yy)) == SOut{LVal{}, dd} : Sc}, h_ok)
+          g1_no(D2.GObj{a1, a2, a3, a4, a5, a6, a7}, dd, yy, h_ok)
         case D2.GKObj{}:
-          M3.no({sc.fin(sc.run(D2.g.text(D2.GObj{a1, a2, a3, a4, a5, a6, a7}), yy)) == SOut{LVal{}, dd} : Sc}, h_ok)
+          g1_no(D2.GObj{a1, a2, a3, a4, a5, a6, a7}, dd, yy, h_ok)
     case D2.GEnd{}:
       match kk:
         case D2.GKVal{}:
-          M3.no({sc.fin(sc.run(D2.g.text(D2.GEnd{}), yy)) == SOut{LVal{}, dd} : Sc}, h_ok)
+          g1_no(D2.GEnd{}, dd, yy, h_ok)
         case D2.GKArr{}:
-          hv = Equal.trans(Sc, sc.fin(yy), SOut{lt, dd}, SOut{LVal{}, dd}, hy, Equal.cong(Lt, Sc, zz => SOut{zz, dd},
-            lt, LVal{}, lv_eq(lt, h_lt)))
-          hv
+          at_val(lt, dd, h_lt, yy, hy)
         case D2.GKObj{}:
-          hv = Equal.trans(Sc, sc.fin(yy), SOut{lt, dd}, SOut{LVal{}, dd}, hy, Equal.cong(Lt, Sc, zz => SOut{zz, dd},
-            lt, LVal{}, lv_eq(lt, h_lt)))
-          hv
+          at_val(lt, dd, h_lt, yy, hy)
     case D2.GNext{+a1, +a2, +a3, +a4}:
       match kk:
         case D2.GKVal{}:
-          M3.no({sc.fin(sc.run(D2.g.text(D2.GNext{a1, a2, a3, a4}), yy)) == SOut{LVal{}, dd} : Sc}, h_ok)
+          g1_no(D2.GNext{a1, a2, a3, a4}, dd, yy, h_ok)
         case D2.GKArr{}:
-          hv = Equal.trans(Sc, sc.fin(yy), SOut{lt, dd}, SOut{LVal{}, dd}, hy, Equal.cong(Lt, Sc, zz => SOut{zz, dd},
-            lt, LVal{}, lv_eq(lt, h_lt)))
-          tr(",", a1 ++ D2.g.text(a2) ++ a3 ++ D2.g.text(a4), yy, SOut{LSt{}, dd}, SOut{LVal{}, dd}, p_ch(',',
-            {==}, SOut{LVal{}, dd}, yy, hv), +y0 => e0 => tr(a1, D2.g.text(a2) ++ a3 ++ D2.g.text(a4), y0,
-            SOut{LSt{}, dd}, SOut{LVal{}, dd}, p_ws(a1, M3.and_left(D1.all_ws(a1), Bool.and(D2.g.ok(a2, D2.GKVal{}),
-            Bool.and(D1.all_ws(a3), D2.g.ok(a4, D2.GKArr{}))), h_ok), LSt{}, dd, y0, e0),
-            +y1 => e1 => tr(D2.g.text(a2), a3 ++ D2.g.text(a4), y1, SOut{LVal{}, dd}, SOut{LVal{}, dd}, g1(a2,
-            D2.GKVal{}, M3.and_left(D2.g.ok(a2, D2.GKVal{}), Bool.and(D1.all_ws(a3), D2.g.ok(a4, D2.GKArr{})),
-            M3.and_right(D1.all_ws(a1), Bool.and(D2.g.ok(a2, D2.GKVal{}), Bool.and(D1.all_ws(a3), D2.g.ok(a4,
-            D2.GKArr{}))), h_ok)), LSt{}, dd, {==}, y1, e1), +y2 => e2 => tr(a3, D2.g.text(a4), y2, SOut{LVal{},
-            dd}, SOut{LVal{}, dd}, p_ws(a3, M3.and_left(D1.all_ws(a3), D2.g.ok(a4, D2.GKArr{}),
-            M3.and_right(D2.g.ok(a2, D2.GKVal{}), Bool.and(D1.all_ws(a3), D2.g.ok(a4, D2.GKArr{})),
-            M3.and_right(D1.all_ws(a1), Bool.and(D2.g.ok(a2, D2.GKVal{}), Bool.and(D1.all_ws(a3), D2.g.ok(a4,
-            D2.GKArr{}))), h_ok))), LVal{}, dd, y2, e2), +y3 => e3 => g1(a4, D2.GKArr{}, M3.and_right(D1.all_ws(a3),
-            D2.g.ok(a4, D2.GKArr{}), M3.and_right(D2.g.ok(a2, D2.GKVal{}), Bool.and(D1.all_ws(a3), D2.g.ok(a4,
-            D2.GKArr{})), M3.and_right(D1.all_ws(a1), Bool.and(D2.g.ok(a2, D2.GKVal{}), Bool.and(D1.all_ws(a3),
-            D2.g.ok(a4, D2.GKArr{}))), h_ok))), LVal{}, dd, {==}, y3, e3)))))
+          +h1 = and4_1(D1.all_ws(a1), D2.g.ok(a2, D2.GKVal{}), D1.all_ws(a3), D2.g.ok(a4, D2.GKArr{}), h_ok)
+          +h2 = and4_2(D1.all_ws(a1), D2.g.ok(a2, D2.GKVal{}), D1.all_ws(a3), D2.g.ok(a4, D2.GKArr{}), h_ok)
+          +h3 = and4_3(D1.all_ws(a1), D2.g.ok(a2, D2.GKVal{}), D1.all_ws(a3), D2.g.ok(a4, D2.GKArr{}), h_ok)
+          +h4 = and4_4(D1.all_ws(a1), D2.g.ok(a2, D2.GKVal{}), D1.all_ws(a3), D2.g.ok(a4, D2.GKArr{}), h_ok)
+          +hv = at_val(lt, dd, h_lt, yy, hy)
+          tr(",", a1 ++ D2.g.text(a2) ++ a3 ++ D2.g.text(a4), yy, SOut{LSt{}, dd}, SOut{LVal{}, dd}, at_comma(dd, yy,
+            hv),
+            +y0 => +e0 => cell_in(a1, a2, a3, D2.g.text(a4), h1, h3, LSt{}, dd, SOut{LVal{}, dd}, +y => +e => g1(a2,
+              D2.GKVal{}, h2, LSt{}, dd, {==}, y, e), +y => +e => g1(a4, D2.GKArr{}, h4, LVal{}, dd, {==}, y, e), y0,
+              e0))
         case D2.GKObj{}:
-          M3.no({sc.fin(sc.run(D2.g.text(D2.GNext{a1, a2, a3, a4}), yy)) == SOut{LVal{}, dd} : Sc}, h_ok)
+          g1_no(D2.GNext{a1, a2, a3, a4}, dd, yy, h_ok)
     case D2.GNextM{+a1, +a2, +a3, +a4, +a5, +a6, +a7}:
       match kk:
         case D2.GKVal{}:
-          M3.no({sc.fin(sc.run(D2.g.text(D2.GNextM{a1, a2, a3, a4, a5, a6, a7}), yy)) == SOut{LVal{}, dd} : Sc}, h_ok)
+          g1_no(D2.GNextM{a1, a2, a3, a4, a5, a6, a7}, dd, yy, h_ok)
         case D2.GKArr{}:
-          M3.no({sc.fin(sc.run(D2.g.text(D2.GNextM{a1, a2, a3, a4, a5, a6, a7}), yy)) == SOut{LVal{}, dd} : Sc}, h_ok)
+          g1_no(D2.GNextM{a1, a2, a3, a4, a5, a6, a7}, dd, yy, h_ok)
         case D2.GKObj{}:
-          hv = Equal.trans(Sc, sc.fin(yy), SOut{lt, dd}, SOut{LVal{}, dd}, hy, Equal.cong(Lt, Sc, zz => SOut{zz, dd},
-            lt, LVal{}, lv_eq(lt, h_lt)))
-          tr(",", a1 ++ "\"" ++ D2.spell(a2) ++ "\"" ++ a3 ++ ":" ++ a4 ++ D2.g.text(a5) ++ a6 ++ D2.g.text(a7),
-            yy, SOut{LSt{}, dd}, SOut{LVal{}, dd}, p_ch(',', {==}, SOut{LVal{}, dd}, yy, hv), +y0 => e0 => tr(a1,
-            "\"" ++ D2.spell(a2) ++ "\"" ++ a3 ++ ":" ++ a4 ++ D2.g.text(a5) ++ a6 ++ D2.g.text(a7), y0,
-            SOut{LSt{}, dd}, SOut{LVal{}, dd}, p_ws(a1, M3.and_left(D1.all_ws(a1), Bool.and(D2.spell_ok(a2),
-            Bool.and(D1.all_ws(a3), Bool.and(D1.all_ws(a4), Bool.and(D2.g.ok(a5, D2.GKVal{}),
-            Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{})))))), h_ok), LSt{}, dd, y0, e0),
-            +y1 => e1 => tr("\"",
-            D2.spell(a2) ++ "\"" ++ a3 ++ ":" ++ a4 ++ D2.g.text(a5) ++ a6 ++ D2.g.text(a7), y1, SIn{dd},
-            SOut{LVal{}, dd}, p_ch('"', {==}, SOut{LSt{}, dd}, y1, e1), +y2 => e2 => tr(D2.spell(a2),
-            "\"" ++ a3 ++ ":" ++ a4 ++ D2.g.text(a5) ++ a6 ++ D2.g.text(a7), y2, SIn{dd}, SOut{LVal{}, dd},
-            p_sp(a2, M3.and_left(D2.spell_ok(a2), Bool.and(D1.all_ws(a3), Bool.and(D1.all_ws(a4),
-            Bool.and(D2.g.ok(a5, D2.GKVal{}), Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{}))))),
-            M3.and_right(D1.all_ws(a1), Bool.and(D2.spell_ok(a2), Bool.and(D1.all_ws(a3), Bool.and(D1.all_ws(a4),
-            Bool.and(D2.g.ok(a5, D2.GKVal{}), Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{})))))), h_ok)),
-            dd, y2, e2), +y3 => e3 => tr("\"", a3 ++ ":" ++ a4 ++ D2.g.text(a5) ++ a6 ++ D2.g.text(a7), y3,
-            SOut{LVal{}, dd}, SOut{LVal{}, dd}, p_ch('"', {==}, SIn{dd}, y3, e3), +y4 => e4 => tr(a3,
-            ":" ++ a4 ++ D2.g.text(a5) ++ a6 ++ D2.g.text(a7), y4, SOut{LVal{}, dd}, SOut{LVal{}, dd}, p_ws(a3,
-            M3.and_left(D1.all_ws(a3), Bool.and(D1.all_ws(a4), Bool.and(D2.g.ok(a5, D2.GKVal{}),
-            Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{})))), M3.and_right(D2.spell_ok(a2),
-            Bool.and(D1.all_ws(a3), Bool.and(D1.all_ws(a4), Bool.and(D2.g.ok(a5, D2.GKVal{}),
-            Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{}))))), M3.and_right(D1.all_ws(a1),
-            Bool.and(D2.spell_ok(a2), Bool.and(D1.all_ws(a3), Bool.and(D1.all_ws(a4), Bool.and(D2.g.ok(a5,
-            D2.GKVal{}), Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{})))))), h_ok))), LVal{}, dd, y4, e4),
-            +y5 => e5 => tr(":", a4 ++ D2.g.text(a5) ++ a6 ++ D2.g.text(a7), y5, SOut{LSt{}, dd}, SOut{LVal{}, dd},
-            p_ch(':', {==}, SOut{LVal{}, dd}, y5, e5), +y6 => e6 => tr(a4, D2.g.text(a5) ++ a6 ++ D2.g.text(a7),
-            y6, SOut{LSt{}, dd}, SOut{LVal{}, dd}, p_ws(a4, M3.and_left(D1.all_ws(a4), Bool.and(D2.g.ok(a5,
-            D2.GKVal{}), Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{}))), M3.and_right(D1.all_ws(a3),
-            Bool.and(D1.all_ws(a4), Bool.and(D2.g.ok(a5, D2.GKVal{}), Bool.and(D1.all_ws(a6), D2.g.ok(a7,
-            D2.GKObj{})))), M3.and_right(D2.spell_ok(a2), Bool.and(D1.all_ws(a3), Bool.and(D1.all_ws(a4),
-            Bool.and(D2.g.ok(a5, D2.GKVal{}), Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{}))))),
-            M3.and_right(D1.all_ws(a1), Bool.and(D2.spell_ok(a2), Bool.and(D1.all_ws(a3), Bool.and(D1.all_ws(a4),
-            Bool.and(D2.g.ok(a5, D2.GKVal{}), Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{})))))), h_ok)))),
-            LSt{}, dd, y6, e6), +y7 => e7 => tr(D2.g.text(a5), a6 ++ D2.g.text(a7), y7, SOut{LVal{}, dd},
-            SOut{LVal{}, dd}, g1(a5, D2.GKVal{}, M3.and_left(D2.g.ok(a5, D2.GKVal{}), Bool.and(D1.all_ws(a6),
-            D2.g.ok(a7, D2.GKObj{})), M3.and_right(D1.all_ws(a4), Bool.and(D2.g.ok(a5, D2.GKVal{}),
-            Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{}))), M3.and_right(D1.all_ws(a3),
-            Bool.and(D1.all_ws(a4), Bool.and(D2.g.ok(a5, D2.GKVal{}), Bool.and(D1.all_ws(a6), D2.g.ok(a7,
-            D2.GKObj{})))), M3.and_right(D2.spell_ok(a2), Bool.and(D1.all_ws(a3), Bool.and(D1.all_ws(a4),
-            Bool.and(D2.g.ok(a5, D2.GKVal{}), Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{}))))),
-            M3.and_right(D1.all_ws(a1), Bool.and(D2.spell_ok(a2), Bool.and(D1.all_ws(a3), Bool.and(D1.all_ws(a4),
-            Bool.and(D2.g.ok(a5, D2.GKVal{}), Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{})))))),
-            h_ok))))), LSt{}, dd, {==}, y7, e7), +y8 => e8 => tr(a6, D2.g.text(a7), y8, SOut{LVal{}, dd},
-            SOut{LVal{}, dd}, p_ws(a6, M3.and_left(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{}), M3.and_right(D2.g.ok(a5,
-            D2.GKVal{}), Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{})), M3.and_right(D1.all_ws(a4),
-            Bool.and(D2.g.ok(a5, D2.GKVal{}), Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{}))),
-            M3.and_right(D1.all_ws(a3), Bool.and(D1.all_ws(a4), Bool.and(D2.g.ok(a5, D2.GKVal{}),
-            Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{})))), M3.and_right(D2.spell_ok(a2),
-            Bool.and(D1.all_ws(a3), Bool.and(D1.all_ws(a4), Bool.and(D2.g.ok(a5, D2.GKVal{}),
-            Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{}))))), M3.and_right(D1.all_ws(a1),
-            Bool.and(D2.spell_ok(a2), Bool.and(D1.all_ws(a3), Bool.and(D1.all_ws(a4), Bool.and(D2.g.ok(a5,
-            D2.GKVal{}), Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{})))))), h_ok)))))), LVal{}, dd, y8, e8),
-            +y9 => e9 => g1(a7, D2.GKObj{}, M3.and_right(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{}),
-            M3.and_right(D2.g.ok(a5, D2.GKVal{}), Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{})),
-            M3.and_right(D1.all_ws(a4), Bool.and(D2.g.ok(a5, D2.GKVal{}), Bool.and(D1.all_ws(a6), D2.g.ok(a7,
-            D2.GKObj{}))), M3.and_right(D1.all_ws(a3), Bool.and(D1.all_ws(a4), Bool.and(D2.g.ok(a5, D2.GKVal{}),
-            Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{})))), M3.and_right(D2.spell_ok(a2),
-            Bool.and(D1.all_ws(a3), Bool.and(D1.all_ws(a4), Bool.and(D2.g.ok(a5, D2.GKVal{}),
-            Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{}))))), M3.and_right(D1.all_ws(a1),
-            Bool.and(D2.spell_ok(a2), Bool.and(D1.all_ws(a3), Bool.and(D1.all_ws(a4), Bool.and(D2.g.ok(a5,
-            D2.GKVal{}), Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{})))))), h_ok)))))), LVal{}, dd, {==},
-            y9, e9)))))))))))
+          +more = {member_ok(a4, a5, a6, a7) : Bool}
+          +k1 = and4_1(D1.all_ws(a1), D2.spell_ok(a2), D1.all_ws(a3), more, h_ok)
+          +k2 = and4_2(D1.all_ws(a1), D2.spell_ok(a2), D1.all_ws(a3), more, h_ok)
+          +k3 = and4_3(D1.all_ws(a1), D2.spell_ok(a2), D1.all_ws(a3), more, h_ok)
+          +k4 = and4_4(D1.all_ws(a1), D2.spell_ok(a2), D1.all_ws(a3), more, h_ok)
+          +h1 = and4_1(D1.all_ws(a4), D2.g.ok(a5, D2.GKVal{}), D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{}), k4)
+          +h2 = and4_2(D1.all_ws(a4), D2.g.ok(a5, D2.GKVal{}), D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{}), k4)
+          +h3 = and4_3(D1.all_ws(a4), D2.g.ok(a5, D2.GKVal{}), D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{}), k4)
+          +h4 = and4_4(D1.all_ws(a4), D2.g.ok(a5, D2.GKVal{}), D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{}), k4)
+          +rest = {a4 ++ D2.g.text(a5) ++ a6 ++ D2.g.text(a7) : String}
+          +hv = at_val(lt, dd, h_lt, yy, hy)
+          tr(",", a1 ++ "\"" ++ D2.spell(a2) ++ "\"" ++ a3 ++ ":" ++ rest, yy, SOut{LSt{}, dd}, SOut{LVal{}, dd},
+            at_comma(dd, yy, hv),
+            +y0 => +e0 => key_in(a1, a2, a3, rest, k1, k2, k3, LSt{}, {==}, dd, SOut{LVal{}, dd},
+              +ya => +ea => cell_in(a4, a5, a6, D2.g.text(a7), h1, h3, LSt{}, dd, SOut{LVal{}, dd}, +y => +e => g1(a5,
+              D2.GKVal{}, h2, LSt{}, dd, {==}, y, e), +y => +e => g1(a7, D2.GKObj{}, h4, LVal{}, dd, {==}, y, e), ya,
+              ea), y0, e0))

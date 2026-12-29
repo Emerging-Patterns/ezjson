@@ -21,6 +21,7 @@ import ./OwnedParse.bend as M9
 import ./ParserReadsTokens.bend as M10
 import ./ParserStateCloses.bend as M11
 import ./StringPieceLexing.bend as M12
+import ./CharacterScan.bend as M14
 import ./WellFormedCells.bend as M13
 
 # whether cells are an array's
@@ -2396,6 +2397,15 @@ def j_hiesc(b, _hi, ch, _bf, _tk, rc, eb, h):
     case False{}:
       Unit{}
 
+# a well spelled piece in front of well spelled ones
+def spell_is(
+  +pc: D2.Piece,
+  +ps: List<&2, D2.Piece>,
+  h_c: {D2.piece.ok(pc) == True{} : Bool},
+  h_s: {D2.spell_ok(ps) == True{} : Bool}
+) -> {D2.spell_ok(pc <> ps) == True{} : Bool}:
+  M6.and2(D2.piece.ok(pc), D2.spell_ok(ps), h_c, h_s)
+
 # jl through a \u escape's four digits and the code point they spell, by what
 # kind of code point it is
 law j_uend:
@@ -2426,11 +2436,8 @@ def j_uend(key, d1, d2, d3, d4, bf, _tk, rc, its, rws, ps, ek, hd1, hd2, hd3, hd
       (icp, (ebf, hps)) = scp
       (its, (rws, (D2.PU{d1, d2, d3, d4} <> ps, ((icp, (Equal.cong(List<&2, Char>, List<&2, Char>,
         zz => Char.from_u32(D2.hex4(d1, d2, d3, d4)) <> zz, bf, M13.pchars(ps), ebf),
-        M6.and2(D2.piece.ok(D2.PU{d1, d2, d3, d4}), D2.spell_ok(ps), M6.and2(Bool.and(D2.hexd(d1),
-          Bool.and(D2.hexd(d2), Bool.and(D2.hexd(d3), D2.hexd(d4)))), D2.non_sur(D2.hex4(d1, d2, d3, d4)),
-        M6.and2(D2.hexd(d1), Bool.and(D2.hexd(d2), Bool.and(D2.hexd(d3), D2.hexd(d4))), hd1, M6.and2(D2.hexd(d2),
-          Bool.and(D2.hexd(d3), D2.hexd(d4)), hd2, M6.and2(D2.hexd(d3), D2.hexd(d4), hd3, hd4))),
-          sur_inv(D2.hex4(d1, d2, d3, d4), Lex.SOk{}, ek)), hps))),
+        spell_is(D2.PU{d1, d2, d3, d4}, ps, M14.pu_is(d1, d2, d3, d4,
+          M14.quad_is(d1, d2, d3, d4, hd1, hd2, hd3, hd4), sur_inv(D2.hex4(d1, d2, d3, d4), Lex.SOk{}, ek)), hps))),
         Equal.cong(List<&2, Char>, List<&2, Char>, zz => d4 <> zz, rc, d3 <> d2 <> d1 <> 'u' <> '\\' <> rsp(ps,
           '"' <> List.append(&2, Char, rws, ritems(its))), erc)))))
     case Lex.SHi{}:
@@ -2510,6 +2517,16 @@ def j_uni(b, left, acc, ch, bf, tk, rc, eh, h):
     case False{}:
       Unit{}
 
+# a code point equal to a high surrogate is one
+def hi_is(
+  +hi: U32,
+  +cp: U32,
+  ec: {hi == cp : U32},
+  h: {D2.in_hi(hi) == True{} : Bool}
+) -> {D2.in_hi(cp) == True{} : Bool}:
+  %ec : {D2.in_hi(_) == True{} : Bool}
+  h
+
 # jl through a low surrogate's \u escape's four digits and the code point they
 # spell, by what kind of code point it is
 law j_lend:
@@ -2551,20 +2568,11 @@ def j_lend(key, d1, d2, d3, d4, hi, h1, h2, h3, h4, bf, _tk, rc, its, rws, ps, e
         D2.hex4(d1, d2, d3, d4))) <> M13.pchars(ps), Equal.cong(List<&2, Char>, List<&2, Char>,
         zz => Char.from_u32(Lex.unicode.pair(hi, D2.hex4(d1, d2, d3, d4))) <> zz, bf, M13.pchars(ps), ebf),
         Equal.cong(U32, List<&2, Char>, zz => Char.from_u32(Lex.unicode.pair(zz, D2.hex4(d1, d2, d3,
-        d4))) <> M13.pchars(ps), hi, D2.hex4(h1, h2, h3, h4), ehi)), M6.and2(D2.piece.ok(D2.PPair{h1, h2, h3, h4, d1,
-        d2, d3, d4}), D2.spell_ok(ps), M6.and2(Bool.and(D2.hexd(h1), Bool.and(D2.hexd(h2), Bool.and(D2.hexd(h3),
-        D2.hexd(h4)))), Bool.and(Bool.and(D2.hexd(d1), Bool.and(D2.hexd(d2), Bool.and(D2.hexd(d3),
-        D2.hexd(d4)))), Bool.and(D2.in_hi(D2.hex4(h1, h2, h3, h4)), D2.lo_sur(D2.hex4(d1, d2, d3, d4)))),
-        M6.and2(D2.hexd(h1), Bool.and(D2.hexd(h2), Bool.and(D2.hexd(h3), D2.hexd(h4))), hh1, M6.and2(D2.hexd(h2),
-        Bool.and(D2.hexd(h3), D2.hexd(h4)), hh2, M6.and2(D2.hexd(h3), D2.hexd(h4), hh3, hh4))),
-        M6.and2(Bool.and(D2.hexd(d1), Bool.and(D2.hexd(d2), Bool.and(D2.hexd(d3), D2.hexd(d4)))),
-        Bool.and(D2.in_hi(D2.hex4(h1, h2, h3, h4)), D2.lo_sur(D2.hex4(d1, d2, d3, d4))), M6.and2(D2.hexd(d1),
-        Bool.and(D2.hexd(d2), Bool.and(D2.hexd(d3), D2.hexd(d4))), hd1, M6.and2(D2.hexd(d2),
-        Bool.and(D2.hexd(d3), D2.hexd(d4)), hd2, M6.and2(D2.hexd(d3), D2.hexd(d4), hd3, hd4))),
-        M6.and2(D2.in_hi(D2.hex4(h1, h2, h3, h4)), D2.lo_sur(D2.hex4(d1, d2, d3, d4)), Equal.trans(Bool,
-        D2.in_hi(D2.hex4(h1, h2, h3, h4)), D2.in_hi(hi), True{}, Equal.cong(U32, Bool, zz => D2.in_hi(zz),
-        D2.hex4(h1, h2, h3, h4), hi, Equal.sym(U32, hi, D2.hex4(h1, h2, h3, h4), ehi)), hin), sur_inv(D2.hex4(d1,
-        d2, d3, d4), Lex.SLo{}, ek)))), hps))),
+        d4))) <> M13.pchars(ps), hi, D2.hex4(h1, h2, h3, h4), ehi)), spell_is(D2.PPair{h1, h2, h3, h4, d1, d2, d3, d4},
+          ps,
+        M14.pp_is(h1, h2, h3, h4, d1, d2, d3, d4, M14.quad_is(h1, h2, h3, h4, hh1, hh2, hh3, hh4),
+          M14.quad_is(d1, d2, d3, d4, hd1, hd2, hd3, hd4), hi_is(hi, D2.hex4(h1, h2, h3, h4), ehi, hin),
+          sur_inv(D2.hex4(d1, d2, d3, d4), Lex.SLo{}, ek)), hps))),
         Equal.cong(List<&2, Char>, List<&2, Char>, zz => d4 <> zz, rc,
           d3 <> d2 <> d1 <> 'u' <> '\\' <> h4 <> h3 <> h2 <> h1 <> 'u' <> '\\' <> rsp(ps, '"' <> List.append(&2, Char,
           rws, ritems(its))), erc)))))
