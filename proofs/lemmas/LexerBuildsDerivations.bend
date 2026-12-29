@@ -16,6 +16,7 @@ import ./DenseTokens.bend as M4
 import ./ErrorToken.bend as M5
 import ./LexemeOrder.bend as M6
 import ./LexerErrorSticks.bend as M7
+import ./LoneSurrogates.bend as M15
 import ./NumberDigits.bend as M8
 import ./OwnedParse.bend as M9
 import ./ParserReadsTokens.bend as M10
@@ -1446,21 +1447,93 @@ def spell_rev(ps, qs, acc):
         String.to_list(D2.piece.text(pc)), rsp(tl, acc))), spell_rev(tl, pc <> qs, acc),
         srev_app(D2.piece.text(pc), D2.spell(qs), rsp(tl, acc)))
 
+# whether the latest of pieces listed last first may stand before others
+def joined(ps: List<&2, D2.Piece>, qs: List<&2, D2.Piece>) -> Bool:
+  match ps:
+    case Nil{}:
+      True{}
+    case pc <> _:
+      D2.apart(pc, qs)
+
+# a piece that may come after others may stand after the latest of them
+law joined_after:
+  for +ps: List<&2, D2.Piece>
+  for pc: D2.Piece
+  for +qs: List<&2, D2.Piece>
+  for h: {M13.after(pc, ps) == True{} : Bool}
+  {joined(ps, pc <> qs) == True{} : Bool}
+
+def joined_after(ps, pc, qs, h):
+  match ps:
+    case Nil{}:
+      {==}
+    case D2.PRaw{_} <> _:
+      {==}
+    case D2.PEsc{_} <> _:
+      {==}
+    case D2.PU{_, _, _, _} <> _:
+      {==}
+    case D2.PPair{_, _, _, _, _, _, _, _} <> _:
+      {==}
+    case D2.PLow{_, _, _, _} <> _:
+      {==}
+    case D2.PHigh{+a1, +a2, +a3, +a4} <> +tl:
+      match pc:
+        case D2.PRaw{_}:
+          {==}
+        case D2.PEsc{_}:
+          {==}
+        case D2.PU{_, _, _, _}:
+          {==}
+        case D2.PPair{_, _, _, _, _, _, _, _}:
+          {==}
+        case D2.PHigh{_, _, _, _}:
+          {==}
+        case D2.PLow{+b1, +b2, +b3, +b4}:
+          M6.no({joined(D2.PHigh{a1, a2, a3, a4} <> tl, D2.PLow{b1, b2, b3, b4} <> qs) == True{} : Bool}, h)
+
+# any piece may stand last
+law joined_nil:
+  for +ps: List<&2, D2.Piece>
+  {joined(ps, []) == True{} : Bool}
+
+def joined_nil(ps):
+  match ps:
+    case Nil{}:
+      {==}
+    case D2.PRaw{_} <> _:
+      {==}
+    case D2.PEsc{_} <> _:
+      {==}
+    case D2.PU{_, _, _, _} <> _:
+      {==}
+    case D2.PPair{_, _, _, _, _, _, _, _} <> _:
+      {==}
+    case D2.PHigh{_, _, _, _} <> _:
+      {==}
+    case D2.PLow{_, _, _, _} <> _:
+      {==}
+
 # well spelled pieces stay well spelled put back in order
 law spell_ok_rev:
   for +ps: List<&2, D2.Piece>
   for +qs: List<&2, D2.Piece>
-  for +hp: {D2.spell_ok(ps) == True{} : Bool}
+  for +hp: {M13.rspell_ok(ps) == True{} : Bool}
   for hq: {D2.spell_ok(qs) == True{} : Bool}
+  for hj: {joined(ps, qs) == True{} : Bool}
   {D2.spell_ok(List.reverse.go(&2, D2.Piece, ps, qs)) == True{} : Bool}
 
-def spell_ok_rev(ps, qs, hp, hq):
+def spell_ok_rev(ps, qs, hp, hq, hj):
   match ps:
     case Nil{}:
       hq
     case +pc <> +tl:
-      spell_ok_rev(tl, pc <> qs, M6.and_right(D2.piece.ok(pc), D2.spell_ok(tl), hp),
-        M6.and2(D2.piece.ok(pc), D2.spell_ok(qs), M6.and_left(D2.piece.ok(pc), D2.spell_ok(tl), hp), hq))
+      +ok = {D2.piece.ok(pc) : Bool}
+      +af = {M13.after(pc, tl) : Bool}
+      +hc = {M6.and_left(Bool.and(ok, af), M13.rspell_ok(tl), hp) : {Bool.and(ok, af) == True{} : Bool}}
+      spell_ok_rev(tl, pc <> qs, M6.and_right(Bool.and(ok, af), M13.rspell_ok(tl), hp),
+        M6.and2(Bool.and(ok, D2.apart(pc, qs)), D2.spell_ok(qs), M6.and2(ok, D2.apart(pc, qs), M6.and_left(ok, af, hc),
+          hj), hq), joined_after(tl, pc, qs, M6.and_right(ok, af, hc)))
 
 # whether a class is whitespace's
 def is_space(cls: Lex.Class) -> Bool:
@@ -2088,17 +2161,17 @@ def jm(md: Lex.Mode, +buf: List<&2, Char>, +toks: List<&2, Lex.Tok>, +rc: List<&
         toks) & uj(left, acc, 'u' <> '\\' <> rsp(ps, '"' <> List.append(&2, Char, rws, ritems(its))), rc))
     case Lex.Hi{hi}:
       &its: List<&2, M6.It> -> &rws: List<&2, Char> -> &ps: List<&2,
-        D2.Piece> -> &h1: Char -> &h2: Char -> &h3: Char -> &h4: Char -> (M13.sc(its, rws, ps, buf,
+        D2.Piece> -> &h1: Char -> &h2: Char -> &h3: Char -> &h4: Char -> (M13.sh(its, rws, ps, buf,
         toks) & (hj(hi, h1, h2, h3, h4) & {rc == h4 <> h3 <> h2 <> h1 <> 'u' <> '\\' <> rsp(ps, '"' <> List.append(&2,
           Char, rws, ritems(its))) : List<&2, Char>}))
     case Lex.HiEsc{hi}:
       &its: List<&2, M6.It> -> &rws: List<&2, Char> -> &ps: List<&2,
-        D2.Piece> -> &h1: Char -> &h2: Char -> &h3: Char -> &h4: Char -> (M13.sc(its, rws, ps, buf,
+        D2.Piece> -> &h1: Char -> &h2: Char -> &h3: Char -> &h4: Char -> (M13.sh(its, rws, ps, buf,
         toks) & (hj(hi, h1, h2, h3, h4) & {rc == '\\' <> h4 <> h3 <> h2 <> h1 <> 'u' <> '\\' <> rsp(ps,
           '"' <> List.append(&2, Char, rws, ritems(its))) : List<&2, Char>}))
     case Lex.Lo{left, acc, hi}:
       &its: List<&2, M6.It> -> &rws: List<&2, Char> -> &ps: List<&2,
-        D2.Piece> -> &h1: Char -> &h2: Char -> &h3: Char -> &h4: Char -> (M13.sc(its, rws, ps, buf,
+        D2.Piece> -> &h1: Char -> &h2: Char -> &h3: Char -> &h4: Char -> (M13.sh(its, rws, ps, buf,
         toks) & (hj(hi, h1, h2, h3, h4) & uj(left, acc, 'u' <> '\\' <> h4 <> h3 <> h2 <> h1 <> 'u' <> '\\' <> rsp(ps,
           '"' <> List.append(&2, Char, rws, ritems(its))), rc)))
     case Lex.Bad{}:
@@ -2221,6 +2294,58 @@ def j_word(cls, ch, bf, tk, rc, e, h):
       (its, (rws, (icp, Equal.cong(List<&2, Char>, List<&2, Char>, zz => ch <> zz, rc, List.append(&2, Char, bf,
         List.append(&2, Char, rws, ritems(its))), erc))))
 
+# a check on its own and one more is the check
+law and_more:
+  for +aa: Bool
+  for bb: Bool
+  for ha: {aa == True{} : Bool}
+  for hb: {bb == True{} : Bool}
+  {Bool.and(Bool.and(aa, True{}), bb) == True{} : Bool}
+
+def and_more(aa, bb, ha, hb):
+  M6.and2(Bool.and(aa, True{}), bb, M12.and_t(aa, ha), hb)
+
+# a well spelled piece that is no surrogate's escape alone, after well spelled
+# ones
+law spell_is:
+  for +pc: D2.Piece
+  for +ps: List<&2, D2.Piece>
+  for h_c: {D2.piece.ok(pc) == True{} : Bool}
+  for h_h: {M12.settled(pc) == True{} : Bool}
+  for h_l: {D2.no_low([pc]) == True{} : Bool}
+  for h_s: {M13.rspell_ok(ps) == True{} : Bool}
+  {Bool.and(M13.no_high(pc <> ps), M13.rspell_ok(pc <> ps)) == True{} : Bool}
+
+def spell_is(pc, ps, h_c, h_h, h_l, h_s):
+  match pc:
+    case D2.PRaw{+a1}:
+      and_more(D2.piece.ok(D2.PRaw{a1}), M13.rspell_ok(ps), h_c, h_s)
+    case D2.PEsc{+a1}:
+      and_more(D2.piece.ok(D2.PEsc{a1}), M13.rspell_ok(ps), h_c, h_s)
+    case D2.PU{+a1, +a2, +a3, +a4}:
+      and_more(D2.piece.ok(D2.PU{a1, a2, a3, a4}), M13.rspell_ok(ps), h_c, h_s)
+    case D2.PPair{+a1, +a2, +a3, +a4, +a5, +a6, +a7, +a8}:
+      and_more(D2.piece.ok(D2.PPair{a1, a2, a3, a4, a5, a6, a7, a8}), M13.rspell_ok(ps), h_c, h_s)
+    case D2.PHigh{+a1, +a2, +a3, +a4}:
+      M6.no({Bool.and(M13.no_high(D2.PHigh{a1, a2, a3, a4} <> ps), M13.rspell_ok(D2.PHigh{a1, a2, a3,
+        a4} <> ps)) == True{} : Bool}, h_h)
+    case D2.PLow{+a1, +a2, +a3, +a4}:
+      M6.no({Bool.and(M13.no_high(D2.PLow{a1, a2, a3, a4} <> ps), M13.rspell_ok(D2.PLow{a1, a2, a3,
+        a4} <> ps)) == True{} : Bool}, h_l)
+
+# a string's state where a low surrogate's escape may come next is one where
+# any other piece may
+def sc_sh(
+  +its: List<&2, M6.It>,
+  +rws: List<&2, Char>,
+  +ps: List<&2, D2.Piece>,
+  +bf: List<&2, Char>,
+  +tk: List<&2, Lex.Tok>,
+  h: M13.sc(its, rws, ps, bf, tk)
+) -> M13.sh(its, rws, ps, bf, tk):
+  (icp, (ebf, hps)) = h
+  (icp, (ebf, M6.and_right(M13.no_high(ps), M13.rspell_ok(ps), hps)))
+
 # jl through a character a string keeps, once whether it is a control is named
 law j_raw:
   for b: Bool
@@ -2232,19 +2357,64 @@ law j_raw:
   for e: {Lex.classify(ch) == cls : Lex.Class}
   for hq: {notqb(cls) == True{} : Bool}
   for hlt: {U32.is_lt(Char.to_u32(ch), 32) == b : Bool}
-  for h: jl(Lex.Lex{Lex.Str{}, bf, tk}, rc)
+  for +its: List<&2, M6.It>
+  for +rws: List<&2, Char>
+  for +ps: List<&2, D2.Piece>
+  for scp: M13.sh(its, rws, ps, bf, tk)
+  for erc: {rc == rsp(ps, '"' <> List.append(&2, Char, rws, ritems(its))) : List<&2, Char>}
   jl(Lex.step.str.go(ch, bf, tk, b), ch <> rc)
 
-def j_raw(b, ch, bf, _tk, rc, cls, e, hq, hlt, h):
+def j_raw(b, ch, bf, _tk, rc, cls, e, hq, hlt, its, rws, ps, scp, erc):
   match b:
     case True{}:
       Unit{}
     case False{}:
-      (+its, (+rws, (+ps, ((icp, (ebf, hps)), erc)))) = h
+      (icp, (ebf, hps)) = scp
       (its, (rws, (D2.PRaw{ch} <> ps, ((icp, (Equal.cong(List<&2, Char>, List<&2, Char>, zz => ch <> zz, bf,
-        M13.pchars(ps), ebf), M6.and2(D1.raw_char(ch),
-        D2.spell_ok(ps), rawc(ch, cls, e, hq, hlt), hps))), Equal.cong(List<&2, Char>, List<&2, Char>,
-          zz => ch <> zz, rc, rsp(ps, '"' <> List.append(&2, Char, rws, ritems(its))), erc)))))
+        M13.pchars(ps), ebf), spell_is(D2.PRaw{ch}, ps, rawc(ch, cls, e, hq, hlt), {==}, {==}, hps))),
+        Equal.cong(List<&2, Char>, List<&2, Char>, zz => ch <> zz, rc, rsp(ps, '"' <> List.append(&2, Char, rws,
+          ritems(its))), erc)))))
+
+# jl through the quotation mark that ends a string
+law j_close:
+  for +ch: Char
+  for +bf: List<&2, Char>
+  for +tk: List<&2, Lex.Tok>
+  for +rc: List<&2, Char>
+  for +e: {Lex.classify(ch) == Lex.CQuote{} : Lex.Class}
+  for +its: List<&2, M6.It>
+  for +rws: List<&2, Char>
+  for +ps: List<&2, D2.Piece>
+  for scp: M13.sh(its, rws, ps, bf, tk)
+  for erc: {rc == rsp(ps, '"' <> List.append(&2, Char, rws, ritems(its))) : List<&2, Char>}
+  jl(Lex.Lex{Lex.Idle{}, [], Lex.TStr{Lex.text(bf)} <> tk}, ch <> rc)
+
+def j_close(ch, bf, tk, rc, e, its, rws, ps, scp, erc):
+  ((etk, (hok, hws)), (ebf, hps)) = scp
+  (M6.It{rws, M6.LS{List.reverse.go(&2, D2.Piece, ps, [])}} <> its, ([], ((Equal.trans(List<&2, Lex.Tok>,
+    Lex.TStr{Lex.text(bf)} <> tk, Lex.TStr{D2.spelled(List.reverse.go(&2, D2.Piece, ps, []))} <> tk,
+    Lex.TStr{D2.spelled(List.reverse.go(&2, D2.Piece, ps, []))} <> M13.rtoks(its), Equal.cong(String, List<&2,
+    Lex.Tok>, zz => Lex.TStr{zz} <> tk, Lex.text(bf), D2.spelled(List.reverse.go(&2, D2.Piece, ps, [])),
+    Equal.trans(String, Lex.text.go(bf, ""), Lex.text.go(M13.pchars(ps), ""), D2.spelled(List.reverse.go(&2,
+    D2.Piece, ps, [])), Equal.cong(List<&2, Char>, String, zz => Lex.text.go(zz, ""), bf, M13.pchars(ps), ebf),
+    text_pc(ps, []))), Equal.cong(List<&2, Lex.Tok>, List<&2, Lex.Tok>,
+    zz => Lex.TStr{D2.spelled(List.reverse.go(&2, D2.Piece, ps, []))} <> zz, tk, M13.rtoks(its), etk)),
+    (M6.and2(M13.allws(rws), Bool.and(D2.spell_ok(List.reverse.go(&2, D2.Piece, ps, [])), M13.itsok(its)), hws,
+    M6.and2(D2.spell_ok(List.reverse.go(&2, D2.Piece, ps, [])), M13.itsok(its), spell_ok_rev(ps, [], hps, {==},
+      joined_nil(ps)),
+      hok)), {==})), Equal.trans(List<&2, Char>, ch <> rc, '"' <> rc, '"' <> List.reverse.go(&2, Char,
+      String.to_list(D2.spell(List.reverse.go(&2, D2.Piece, ps, []))), '"' <> List.append(&2, Char, rws,
+      ritems(its))), Equal.cong(Char, List<&2, Char>, zz => zz <> rc, ch, '"', chr_of(ch, 34, M2.cls_quote(ch, e))),
+      Equal.trans(List<&2, Char>, '"' <> rc, '"' <> rsp(ps, '"' <> List.append(&2, Char, rws, ritems(its))),
+      '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(List.reverse.go(&2, D2.Piece, ps, []))),
+      '"' <> List.append(&2, Char, rws, ritems(its))), Equal.cong(List<&2, Char>, List<&2, Char>, zz => '"' <> zz,
+      rc, rsp(ps, '"' <> List.append(&2, Char, rws, ritems(its))), erc), Equal.cong(List<&2, Char>, List<&2, Char>,
+      zz => '"' <> zz, rsp(ps, '"' <> List.append(&2, Char, rws, ritems(its))), List.reverse.go(&2, Char,
+      String.to_list(D2.spell(List.reverse.go(&2, D2.Piece, ps, []))), '"' <> List.append(&2, Char, rws,
+      ritems(its))), Equal.sym(List<&2, Char>, List.reverse.go(&2, Char,
+      String.to_list(D2.spell(List.reverse.go(&2, D2.Piece, ps, []))), '"' <> List.append(&2, Char, rws,
+      ritems(its))), rsp(ps, '"' <> List.append(&2, Char, rws, ritems(its))), spell_rev(ps, [],
+      '"' <> List.append(&2, Char, rws, ritems(its))))))))))
 
 # jl through one character from mode Lex.Str
 law j_str:
@@ -2260,30 +2430,8 @@ law j_str:
 def j_str(cls, ch, bf, tk, rc, e, h):
   match cls:
     case Lex.CQuote{}:
-      (+its, (+rws, (+ps, (((etk, (hok, hws)), (ebf, hps)), erc)))) = h
-      (M6.It{rws, M6.LS{List.reverse.go(&2, D2.Piece, ps, [])}} <> its, ([], ((Equal.trans(List<&2, Lex.Tok>,
-        Lex.TStr{Lex.text(bf)} <> tk, Lex.TStr{D2.spelled(List.reverse.go(&2, D2.Piece, ps, []))} <> tk,
-        Lex.TStr{D2.spelled(List.reverse.go(&2, D2.Piece, ps, []))} <> M13.rtoks(its), Equal.cong(String, List<&2,
-        Lex.Tok>, zz => Lex.TStr{zz} <> tk, Lex.text(bf), D2.spelled(List.reverse.go(&2, D2.Piece, ps, [])),
-        Equal.trans(String, Lex.text.go(bf, ""), Lex.text.go(M13.pchars(ps), ""), D2.spelled(List.reverse.go(&2,
-        D2.Piece, ps, [])), Equal.cong(List<&2, Char>, String, zz => Lex.text.go(zz, ""), bf, M13.pchars(ps), ebf),
-        text_pc(ps, []))), Equal.cong(List<&2, Lex.Tok>, List<&2, Lex.Tok>,
-        zz => Lex.TStr{D2.spelled(List.reverse.go(&2, D2.Piece, ps, []))} <> zz, tk, M13.rtoks(its), etk)),
-        (M6.and2(M13.allws(rws), Bool.and(D2.spell_ok(List.reverse.go(&2, D2.Piece, ps, [])), M13.itsok(its)), hws,
-        M6.and2(D2.spell_ok(List.reverse.go(&2, D2.Piece, ps, [])), M13.itsok(its), spell_ok_rev(ps, [], hps, {==}),
-          hok)), {==})), Equal.trans(List<&2, Char>, ch <> rc, '"' <> rc, '"' <> List.reverse.go(&2, Char,
-          String.to_list(D2.spell(List.reverse.go(&2, D2.Piece, ps, []))), '"' <> List.append(&2, Char, rws,
-          ritems(its))), Equal.cong(Char, List<&2, Char>, zz => zz <> rc, ch, '"', chr_of(ch, 34, M2.cls_quote(ch, e))),
-          Equal.trans(List<&2, Char>, '"' <> rc, '"' <> rsp(ps, '"' <> List.append(&2, Char, rws, ritems(its))),
-          '"' <> List.reverse.go(&2, Char, String.to_list(D2.spell(List.reverse.go(&2, D2.Piece, ps, []))),
-          '"' <> List.append(&2, Char, rws, ritems(its))), Equal.cong(List<&2, Char>, List<&2, Char>, zz => '"' <> zz,
-          rc, rsp(ps, '"' <> List.append(&2, Char, rws, ritems(its))), erc), Equal.cong(List<&2, Char>, List<&2, Char>,
-          zz => '"' <> zz, rsp(ps, '"' <> List.append(&2, Char, rws, ritems(its))), List.reverse.go(&2, Char,
-          String.to_list(D2.spell(List.reverse.go(&2, D2.Piece, ps, []))), '"' <> List.append(&2, Char, rws,
-          ritems(its))), Equal.sym(List<&2, Char>, List.reverse.go(&2, Char,
-          String.to_list(D2.spell(List.reverse.go(&2, D2.Piece, ps, []))), '"' <> List.append(&2, Char, rws,
-          ritems(its))), rsp(ps, '"' <> List.append(&2, Char, rws, ritems(its))), spell_rev(ps, [],
-          '"' <> List.append(&2, Char, rws, ritems(its))))))))))
+      (+its, (+rws, (+ps, (scp, erc)))) = h
+      j_close(ch, bf, tk, rc, e, its, rws, ps, sc_sh(its, rws, ps, bf, tk, scp), erc)
     case Lex.CBack{}:
       (+its, (+rws, (+ps, (scp, erc)))) = h
       (its, (rws, (ps, (scp, Equal.trans(List<&2, Char>, ch <> rc, '\\' <> rc, '\\' <> rsp(ps, '"' <> List.append(&2,
@@ -2291,11 +2439,17 @@ def j_str(cls, ch, bf, tk, rc, e, h):
         M2.cls_back(ch, e))), Equal.cong(List<&2, Char>, List<&2, Char>, zz => '\\' <> zz, rc, rsp(ps,
         '"' <> List.append(&2, Char, rws, ritems(its))), erc))))))
     case Lex.CPunct{+tt}:
-      j_raw(U32.is_lt(Char.to_u32(ch), 32), ch, bf, tk, rc, Lex.CPunct{tt}, e, {==}, {==}, h)
+      (+its, (+rws, (+ps, (scp, erc)))) = h
+      j_raw(U32.is_lt(Char.to_u32(ch), 32), ch, bf, tk, rc, Lex.CPunct{tt}, e, {==}, {==}, its, rws, ps, sc_sh(its, rws,
+        ps, bf, tk, scp), erc)
     case Lex.CSpace{}:
-      j_raw(U32.is_lt(Char.to_u32(ch), 32), ch, bf, tk, rc, Lex.CSpace{}, e, {==}, {==}, h)
+      (+its, (+rws, (+ps, (scp, erc)))) = h
+      j_raw(U32.is_lt(Char.to_u32(ch), 32), ch, bf, tk, rc, Lex.CSpace{}, e, {==}, {==}, its, rws, ps, sc_sh(its, rws,
+        ps, bf, tk, scp), erc)
     case Lex.COther{}:
-      j_raw(U32.is_lt(Char.to_u32(ch), 32), ch, bf, tk, rc, Lex.COther{}, e, {==}, {==}, h)
+      (+its, (+rws, (+ps, (scp, erc)))) = h
+      j_raw(U32.is_lt(Char.to_u32(ch), 32), ch, bf, tk, rc, Lex.COther{}, e, {==}, {==}, its, rws, ps, sc_sh(its, rws,
+        ps, bf, tk, scp), erc)
 
 # jl through the character after a backslash that is not u, by what it stands for
 law j_eput:
@@ -2305,20 +2459,23 @@ law j_eput:
   for +tk: List<&2, Lex.Tok>
   for +rc: List<&2, Char>
   for +em: {Lex.unescape(ch) == mb : Maybe<&2, Char>}
-  for h: jl(Lex.Lex{Lex.Esc{}, bf, tk}, rc)
+  for +its: List<&2, M6.It>
+  for +rws: List<&2, Char>
+  for +ps: List<&2, D2.Piece>
+  for scp: M13.sh(its, rws, ps, bf, tk)
+  for erc: {rc == '\\' <> rsp(ps, '"' <> List.append(&2, Char, rws, ritems(its))) : List<&2, Char>}
   jl(Lex.escape.put(mb, bf, tk), ch <> rc)
 
-def j_eput(mb, ch, bf, _tk, rc, em, h):
+def j_eput(mb, ch, bf, _tk, rc, em, its, rws, ps, scp, erc):
   match mb:
     case Some{+c2}:
-      (+its, (+rws, (+ps, ((icp, (ebf, hps)), erc)))) = h
+      (icp, (ebf, hps)) = scp
       (its, (rws, (D2.PEsc{ch} <> ps, ((icp, (Equal.trans(List<&2, Char>, c2 <> bf, c2 <> M13.pchars(ps),
         D2.some_or(D2.unesc(ch), ch) <> M13.pchars(ps), Equal.cong(List<&2, Char>, List<&2, Char>, zz => c2 <> zz, bf,
         M13.pchars(ps), ebf), Equal.cong(Char, List<&2, Char>, zz => zz <> M13.pchars(ps), c2, D2.some_or(D2.unesc(ch),
         ch), Equal.sym(Char, D2.some_or(D2.unesc(ch), ch), c2, Equal.cong(Maybe<&2, Char>, Char,
-        zz => D2.some_or(zz, ch), D2.unesc(ch), Some{c2}, em)))), M6.and2(D2.has_char(D2.unesc(ch)),
-        D2.spell_ok(ps),
-        Equal.cong(Maybe<&2, Char>, Bool, zz => D2.has_char(zz), D2.unesc(ch), Some{c2}, em), hps))),
+        zz => D2.some_or(zz, ch), D2.unesc(ch), Some{c2}, em)))), spell_is(D2.PEsc{ch}, ps,
+        Equal.cong(Maybe<&2, Char>, Bool, zz => D2.has_char(zz), D2.unesc(ch), Some{c2}, em), {==}, {==}, hps))),
         Equal.cong(List<&2, Char>, List<&2, Char>, zz => ch <> zz, rc, '\\' <> rsp(ps, '"' <> List.append(&2, Char,
           rws, ritems(its))), erc)))))
     case None{}:
@@ -2344,32 +2501,79 @@ def j_esc(b, ch, bf, tk, rc, eu, h):
         chr_of(ch, 117, M13.ueq(Char.to_u32(ch), 117, eu))), Equal.cong(List<&2, Char>, List<&2, Char>, zz => 'u' <> zz,
         rc, '\\' <> rsp(ps, '"' <> List.append(&2, Char, rws, ritems(its))), erc)))))))
     case False{}:
-      j_eput(Lex.unescape(ch), ch, bf, tk, rc, {==}, h)
+      (+its, (+rws, (+ps, (scp, erc)))) = h
+      j_eput(Lex.unescape(ch), ch, bf, tk, rc, {==}, its, rws, ps, sc_sh(its, rws, ps, bf, tk, scp), erc)
 
-# jl through the character after a high surrogate's escape, once whether it is
-# a backslash is named
+# a code point equal to a high surrogate is one
+def hi_is(
+  +hi: U32,
+  +cp: U32,
+  ec: {hi == cp : U32},
+  h: {D2.in_hi(hi) == True{} : Bool}
+) -> {D2.in_hi(cp) == True{} : Bool}:
+  %ec : {D2.in_hi(_) == True{} : Bool}
+  h
+
+# a string's state after a high surrogate's escape, once what follows shows
+# that the escape stands alone
+def lone_sh(
+  +its: List<&2, M6.It>,
+  +rws: List<&2, Char>,
+  +ps: List<&2, D2.Piece>,
+  +bf: List<&2, Char>,
+  +tk: List<&2, Lex.Tok>,
+  +hi: U32,
+  +h1: Char,
+  +h2: Char,
+  +h3: Char,
+  +h4: Char,
+  scp: M13.sh(its, rws, ps, bf, tk),
+  hjp: hj(hi, h1, h2, h3, h4)
+) -> M13.sh(its, rws, D2.PHigh{h1, h2, h3, h4} <> ps, D2.lone() <> bf, tk):
+  (icp, (ebf, hps)) = scp
+  (hh1, (hh2, (hh3, (hh4, (ehi, hin))))) = hjp
+  (icp, (Equal.cong(List<&2, Char>, List<&2, Char>, zz => D2.lone() <> zz, bf, M13.pchars(ps), ebf),
+    and_more(D2.piece.ok(D2.PHigh{h1, h2, h3, h4}), M13.rspell_ok(ps), M14.ph_is(h1, h2, h3, h4,
+      M14.quad_is(h1, h2, h3, h4, hh1, hh2, hh3, hh4), hi_is(hi, D2.hex4(h1, h2, h3, h4), ehi, hin)), hps)))
+
+# jl through the character after a high surrogate's escape, by its class
 law j_hi:
-  for b: Bool
+  for cls: Lex.Class
   for +hi: U32
   for +ch: Char
   for +bf: List<&2, Char>
   for +tk: List<&2, Lex.Tok>
   for +rc: List<&2, Char>
-  for eb: {U32.is_eq(Char.to_u32(ch), 92) == b : Bool}
+  for +e: {Lex.classify(ch) == cls : Lex.Class}
   for h: jl(Lex.Lex{Lex.Hi{hi}, bf, tk}, rc)
-  jl(Lex.step.hi.go(hi, bf, tk, b), ch <> rc)
+  jl(Lex.step(Lex.Hi{hi}, cls, ch, bf, tk), ch <> rc)
 
-def j_hi(b, _hi, ch, _bf, _tk, rc, eb, h):
-  match b:
-    case True{}:
+def j_hi(cls, hi, ch, bf, tk, rc, e, h):
+  match cls:
+    case Lex.CBack{}:
       (+its, (+rws, (+ps, (+h1, (+h2, (+h3, (+h4, (scp, (hjp, erc))))))))) = h
       (its, (rws, (ps, (h1, (h2, (h3, (h4, (scp, (hjp, Equal.trans(List<&2, Char>, ch <> rc, '\\' <> rc,
         '\\' <> h4 <> h3 <> h2 <> h1 <> 'u' <> '\\' <> rsp(ps, '"' <> List.append(&2, Char, rws, ritems(its))),
-        Equal.cong(Char, List<&2, Char>, zz => zz <> rc, ch, '\\', chr_of(ch, 92, M13.ueq(Char.to_u32(ch), 92, eb))),
+        Equal.cong(Char, List<&2, Char>, zz => zz <> rc, ch, '\\', chr_of(ch, 92, M2.cls_back(ch, e))),
         Equal.cong(List<&2, Char>, List<&2, Char>, zz => '\\' <> zz, rc, h4 <> h3 <> h2 <> h1 <> 'u' <> '\\' <> rsp(ps,
         '"' <> List.append(&2, Char, rws, ritems(its))), erc)))))))))))
-    case False{}:
-      Unit{}
+    case Lex.CQuote{}:
+      (+its, (+rws, (+ps, (+h1, (+h2, (+h3, (+h4, (scp, (hjp, erc))))))))) = h
+      j_close(ch, D2.lone() <> bf, tk, rc, e, its, rws, D2.PHigh{h1, h2, h3, h4} <> ps, lone_sh(its, rws, ps, bf, tk,
+        hi,
+        h1, h2, h3, h4, scp, hjp), erc)
+    case Lex.CPunct{+tt}:
+      (+its, (+rws, (+ps, (+h1, (+h2, (+h3, (+h4, (scp, (hjp, erc))))))))) = h
+      j_raw(U32.is_lt(Char.to_u32(ch), 32), ch, D2.lone() <> bf, tk, rc, Lex.CPunct{tt}, e, {==}, {==}, its, rws,
+        D2.PHigh{h1, h2, h3, h4} <> ps, lone_sh(its, rws, ps, bf, tk, hi, h1, h2, h3, h4, scp, hjp), erc)
+    case Lex.CSpace{}:
+      (+its, (+rws, (+ps, (+h1, (+h2, (+h3, (+h4, (scp, (hjp, erc))))))))) = h
+      j_raw(U32.is_lt(Char.to_u32(ch), 32), ch, D2.lone() <> bf, tk, rc, Lex.CSpace{}, e, {==}, {==}, its, rws,
+        D2.PHigh{h1, h2, h3, h4} <> ps, lone_sh(its, rws, ps, bf, tk, hi, h1, h2, h3, h4, scp, hjp), erc)
+    case Lex.COther{}:
+      (+its, (+rws, (+ps, (+h1, (+h2, (+h3, (+h4, (scp, (hjp, erc))))))))) = h
+      j_raw(U32.is_lt(Char.to_u32(ch), 32), ch, D2.lone() <> bf, tk, rc, Lex.COther{}, e, {==}, {==}, its, rws,
+        D2.PHigh{h1, h2, h3, h4} <> ps, lone_sh(its, rws, ps, bf, tk, hi, h1, h2, h3, h4, scp, hjp), erc)
 
 # jl through the character after a high surrogate's escape and a backslash,
 # once whether it is u is named
@@ -2382,9 +2586,9 @@ law j_hiesc:
   for +rc: List<&2, Char>
   for eb: {U32.is_eq(Char.to_u32(ch), 117) == b : Bool}
   for h: jl(Lex.Lex{Lex.HiEsc{hi}, bf, tk}, rc)
-  jl(Lex.step.hiesc.go(hi, bf, tk, b), ch <> rc)
+  jl(Lex.step.hiesc.go(ch, hi, bf, tk, b), ch <> rc)
 
-def j_hiesc(b, _hi, ch, _bf, _tk, rc, eb, h):
+def j_hiesc(b, hi, ch, bf, tk, rc, eb, h):
   match b:
     case True{}:
       (+its, (+rws, (+ps, (+h1, (+h2, (+h3, (+h4, (scp, (hjp, erc))))))))) = h
@@ -2395,16 +2599,9 @@ def j_hiesc(b, _hi, ch, _bf, _tk, rc, eb, h):
         '\\' <> h4 <> h3 <> h2 <> h1 <> 'u' <> '\\' <> rsp(ps, '"' <> List.append(&2, Char, rws, ritems(its))),
         erc))))))))))))
     case False{}:
-      Unit{}
-
-# a well spelled piece in front of well spelled ones
-def spell_is(
-  +pc: D2.Piece,
-  +ps: List<&2, D2.Piece>,
-  h_c: {D2.piece.ok(pc) == True{} : Bool},
-  h_s: {D2.spell_ok(ps) == True{} : Bool}
-) -> {D2.spell_ok(pc <> ps) == True{} : Bool}:
-  M6.and2(D2.piece.ok(pc), D2.spell_ok(ps), h_c, h_s)
+      (+its, (+rws, (+ps, (+h1, (+h2, (+h3, (+h4, (scp, (hjp, erc))))))))) = h
+      j_eput(Lex.unescape(ch), ch, D2.lone() <> bf, tk, rc, {==}, its, rws, D2.PHigh{h1, h2, h3, h4} <> ps,
+        lone_sh(its, rws, ps, bf, tk, hi, h1, h2, h3, h4, scp, hjp), erc)
 
 # jl through a \u escape's four digits and the code point they spell, by what
 # kind of code point it is
@@ -2425,19 +2622,21 @@ law j_uend:
   for hd2: {D2.hexd(d2) == True{} : Bool}
   for hd3: {D2.hexd(d3) == True{} : Bool}
   for hd4: {D2.hexd(d4) == True{} : Bool}
-  for scp: M13.sc(its, rws, ps, bf, tk)
+  for scp: M13.sh(its, rws, ps, bf, tk)
+  for hn: {M15.is_slo(key) == True{} : Bool} -> {M13.no_high(ps) == True{} : Bool}
   for erc: {rc == d3 <> d2 <> d1 <> 'u' <> '\\' <> rsp(ps, '"' <> List.append(&2, Char, rws, ritems(its))) : List<&2,
     Char>}
   jl(Lex.unicode.end.go(D2.hex4(d1, d2, d3, d4), bf, tk, key), d4 <> rc)
 
-def j_uend(key, d1, d2, d3, d4, bf, _tk, rc, its, rws, ps, ek, hd1, hd2, hd3, hd4, scp, erc):
+def j_uend(key, d1, d2, d3, d4, bf, _tk, rc, its, rws, ps, ek, hd1, hd2, hd3, hd4, scp, hn, erc):
   match key:
     case Lex.SOk{}:
       (icp, (ebf, hps)) = scp
       (its, (rws, (D2.PU{d1, d2, d3, d4} <> ps, ((icp, (Equal.cong(List<&2, Char>, List<&2, Char>,
         zz => Char.from_u32(D2.hex4(d1, d2, d3, d4)) <> zz, bf, M13.pchars(ps), ebf),
         spell_is(D2.PU{d1, d2, d3, d4}, ps, M14.pu_is(d1, d2, d3, d4,
-          M14.quad_is(d1, d2, d3, d4, hd1, hd2, hd3, hd4), sur_inv(D2.hex4(d1, d2, d3, d4), Lex.SOk{}, ek)), hps))),
+          M14.quad_is(d1, d2, d3, d4, hd1, hd2, hd3, hd4), sur_inv(D2.hex4(d1, d2, d3, d4), Lex.SOk{}, ek)), {==},
+            {==}, hps))),
         Equal.cong(List<&2, Char>, List<&2, Char>, zz => d4 <> zz, rc, d3 <> d2 <> d1 <> 'u' <> '\\' <> rsp(ps,
           '"' <> List.append(&2, Char, rws, ritems(its))), erc)))))
     case Lex.SHi{}:
@@ -2445,7 +2644,14 @@ def j_uend(key, d1, d2, d3, d4, bf, _tk, rc, its, rws, ps, ek, hd1, hd2, hd3, hd
         Lex.SHi{}, ek)))))), Equal.cong(List<&2, Char>, List<&2, Char>, zz => d4 <> zz, rc,
         d3 <> d2 <> d1 <> 'u' <> '\\' <> rsp(ps, '"' <> List.append(&2, Char, rws, ritems(its))), erc))))))))))
     case Lex.SLo{}:
-      Unit{}
+      (icp, (ebf, hps)) = scp
+      +low = {D2.PLow{d1, d2, d3, d4} : D2.Piece}
+      (its, (rws, (low <> ps, ((icp, (Equal.cong(List<&2, Char>, List<&2, Char>, zz => D2.lone() <> zz, bf,
+        M13.pchars(ps), ebf), M6.and2(Bool.and(D2.piece.ok(low), M13.no_high(ps)), M13.rspell_ok(ps),
+        M6.and2(D2.piece.ok(low), M13.no_high(ps), M14.pl_is(d1, d2, d3, d4, M14.quad_is(d1, d2, d3, d4, hd1, hd2, hd3,
+          hd4), sur_inv(D2.hex4(d1, d2, d3, d4), Lex.SLo{}, ek)), hn({==})), hps))),
+        Equal.cong(List<&2, Char>, List<&2, Char>, zz => d4 <> zz, rc, d3 <> d2 <> d1 <> 'u' <> '\\' <> rsp(ps,
+          '"' <> List.append(&2, Char, rws, ritems(its))), erc)))))
 
 # jl through one hex digit of a \u escape, by how many are left
 law j_uput:
@@ -2466,11 +2672,14 @@ law j_uput:
 def j_uput(left, acc, ch, bf, tk, rc, its, rws, ps, eh, scp, uh):
   match left:
     case 0n:
+      (icp, (ebf, hps)) = scp
       (+d1, (+d2, (+d3, (hd1, (hd2, (hd3, (ea, erc))))))) = uh
+      +hq = {hps : {Bool.and(M13.no_high(ps), M13.rspell_ok(ps)) == True{} : Bool}}
       ea2 = Equal.sym(U32, acc, D2.hex.acc(D2.hex.acc(D2.hex.acc(0, d1), d2), d3), ea)
       %ea2 : jl(Lex.unicode.end(U32.add(U32.mul(_, 16), Lex.hex(ch)), bf, tk), ch <> rc)
       j_uend(Lex.unicode.sur(D2.hex4(d1, d2, d3, ch)), d1, d2, d3, ch, bf, tk, rc, its, rws, ps, {==}, hd1, hd2, hd3,
-        eh, scp, erc)
+        eh, (icp, (ebf, M6.and_right(M13.no_high(ps), M13.rspell_ok(ps), hq))),
+        _e => M6.and_left(M13.no_high(ps), M13.rspell_ok(ps), hq), erc)
     case 1n+l1:
       match l1:
         case 0n:
@@ -2517,16 +2726,6 @@ def j_uni(b, left, acc, ch, bf, tk, rc, eh, h):
     case False{}:
       Unit{}
 
-# a code point equal to a high surrogate is one
-def hi_is(
-  +hi: U32,
-  +cp: U32,
-  ec: {hi == cp : U32},
-  h: {D2.in_hi(hi) == True{} : Bool}
-) -> {D2.in_hi(cp) == True{} : Bool}:
-  %ec : {D2.in_hi(_) == True{} : Bool}
-  h
-
 # jl through a low surrogate's \u escape's four digits and the code point they
 # spell, by what kind of code point it is
 law j_lend:
@@ -2551,13 +2750,13 @@ law j_lend:
   for hd2: {D2.hexd(d2) == True{} : Bool}
   for hd3: {D2.hexd(d3) == True{} : Bool}
   for hd4: {D2.hexd(d4) == True{} : Bool}
-  for scp: M13.sc(its, rws, ps, bf, tk)
+  for scp: M13.sh(its, rws, ps, bf, tk)
   for hjp: hj(hi, h1, h2, h3, h4)
   for erc: {rc == d3 <> d2 <> d1 <> 'u' <> '\\' <> h4 <> h3 <> h2 <> h1 <> 'u' <> '\\' <> rsp(ps,
     '"' <> List.append(&2, Char, rws, ritems(its))) : List<&2, Char>}
   jl(Lex.unicode.low.end.go(D2.hex4(d1, d2, d3, d4), hi, bf, tk, key), d4 <> rc)
 
-def j_lend(key, d1, d2, d3, d4, hi, h1, h2, h3, h4, bf, _tk, rc, its, rws, ps, ek, hd1, hd2, hd3, hd4, scp, hjp, erc):
+def j_lend(key, d1, d2, d3, d4, hi, h1, h2, h3, h4, bf, tk, rc, its, rws, ps, ek, hd1, hd2, hd3, hd4, scp, hjp, erc):
   match key:
     case Lex.SLo{}:
       (icp, (ebf, hps)) = scp
@@ -2572,14 +2771,18 @@ def j_lend(key, d1, d2, d3, d4, hi, h1, h2, h3, h4, bf, _tk, rc, its, rws, ps, e
           ps,
         M14.pp_is(h1, h2, h3, h4, d1, d2, d3, d4, M14.quad_is(h1, h2, h3, h4, hh1, hh2, hh3, hh4),
           M14.quad_is(d1, d2, d3, d4, hd1, hd2, hd3, hd4), hi_is(hi, D2.hex4(h1, h2, h3, h4), ehi, hin),
-          sur_inv(D2.hex4(d1, d2, d3, d4), Lex.SLo{}, ek)), hps))),
+          sur_inv(D2.hex4(d1, d2, d3, d4), Lex.SLo{}, ek)), {==}, {==}, hps))),
         Equal.cong(List<&2, Char>, List<&2, Char>, zz => d4 <> zz, rc,
           d3 <> d2 <> d1 <> 'u' <> '\\' <> h4 <> h3 <> h2 <> h1 <> 'u' <> '\\' <> rsp(ps, '"' <> List.append(&2, Char,
           rws, ritems(its))), erc)))))
     case Lex.SOk{}:
-      Unit{}
+      j_uend(Lex.SOk{}, d1, d2, d3, d4, D2.lone() <> bf, tk, rc, its, rws, D2.PHigh{h1, h2, h3, h4} <> ps, ek, hd1, hd2,
+        hd3, hd4, lone_sh(its, rws, ps, bf, tk, hi, h1, h2, h3, h4, scp, hjp), xx => M6.no({M13.no_high(D2.PHigh{h1, h2,
+        h3, h4} <> ps) == True{} : Bool}, xx), erc)
     case Lex.SHi{}:
-      Unit{}
+      j_uend(Lex.SHi{}, d1, d2, d3, d4, D2.lone() <> bf, tk, rc, its, rws, D2.PHigh{h1, h2, h3, h4} <> ps, ek, hd1, hd2,
+        hd3, hd4, lone_sh(its, rws, ps, bf, tk, hi, h1, h2, h3, h4, scp, hjp), xx => M6.no({M13.no_high(D2.PHigh{h1, h2,
+        h3, h4} <> ps) == True{} : Bool}, xx), erc)
 
 # jl through one hex digit of a low surrogate's \u escape, by how many are left
 law j_lput:
@@ -2598,7 +2801,7 @@ law j_lput:
   for +h3: Char
   for +h4: Char
   for +eh: {Lex.hex.ok(Char.to_u32(ch)) == True{} : Bool}
-  for scp: M13.sc(its, rws, ps, bf, tk)
+  for scp: M13.sh(its, rws, ps, bf, tk)
   for hjp: hj(hi, h1, h2, h3, h4)
   for uh: uj(left, acc, 'u' <> '\\' <> h4 <> h3 <> h2 <> h1 <> 'u' <> '\\' <> rsp(ps, '"' <> List.append(&2, Char, rws,
     ritems(its))), rc)
@@ -2686,7 +2889,7 @@ def jm_step(md, bf, tk, ch, rc, h):
     case Lex.Uni{left, +acc}:
       j_uni(Lex.hex.ok(Char.to_u32(ch)), left, acc, ch, bf, tk, rc, {==}, h)
     case Lex.Hi{+hi}:
-      j_hi(U32.is_eq(Char.to_u32(ch), 92), hi, ch, bf, tk, rc, {==}, h)
+      j_hi(Lex.classify(ch), hi, ch, bf, tk, rc, {==}, h)
     case Lex.HiEsc{+hi}:
       j_hiesc(U32.is_eq(Char.to_u32(ch), 117), hi, ch, bf, tk, rc, {==}, h)
     case Lex.Lo{left, +acc, +hi}:

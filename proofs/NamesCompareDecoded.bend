@@ -34,6 +34,11 @@ def wf_one(val, h):
   %hl : {Lazy.stop(Bool, Bool.not(_), False{}, _u => V.wf.go(V.JNil{}, V.WObj{})) == True{} : Bool}
   {==}
 
+# the lexer after a one-member object with the member's tokens and its name
+def shut(toks: List<&2, Lex.Tok>, name: String) -> Lex.Lex:
+  Lex.Lex{Lex.Idle{}, [], Lex.TCloseObj{} <> List.reverse.go(&2, Lex.Tok, toks,
+    Lex.TColon{} <> Lex.TStr{name} <> [Lex.TOpenObj{}])}
+
 # the character lexer on a one-member object whose name is spelled in pieces
 law obj_lex:
   for +ps: List<&2, D2.Piece>
@@ -45,76 +50,37 @@ law obj_lex:
     []}) == M6.pend(V.JObj{V.JPair{D2.spelled(ps), val, V.JNil{}}}, []) : Lex.Lex}
 
 def obj_lex(ps, val, h_ok, h_sc, h_wf):
-  Equal.trans(Lex.Lex, Lex.run(String.to_list("{\"" ++ D2.spell(ps) ++ "\":" ++ Ezjson.print(val) ++ "}"),
-    Lex.Lex{Lex.Idle{}, [], []}), Lex.run(String.to_list(D2.spell(ps) ++ "\":" ++ Ezjson.print(val) ++ "}"),
-    Lex.Lex{Lex.Str{}, [], [Lex.TOpenObj{}]}), M6.pend(V.JObj{V.JPair{D2.spelled(ps), val, V.JNil{}}}, []),
-        M13.seq("{\"",
-    D2.spell(ps) ++ "\":" ++ Ezjson.print(val) ++ "}", Lex.Lex{Lex.Idle{}, [], []}, Lex.Lex{Lex.Str{}, [],
-    [Lex.TOpenObj{}]}, {==}), Equal.trans(Lex.Lex,
-    Lex.run(String.to_list(D2.spell(ps) ++ "\":" ++ Ezjson.print(val) ++ "}"), Lex.Lex{Lex.Str{}, [],
-    [Lex.TOpenObj{}]}), Lex.run(String.to_list("\":" ++ Ezjson.print(val) ++ "}"), Lex.Lex{Lex.Str{},
-    List.reverse.go(&2, Char, String.to_list(D2.spelled(ps)), []), [Lex.TOpenObj{}]}),
-    M6.pend(V.JObj{V.JPair{D2.spelled(ps), val, V.JNil{}}}, []), M13.seq(D2.spell(ps),
-        "\":" ++ Ezjson.print(val) ++ "}",
-    Lex.Lex{Lex.Str{}, [], [Lex.TOpenObj{}]}, Lex.Lex{Lex.Str{}, List.reverse.go(&2, Char,
-    String.to_list(D2.spelled(ps)), []), [Lex.TOpenObj{}]}, Equal.trans(Lex.Lex,
-    Lex.run(String.to_list(D2.spell(ps)), Lex.Lex{Lex.Str{}, [], [Lex.TOpenObj{}]}),
-    M2.lex.app(Lex.run(String.to_list(D2.spell(ps)), Lex.Lex{Lex.Str{}, [], []}), [Lex.TOpenObj{}]), Lex.Lex{Lex.Str{},
-    List.reverse.go(&2, Char, String.to_list(D2.spelled(ps)), []), [Lex.TOpenObj{}]},
-    M8.run_pass(String.to_list(D2.spell(ps)), Lex.Lex{Lex.Str{}, [], []}, [Lex.TOpenObj{}]), Equal.cong(Lex.Lex,
-    Lex.Lex, zz => M2.lex.app(zz, [Lex.TOpenObj{}]), Lex.run(String.to_list(D2.spell(ps)), Lex.Lex{Lex.Str{}, [], []}),
-    Lex.Lex{Lex.Str{}, List.reverse.go(&2, Char, String.to_list(D2.spelled(ps)), []), []}, M12.spell_lex(ps, h_ok,
-    [])))), Equal.trans(Lex.Lex, Lex.run(String.to_list("\":" ++ Ezjson.print(val) ++ "}"), Lex.Lex{Lex.Str{},
-    List.reverse.go(&2, Char, String.to_list(D2.spelled(ps)), []), [Lex.TOpenObj{}]}),
-    Lex.run(String.to_list(Ezjson.print(val) ++ "}"), Lex.Lex{Lex.Idle{}, [],
-    Lex.TColon{} <> Lex.TStr{Lex.text(List.reverse.go(&2, Char, String.to_list(D2.spelled(ps)),
-    []))} <> [Lex.TOpenObj{}]}), M6.pend(V.JObj{V.JPair{D2.spelled(ps), val, V.JNil{}}}, []), M13.seq("\":",
-    Ezjson.print(val) ++ "}", Lex.Lex{Lex.Str{}, List.reverse.go(&2, Char, String.to_list(D2.spelled(ps)), []),
-    [Lex.TOpenObj{}]}, Lex.Lex{Lex.Idle{}, [], Lex.TColon{} <> Lex.TStr{Lex.text(List.reverse.go(&2, Char,
-    String.to_list(D2.spelled(ps)), []))} <> [Lex.TOpenObj{}]}, {==}), Equal.trans(Lex.Lex,
-    Lex.run(String.to_list(Ezjson.print(val) ++ "}"), Lex.Lex{Lex.Idle{}, [],
-    Lex.TColon{} <> Lex.TStr{Lex.text(List.reverse.go(&2, Char, String.to_list(D2.spelled(ps)),
-    []))} <> [Lex.TOpenObj{}]}), Lex.run(String.to_list("}"), M6.pend(val,
-    Lex.TColon{} <> Lex.TStr{Lex.text(List.reverse.go(&2, Char, String.to_list(D2.spelled(ps)),
-    []))} <> [Lex.TOpenObj{}])), M6.pend(V.JObj{V.JPair{D2.spelled(ps), val, V.JNil{}}}, []), M13.seq(Ezjson.print(val),
-    "}", Lex.Lex{Lex.Idle{}, [], Lex.TColon{} <> Lex.TStr{Lex.text(List.reverse.go(&2, Char,
-    String.to_list(D2.spelled(ps)), []))} <> [Lex.TOpenObj{}]}, M6.pend(val,
-    Lex.TColon{} <> Lex.TStr{Lex.text(List.reverse.go(&2, Char, String.to_list(D2.spelled(ps)),
-    []))} <> [Lex.TOpenObj{}]), M7.lexp(val, V.WVal{}, h_wf, Lex.TColon{} <> Lex.TStr{Lex.text(List.reverse.go(&2, Char,
-    String.to_list(D2.spelled(ps)), []))} <> [Lex.TOpenObj{}])), Equal.trans(Lex.Lex, Lex.run(String.to_list("}"),
-    M6.pend(val, Lex.TColon{} <> Lex.TStr{Lex.text(List.reverse.go(&2, Char, String.to_list(D2.spelled(ps)),
-    []))} <> [Lex.TOpenObj{}])), Lex.Lex{Lex.Idle{}, [], Lex.TCloseObj{} <> List.reverse.go(&2, Lex.Tok, M5.tj(val,
-    V.WVal{}), Lex.TColon{} <> Lex.TStr{Lex.text(List.reverse.go(&2, Char, String.to_list(D2.spelled(ps)),
-    []))} <> [Lex.TOpenObj{}])}, M6.pend(V.JObj{V.JPair{D2.spelled(ps), val, V.JNil{}}}, []), M6.close(val, '}',
-    Lex.TCloseObj{}, {==}, Lex.TColon{} <> Lex.TStr{Lex.text(List.reverse.go(&2, Char,
-    String.to_list(D2.spelled(ps)), []))} <> [Lex.TOpenObj{}]), Equal.trans(Lex.Lex, Lex.Lex{Lex.Idle{}, [],
-    Lex.TCloseObj{} <> List.reverse.go(&2, Lex.Tok, M5.tj(val, V.WVal{}),
-    Lex.TColon{} <> Lex.TStr{Lex.text(List.reverse.go(&2, Char, String.to_list(D2.spelled(ps)),
-    []))} <> [Lex.TOpenObj{}])}, Lex.Lex{Lex.Idle{}, [], Lex.TCloseObj{} <> List.reverse.go(&2, Lex.Tok, M5.tj(val,
-    V.WVal{}), Lex.TColon{} <> Lex.TStr{D2.spelled(ps)} <> [Lex.TOpenObj{}])}, M6.pend(V.JObj{V.JPair{D2.spelled(ps),
-    val, V.JNil{}}}, []), Equal.cong(String, Lex.Lex, zz => Lex.Lex{Lex.Idle{}, [],
-    Lex.TCloseObj{} <> List.reverse.go(&2, Lex.Tok, M5.tj(val, V.WVal{}),
-    Lex.TColon{} <> Lex.TStr{zz} <> [Lex.TOpenObj{}])}, Lex.text(List.reverse.go(&2, Char,
-    String.to_list(D2.spelled(ps)), [])), D2.spelled(ps), M12.text_k(D2.spelled(ps))), Equal.trans(Lex.Lex,
-    Lex.Lex{Lex.Idle{}, [], Lex.TCloseObj{} <> List.reverse.go(&2, Lex.Tok, M5.tj(val, V.WVal{}),
-    Lex.TColon{} <> Lex.TStr{D2.spelled(ps)} <> [Lex.TOpenObj{}])}, Lex.Lex{Lex.Idle{}, [],
-    Lex.TCloseObj{} <> List.reverse.go(&2, Lex.Tok, M5.tj(val, V.WVal{}),
-    Lex.TColon{} <> Lex.TStr{M5.fixs(String.to_list(D2.spelled(ps)))} <> [Lex.TOpenObj{}])},
-    M6.pend(V.JObj{V.JPair{D2.spelled(ps), val, V.JNil{}}}, []), Equal.cong(String, Lex.Lex, zz => Lex.Lex{Lex.Idle{},
-    [], Lex.TCloseObj{} <> List.reverse.go(&2, Lex.Tok, M5.tj(val, V.WVal{}),
-    Lex.TColon{} <> Lex.TStr{zz} <> [Lex.TOpenObj{}])}, D2.spelled(ps), M5.fixs(String.to_list(D2.spelled(ps))),
-    Equal.sym(String, M5.fixs(String.to_list(D2.spelled(ps))), D2.spelled(ps), M11.fixs_id(D2.spelled(ps), h_sc))),
-    Equal.cong(List<&2, Lex.Tok>, Lex.Lex, zz => Lex.Lex{Lex.Idle{}, [], zz}, Lex.TCloseObj{} <> List.reverse.go(&2,
-    Lex.Tok, M5.tj(val, V.WVal{}),
-        Lex.TColon{} <> Lex.TStr{M5.fixs(String.to_list(D2.spelled(ps)))} <> [Lex.TOpenObj{}]),
-    List.reverse.go(&2, Lex.Tok, List.append(&2, Lex.Tok, M5.tj(val, V.WVal{}), [Lex.TCloseObj{}]),
-    Lex.TColon{} <> Lex.TStr{M5.fixs(String.to_list(D2.spelled(ps)))} <> [Lex.TOpenObj{}]), Equal.sym(List<&2, Lex.Tok>,
-    List.reverse.go(&2, Lex.Tok, List.append(&2, Lex.Tok, M5.tj(val, V.WVal{}), [Lex.TCloseObj{}]),
-    Lex.TColon{} <> Lex.TStr{M5.fixs(String.to_list(D2.spelled(ps)))} <> [Lex.TOpenObj{}]),
-    Lex.TCloseObj{} <> List.reverse.go(&2, Lex.Tok, M5.tj(val, V.WVal{}),
-    Lex.TColon{} <> Lex.TStr{M5.fixs(String.to_list(D2.spelled(ps)))} <> [Lex.TOpenObj{}]), M12.rev_snoc_t(M5.tj(val,
-    V.WVal{}), Lex.TCloseObj{},
-    Lex.TColon{} <> Lex.TStr{M5.fixs(String.to_list(D2.spelled(ps)))} <> [Lex.TOpenObj{}]))))))))))
+  +name = {D2.spelled(ps) : String}
+  +fixed = {M5.fixs(String.to_list(name)) : String}
+  +open = {[Lex.TOpenObj{}] : List<&2, Lex.Tok>}
+  +member = {Lex.TColon{} <> Lex.TStr{name} <> open : List<&2, Lex.Tok>}
+  +rest = {Ezjson.print(val) ++ "}" : String}
+  +text = {D2.spell(ps) ++ "\":" ++ rest : String}
+  +from = {Lex.Lex{Lex.Idle{}, [], []} : Lex.Lex}
+  +in = {Lex.Lex{Lex.Str{}, [], open} : Lex.Lex}
+  +at = {Lex.Lex{Lex.Idle{}, [], member} : Lex.Lex}
+  +end = {M6.pend(V.JObj{V.JPair{name, val, V.JNil{}}}, []) : Lex.Lex}
+  +toks = {M5.tj(val, V.WVal{}) : List<&2, Lex.Tok>}
+  +done = {Lex.Lex{Lex.Idle{}, [], Lex.TCloseObj{} <> List.reverse.go(&2, Lex.Tok, toks, member)} : Lex.Lex}
+  Equal.trans(Lex.Lex, Lex.run(String.to_list("{\"" ++ text), from), Lex.run(String.to_list(text), in), end,
+    M13.seq("{\"", text, from, in, {==}),
+    Equal.trans(Lex.Lex, Lex.run(String.to_list(text), in), Lex.run(String.to_list(rest), at), end,
+      M12.spell_in(ps, h_ok, ":" ++ rest, open),
+      Equal.trans(Lex.Lex, Lex.run(String.to_list(rest), at), Lex.run(String.to_list("}"), M6.pend(val, member)), end,
+        M13.seq(Ezjson.print(val), "}", at, M6.pend(val, member), M7.lexp(val, V.WVal{}, h_wf, member)),
+        Equal.trans(Lex.Lex, Lex.run(String.to_list("}"), M6.pend(val, member)), done, end,
+          M6.close(val, '}', Lex.TCloseObj{}, {==}, member),
+          Equal.trans(Lex.Lex, done, shut(toks, fixed), end,
+            Equal.cong(String, Lex.Lex, zz => shut(toks, zz), name, fixed, Equal.sym(String, fixed, name,
+              M11.fixs_id(name, h_sc))),
+            Equal.cong(List<&2, Lex.Tok>, Lex.Lex, zz => Lex.Lex{Lex.Idle{}, [], zz},
+              Lex.TCloseObj{} <> List.reverse.go(&2, Lex.Tok, toks, Lex.TColon{} <> Lex.TStr{fixed} <> open),
+              List.reverse.go(&2, Lex.Tok, List.append(&2, Lex.Tok, toks, [Lex.TCloseObj{}]),
+                Lex.TColon{} <> Lex.TStr{fixed} <> open),
+              Equal.sym(List<&2, Lex.Tok>, List.reverse.go(&2, Lex.Tok, List.append(&2, Lex.Tok, toks,
+                [Lex.TCloseObj{}]), Lex.TColon{} <> Lex.TStr{fixed} <> open),
+                Lex.TCloseObj{} <> List.reverse.go(&2, Lex.Tok, toks, Lex.TColon{} <> Lex.TStr{fixed} <> open),
+                M12.rev_snoc_t(toks, Lex.TCloseObj{}, Lex.TColon{} <> Lex.TStr{fixed} <> open))))))))
 
 # parse on a one-member object whose name is spelled in pieces
 law parse_obj:

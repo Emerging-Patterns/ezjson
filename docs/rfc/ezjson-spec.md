@@ -301,6 +301,7 @@ master's results against the branch's in the description.
 | `as_f32` returns none on overflow (landed) | JSON-TREE-7 | REVIEW-6 |
 | `print` writes U+FFFD for a code point that is not a scalar value (landed) | JSON-STR-1, JSON-STR-5, JSON-PRINT-1 | REVIEW-3 |
 | add `wf` (landed) | JSON-PRINT-1, JSON-PRINT-3 | REVIEW-3 |
+| an unpaired surrogate's `\u` escape reads as U+FFFD, as in Go's `encoding/json`, where it made `parse` `None` (landed after this document; the rows above keep their first wording) | JSON-TEXT-1, JSON-STR-2 | none |
 | add `has` and `len` (landed) | JSON-TREE-8, JSON-TREE-9 | REVIEW-5 |
 | README import hash (landed: v0.4.2's hash; the next release's hash replaces it at publish) | none (docs) | REVIEW-13 |
 

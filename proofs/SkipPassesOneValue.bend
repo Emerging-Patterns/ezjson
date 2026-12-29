@@ -121,21 +121,9 @@ def go_add(aa, xx, st, bb):
       {==}
     case 0n SNil{} Pull.S{Pull.MSkEsc{}, +stack, +goal, +done, True{}}:
       {==}
-    case 0n SNil{} Pull.S{Pull.MSkUni{+left2, +acc}, +stack, +goal, +done, False{}}:
+    case 0n SNil{} Pull.S{Pull.MSkUni{+left2}, +stack, +goal, +done, False{}}:
       {==}
-    case 0n SNil{} Pull.S{Pull.MSkUni{+left2, +acc}, +stack, +goal, +done, True{}}:
-      {==}
-    case 0n SNil{} Pull.S{Pull.MSkHi{+hi}, +stack, +goal, +done, False{}}:
-      {==}
-    case 0n SNil{} Pull.S{Pull.MSkHi{+hi}, +stack, +goal, +done, True{}}:
-      {==}
-    case 0n SNil{} Pull.S{Pull.MSkHiEsc{+hi}, +stack, +goal, +done, False{}}:
-      {==}
-    case 0n SNil{} Pull.S{Pull.MSkHiEsc{+hi}, +stack, +goal, +done, True{}}:
-      {==}
-    case 0n SNil{} Pull.S{Pull.MSkLo{+left2, +acc, +hi}, +stack, +goal, +done, False{}}:
-      {==}
-    case 0n SNil{} Pull.S{Pull.MSkLo{+left2, +acc, +hi}, +stack, +goal, +done, True{}}:
+    case 0n SNil{} Pull.S{Pull.MSkUni{+left2}, +stack, +goal, +done, True{}}:
       {==}
     case 0n SNil{} Pull.S{Pull.MDone{+stop, +saved}, +stack, +goal, +done, False{}}:
       go_md(bb, SNil{}, stop, saved, stack, goal, done, False{})
@@ -197,21 +185,9 @@ def go_add(aa, xx, st, bb):
       {==}
     case 0n SCon{+ch, +tl} Pull.S{Pull.MSkEsc{}, +stack, +goal, +done, True{}}:
       {==}
-    case 0n SCon{+ch, +tl} Pull.S{Pull.MSkUni{+left2, +acc}, +stack, +goal, +done, False{}}:
+    case 0n SCon{+ch, +tl} Pull.S{Pull.MSkUni{+left2}, +stack, +goal, +done, False{}}:
       {==}
-    case 0n SCon{+ch, +tl} Pull.S{Pull.MSkUni{+left2, +acc}, +stack, +goal, +done, True{}}:
-      {==}
-    case 0n SCon{+ch, +tl} Pull.S{Pull.MSkHi{+hi}, +stack, +goal, +done, False{}}:
-      {==}
-    case 0n SCon{+ch, +tl} Pull.S{Pull.MSkHi{+hi}, +stack, +goal, +done, True{}}:
-      {==}
-    case 0n SCon{+ch, +tl} Pull.S{Pull.MSkHiEsc{+hi}, +stack, +goal, +done, False{}}:
-      {==}
-    case 0n SCon{+ch, +tl} Pull.S{Pull.MSkHiEsc{+hi}, +stack, +goal, +done, True{}}:
-      {==}
-    case 0n SCon{+ch, +tl} Pull.S{Pull.MSkLo{+left2, +acc, +hi}, +stack, +goal, +done, False{}}:
-      {==}
-    case 0n SCon{+ch, +tl} Pull.S{Pull.MSkLo{+left2, +acc, +hi}, +stack, +goal, +done, True{}}:
+    case 0n SCon{+ch, +tl} Pull.S{Pull.MSkUni{+left2}, +stack, +goal, +done, True{}}:
       {==}
     case 0n SCon{+ch, +tl} Pull.S{Pull.MDone{+stop, +saved}, +stack, +goal, +done, False{}}:
       go_md(bb, SCon{ch, tl}, stop, saved, stack, goal, done, False{})
@@ -273,21 +249,9 @@ def go_add(aa, xx, st, bb):
       {==}
     case 1n+pp SNil{} Pull.S{Pull.MSkEsc{}, +stack, +goal, +done, True{}}:
       {==}
-    case 1n+pp SNil{} Pull.S{Pull.MSkUni{+left2, +acc}, +stack, +goal, +done, False{}}:
+    case 1n+pp SNil{} Pull.S{Pull.MSkUni{+left2}, +stack, +goal, +done, False{}}:
       {==}
-    case 1n+pp SNil{} Pull.S{Pull.MSkUni{+left2, +acc}, +stack, +goal, +done, True{}}:
-      {==}
-    case 1n+pp SNil{} Pull.S{Pull.MSkHi{+hi}, +stack, +goal, +done, False{}}:
-      {==}
-    case 1n+pp SNil{} Pull.S{Pull.MSkHi{+hi}, +stack, +goal, +done, True{}}:
-      {==}
-    case 1n+pp SNil{} Pull.S{Pull.MSkHiEsc{+hi}, +stack, +goal, +done, False{}}:
-      {==}
-    case 1n+pp SNil{} Pull.S{Pull.MSkHiEsc{+hi}, +stack, +goal, +done, True{}}:
-      {==}
-    case 1n+pp SNil{} Pull.S{Pull.MSkLo{+left2, +acc, +hi}, +stack, +goal, +done, False{}}:
-      {==}
-    case 1n+pp SNil{} Pull.S{Pull.MSkLo{+left2, +acc, +hi}, +stack, +goal, +done, True{}}:
+    case 1n+pp SNil{} Pull.S{Pull.MSkUni{+left2}, +stack, +goal, +done, True{}}:
       {==}
     case 1n+pp SNil{} Pull.S{Pull.MDone{+stop, +saved}, +stack, +goal, +done, False{}}:
       {==}
@@ -332,9 +296,11 @@ def go_add(aa, xx, st, bb):
     case 1n+pp SCon{+ch, +tl} Pull.S{Pull.MUni{+left2, +acc, +buf}, +stack, +goal, +done, True{}}:
       go_add(1n+pp, tl, Pull.uni.hit(ch, tl, left2, acc, buf, Pull.C{stack, goal, done}, True{}), bb)
     case 1n+pp SCon{+ch, +tl} Pull.S{Pull.MHi{+hi, +buf}, +stack, +goal, +done, False{}}:
-      go_add(1n+pp, tl, Pull.hi.hit(tl, hi, buf, stack, goal, done, False{}, Lex.classify(ch)), bb)
+      go_add(1n+pp, tl, Pull.hi.hit(ch, tl, hi, buf, Pull.C{stack, goal, done}, False{}, Lex.classify(ch),
+        U32.is_lt(Char.to_u32(ch), 32)), bb)
     case 1n+pp SCon{+ch, +tl} Pull.S{Pull.MHi{+hi, +buf}, +stack, +goal, +done, True{}}:
-      go_add(1n+pp, tl, Pull.hi.hit(tl, hi, buf, stack, goal, done, True{}, Lex.classify(ch)), bb)
+      go_add(1n+pp, tl, Pull.hi.hit(ch, tl, hi, buf, Pull.C{stack, goal, done}, True{}, Lex.classify(ch),
+        U32.is_lt(Char.to_u32(ch), 32)), bb)
     case 1n+pp SCon{+ch, +tl} Pull.S{Pull.MHiEsc{+hi, +buf}, +stack, +goal, +done, False{}}:
       go_add(1n+pp, tl, Pull.hiesc.hit(ch, tl, hi, buf, stack, goal, done, False{}), bb)
     case 1n+pp SCon{+ch, +tl} Pull.S{Pull.MHiEsc{+hi, +buf}, +stack, +goal, +done, True{}}:
@@ -351,24 +317,10 @@ def go_add(aa, xx, st, bb):
       go_add(1n+pp, tl, Pull.sk.esc(ch, tl, stack, goal, done, False{}), bb)
     case 1n+pp SCon{+ch, +tl} Pull.S{Pull.MSkEsc{}, +stack, +goal, +done, True{}}:
       go_add(1n+pp, tl, Pull.sk.esc(ch, tl, stack, goal, done, True{}), bb)
-    case 1n+pp SCon{+ch, +tl} Pull.S{Pull.MSkUni{+left2, +acc}, +stack, +goal, +done, False{}}:
-      go_add(1n+pp, tl, Pull.sk.uni(ch, tl, left2, acc, stack, goal, done, False{}), bb)
-    case 1n+pp SCon{+ch, +tl} Pull.S{Pull.MSkUni{+left2, +acc}, +stack, +goal, +done, True{}}:
-      go_add(1n+pp, tl, Pull.sk.uni(ch, tl, left2, acc, stack, goal, done, True{}), bb)
-    case 1n+pp SCon{+ch, +tl} Pull.S{Pull.MSkHi{+hi}, +stack, +goal, +done, False{}}:
-      go_add(1n+pp, tl, Pull.sk.hi(stack, goal, done, hi, Lex.classify(ch)), bb)
-    case 1n+pp SCon{+ch, +tl} Pull.S{Pull.MSkHi{+hi}, +stack, +goal, +done, True{}}:
-      go_add(1n+pp, tl, Pull.sk.hi(stack, goal, done, hi, Lex.classify(ch)), bb)
-    case 1n+pp SCon{+ch, +tl} Pull.S{Pull.MSkHiEsc{+hi}, +stack, +goal, +done, False{}}:
-      go_add(1n+pp, tl, Pull.sk.hiesc(stack, goal, done, hi, U32.is_eq(Char.to_u32(ch), 117)), bb)
-    case 1n+pp SCon{+ch, +tl} Pull.S{Pull.MSkHiEsc{+hi}, +stack, +goal, +done, True{}}:
-      go_add(1n+pp, tl, Pull.sk.hiesc(stack, goal, done, hi, U32.is_eq(Char.to_u32(ch), 117)), bb)
-    case 1n+pp SCon{+ch, +tl} Pull.S{Pull.MSkLo{+left2, +acc, +hi}, +stack, +goal, +done, False{}}:
-      go_add(1n+pp, tl, Pull.sk.lo.go(ch, tl, left2, acc, hi, Pull.C{stack, goal, done},
-        Lex.hex.ok(Char.to_u32(ch))), bb)
-    case 1n+pp SCon{+ch, +tl} Pull.S{Pull.MSkLo{+left2, +acc, +hi}, +stack, +goal, +done, True{}}:
-      go_add(1n+pp, tl, Pull.sk.lo.go(ch, tl, left2, acc, hi, Pull.C{stack, goal, done},
-        Lex.hex.ok(Char.to_u32(ch))), bb)
+    case 1n+pp SCon{+ch, +tl} Pull.S{Pull.MSkUni{+left2}, +stack, +goal, +done, False{}}:
+      go_add(1n+pp, tl, Pull.sk.uni(ch, left2, stack, goal, done, False{}), bb)
+    case 1n+pp SCon{+ch, +tl} Pull.S{Pull.MSkUni{+left2}, +stack, +goal, +done, True{}}:
+      go_add(1n+pp, tl, Pull.sk.uni(ch, left2, stack, goal, done, True{}), bb)
     case 1n+pp SCon{+ch, +tl} Pull.S{Pull.MDone{+stop, +saved}, +stack, +goal, +done, False{}}:
       {==}
     case 1n+pp SCon{+ch, +tl} Pull.S{Pull.MDone{+stop, +saved}, +stack, +goal, +done, True{}}:
@@ -1479,14 +1431,14 @@ def skm(mn: Pull.Mode) -> Pull.Mode:
       Pull.MSkStr{}
     case Pull.MEsc{_}:
       Pull.MSkEsc{}
-    case Pull.MUni{left2, acc, _}:
-      Pull.MSkUni{left2, acc}
-    case Pull.MHi{hi, _}:
-      Pull.MSkHi{hi}
-    case Pull.MHiEsc{hi, _}:
-      Pull.MSkHiEsc{hi}
-    case Pull.MLo{left2, acc, hi, _}:
-      Pull.MSkLo{left2, acc, hi}
+    case Pull.MUni{left2, _, _}:
+      Pull.MSkUni{left2}
+    case Pull.MHi{_, _}:
+      Pull.MSkStr{}
+    case Pull.MHiEsc{_, _}:
+      Pull.MSkEsc{}
+    case Pull.MLo{left2, _, _, _}:
+      Pull.MSkUni{left2}
     case _:
       Pull.MIdle{}
 
@@ -1729,16 +1681,16 @@ law ls_ue:
     stack, Pull.GNext{}, False{}, False{}}), Pull.next.go(1n+fu(tl, g2), tl, Pull.S{skm(m2), stack, Pull.GSkip{ee},
     False{}, False{}}), ee)
   kq(sel, Pull.next.go(1n+fn, tl, Pull.uni.end.go(tl, cp, buf, stack, Pull.GNext{}, False{}, sur)),
-    Pull.next.go(1n+fu(tl, 2n+gg), tl, Pull.sk.uni.end.go(tl, stack, Pull.GSkip{ee}, False{}, sur, cp)), ee)
+    Pull.next.go(1n+fu(tl, 2n+gg), tl, Pull.S{Pull.MSkStr{}, stack, Pull.GSkip{ee}, False{}, False{}}), ee)
 
-def ls_ue(tl, fn, cp, buf, sur, _stack, ee, gg, sel, _hsel, ih):
+def ls_ue(_tl, _fn, cp, buf, sur, _stack, _ee, gg, _sel, _hsel, ih):
   match sur:
     case Lex.SOk{}:
       ih(Pull.MCopy{Char.from_u32(cp) <> buf}, 2n+gg, {==})
     case Lex.SHi{}:
       ih(Pull.MHi{cp, buf}, 2n+gg, {==})
     case Lex.SLo{}:
-      kq_err(sel, fn, tl, 2n+gg, ee)
+      ih(Pull.MCopy{Lex.unicode.lone() <> buf}, 2n+gg, {==})
 
 # one more hex digit, both in step
 law ls_up:
@@ -1757,7 +1709,7 @@ law ls_up:
     stack, Pull.GNext{}, False{}, False{}}), Pull.next.go(1n+fu(tl, g2), tl, Pull.S{skm(m2), stack, Pull.GSkip{ee},
     False{}, False{}}), ee)
   kq(sel, Pull.next.go(1n+fn, tl, Pull.uni.put(tl, left2, acc, dig, buf, stack, Pull.GNext{}, False{})),
-    Pull.next.go(1n+fu(tl, 2n+gg), tl, Pull.sk.uni.put(tl, left2, acc, dig, stack, Pull.GSkip{ee}, False{})), ee)
+    Pull.next.go(1n+fu(tl, 2n+gg), tl, Pull.sk.uni.put(left2, stack, Pull.GSkip{ee}, False{})), ee)
 
 def ls_up(tl, fn, left2, acc, dig, buf, stack, ee, gg, sel, hsel, ih):
   match left2:
@@ -1784,7 +1736,7 @@ law ls_uh:
     stack, Pull.GNext{}, False{}, False{}}), Pull.next.go(1n+fu(tl, g2), tl, Pull.S{skm(m2), stack, Pull.GSkip{ee},
     False{}, False{}}), ee)
   kq(sel, Pull.next.go(1n+fn, tl, Pull.uni.hit.go(ch, tl, left2, acc, buf, Pull.C{stack, Pull.GNext{}, False{}}, ok)),
-    Pull.next.go(1n+fu(tl, 2n+gg), tl, Pull.sk.uni.go(ch, tl, left2, acc, stack, Pull.GSkip{ee}, False{}, ok)), ee)
+    Pull.next.go(1n+fu(tl, 2n+gg), tl, Pull.sk.uni.go(left2, stack, Pull.GSkip{ee}, False{}, ok)), ee)
 
 def ls_uh(tl, fn, ch, left2, acc, buf, ok, stack, ee, gg, sel, hsel, ih):
   match ok:
@@ -1797,9 +1749,11 @@ def ls_uh(tl, fn, ch, left2, acc, buf, ok, stack, ee, gg, sel, hsel, ih):
 law ls_hi:
   for +tl: String
   for +fn: Nat
+  for +ch: Char
   for +hi: U32
   for +buf: List<&2, Char>
   for +cls: Lex.Class
+  for +ctrl: Bool
   for +stack: List<&2, Pull.Frame>
   for +ee: Nat
   for +gg: Nat
@@ -1808,26 +1762,37 @@ law ls_hi:
   for ih: @m2: Pull.Mode -> @g2: Nat -> {isstr(m2) == True{} : Bool} -> kq(sel, Pull.next.go(1n+fn, tl, Pull.S{m2,
     stack, Pull.GNext{}, False{}, False{}}), Pull.next.go(1n+fu(tl, g2), tl, Pull.S{skm(m2), stack, Pull.GSkip{ee},
     False{}, False{}}), ee)
-  kq(sel, Pull.next.go(1n+fn, tl, Pull.hi.hit.go(tl, hi, buf, stack, Pull.GNext{}, False{}, cls)),
-    Pull.next.go(1n+fu(tl, 2n+gg), tl, Pull.sk.hi(stack, Pull.GSkip{ee}, False{}, hi, cls)), ee)
+  kq(sel, Pull.next.go(1n+fn, tl, Pull.hi.hit.go(ch, tl, hi, buf, Pull.C{stack, Pull.GNext{}, False{}}, cls, ctrl)),
+    Pull.next.go(1n+fu(tl, 2n+gg), tl, Pull.sk.advance(Pull.span.kind(cls, ctrl), stack, Pull.GSkip{ee}, False{})), ee)
 
-def ls_hi(tl, fn, hi, buf, cls, _stack, ee, gg, sel, _hsel, ih):
-  match cls:
-    case Lex.CQuote{}:
-      kq_err(sel, fn, tl, 2n+gg, ee)
-    case Lex.CBack{}:
+def ls_hi(tl, fn, ch, hi, buf, cls, ctrl, stack, ee, gg, sel, hsel, ih):
+  match cls ctrl:
+    case Lex.CBack{} False{}:
       ih(Pull.MHiEsc{hi, buf}, 2n+gg, {==})
-    case Lex.CSpace{}:
+    case Lex.CBack{} True{}:
       kq_err(sel, fn, tl, 2n+gg, ee)
-    case Lex.COther{}:
-      kq_err(sel, fn, tl, 2n+gg, ee)
-    case Lex.CPunct{_}:
-      kq_err(sel, fn, tl, 2n+gg, ee)
+    case Lex.CQuote{} True{}:
+      ls_cp(tl, fn, ch, Lex.unicode.lone() <> buf, Lex.CQuote{}, True{}, stack, ee, gg, sel, hsel, ih)
+    case Lex.CQuote{} False{}:
+      ls_cp(tl, fn, ch, Lex.unicode.lone() <> buf, Lex.CQuote{}, False{}, stack, ee, gg, sel, hsel, ih)
+    case Lex.CSpace{} True{}:
+      ls_cp(tl, fn, ch, Lex.unicode.lone() <> buf, Lex.CSpace{}, True{}, stack, ee, gg, sel, hsel, ih)
+    case Lex.CSpace{} False{}:
+      ls_cp(tl, fn, ch, Lex.unicode.lone() <> buf, Lex.CSpace{}, False{}, stack, ee, gg, sel, hsel, ih)
+    case Lex.COther{} True{}:
+      ls_cp(tl, fn, ch, Lex.unicode.lone() <> buf, Lex.COther{}, True{}, stack, ee, gg, sel, hsel, ih)
+    case Lex.COther{} False{}:
+      ls_cp(tl, fn, ch, Lex.unicode.lone() <> buf, Lex.COther{}, False{}, stack, ee, gg, sel, hsel, ih)
+    case Lex.CPunct{+tok} True{}:
+      ls_cp(tl, fn, ch, Lex.unicode.lone() <> buf, Lex.CPunct{tok}, True{}, stack, ee, gg, sel, hsel, ih)
+    case Lex.CPunct{+tok} False{}:
+      ls_cp(tl, fn, ch, Lex.unicode.lone() <> buf, Lex.CPunct{tok}, False{}, stack, ee, gg, sel, hsel, ih)
 
-# the character after the backslash of a pair, both in step
+# the character after a high surrogate and a backslash, both in step
 law ls_he:
   for +tl: String
   for +fn: Nat
+  for +ch: Char
   for +hi: U32
   for +buf: List<&2, Char>
   for +isu: Bool
@@ -1839,17 +1804,17 @@ law ls_he:
   for ih: @m2: Pull.Mode -> @g2: Nat -> {isstr(m2) == True{} : Bool} -> kq(sel, Pull.next.go(1n+fn, tl, Pull.S{m2,
     stack, Pull.GNext{}, False{}, False{}}), Pull.next.go(1n+fu(tl, g2), tl, Pull.S{skm(m2), stack, Pull.GSkip{ee},
     False{}, False{}}), ee)
-  kq(sel, Pull.next.go(1n+fn, tl, Pull.hiesc.hit.go(tl, hi, buf, stack, Pull.GNext{}, False{}, isu)),
-    Pull.next.go(1n+fu(tl, 2n+gg), tl, Pull.sk.hiesc(stack, Pull.GSkip{ee}, False{}, hi, isu)), ee)
+  kq(sel, Pull.next.go(1n+fn, tl, Pull.hiesc.hit.go(ch, tl, hi, buf, stack, Pull.GNext{}, False{}, isu)),
+    Pull.next.go(1n+fu(tl, 2n+gg), tl, Pull.sk.esc.go(ch, tl, stack, Pull.GSkip{ee}, False{}, isu)), ee)
 
-def ls_he(tl, fn, hi, buf, isu, _stack, ee, gg, sel, _hsel, ih):
+def ls_he(tl, fn, ch, hi, buf, isu, stack, ee, gg, sel, hsel, ih):
   match isu:
     case True{}:
       ih(Pull.MLo{3n, 0, hi, buf}, 2n+gg, {==})
     case False{}:
-      kq_err(sel, fn, tl, 2n+gg, ee)
+      ls_eput(tl, fn, Lex.unicode.lone() <> buf, Lex.unescape(ch), stack, ee, gg, sel, hsel, ih)
 
-# the low half of a pair is in, both in step
+# the escape after a high surrogate's is in, both in step
 law ls_le:
   for +tl: String
   for +fn: Nat
@@ -1866,18 +1831,18 @@ law ls_le:
     stack, Pull.GNext{}, False{}, False{}}), Pull.next.go(1n+fu(tl, g2), tl, Pull.S{skm(m2), stack, Pull.GSkip{ee},
     False{}, False{}}), ee)
   kq(sel, Pull.next.go(1n+fn, tl, Pull.lo.end.go(tl, lo, hi, buf, stack, Pull.GNext{}, False{}, sur)),
-    Pull.next.go(1n+fu(tl, 2n+gg), tl, Pull.sk.lo.end(tl, stack, Pull.GSkip{ee}, False{}, sur)), ee)
+    Pull.next.go(1n+fu(tl, 2n+gg), tl, Pull.S{Pull.MSkStr{}, stack, Pull.GSkip{ee}, False{}, False{}}), ee)
 
-def ls_le(tl, fn, lo, hi, buf, sur, _stack, ee, gg, sel, _hsel, ih):
+def ls_le(tl, fn, lo, hi, buf, sur, stack, ee, gg, sel, hsel, ih):
   match sur:
     case Lex.SLo{}:
       ih(Pull.MCopy{Char.from_u32(Lex.unicode.pair(hi, lo)) <> buf}, 2n+gg, {==})
     case Lex.SOk{}:
-      kq_err(sel, fn, tl, 2n+gg, ee)
+      ls_ue(tl, fn, lo, Lex.unicode.lone() <> buf, Lex.SOk{}, stack, ee, gg, sel, hsel, ih)
     case Lex.SHi{}:
-      kq_err(sel, fn, tl, 2n+gg, ee)
+      ls_ue(tl, fn, lo, Lex.unicode.lone() <> buf, Lex.SHi{}, stack, ee, gg, sel, hsel, ih)
 
-# one more hex digit of a low half, both in step
+# one more hex digit of the escape after a high surrogate's, both in step
 law ls_lp:
   for +tl: String
   for +fn: Nat
@@ -1895,7 +1860,7 @@ law ls_lp:
     stack, Pull.GNext{}, False{}, False{}}), Pull.next.go(1n+fu(tl, g2), tl, Pull.S{skm(m2), stack, Pull.GSkip{ee},
     False{}, False{}}), ee)
   kq(sel, Pull.next.go(1n+fn, tl, Pull.lo.put(tl, left2, acc, hi, dig, buf, Pull.C{stack, Pull.GNext{}, False{}})),
-    Pull.next.go(1n+fu(tl, 2n+gg), tl, Pull.sk.lo.put(tl, left2, acc, hi, dig, stack, Pull.GSkip{ee}, False{})), ee)
+    Pull.next.go(1n+fu(tl, 2n+gg), tl, Pull.sk.uni.put(left2, stack, Pull.GSkip{ee}, False{})), ee)
 
 def ls_lp(tl, fn, left2, acc, hi, dig, buf, stack, ee, gg, sel, hsel, ih):
   match left2:
@@ -1905,7 +1870,7 @@ def ls_lp(tl, fn, left2, acc, hi, dig, buf, stack, ee, gg, sel, hsel, ih):
     case 1n+pp:
       ih(Pull.MLo{pp, (acc * 16 + dig : U32), hi, buf}, 2n+gg, {==})
 
-# one hex digit of a low half, both in step
+# one hex digit of the escape after a high surrogate's, both in step
 law ls_lh:
   for +tl: String
   for +fn: Nat
@@ -1925,8 +1890,7 @@ law ls_lh:
     False{}, False{}}), ee)
   kq(sel, Pull.next.go(1n+fn, tl, Pull.lo.hit.go(ch, tl, left2, acc, hi, buf, Pull.C{stack, Pull.GNext{}, False{}},
       ok)),
-    Pull.next.go(1n+fu(tl, 2n+gg), tl, Pull.sk.lo.go(ch, tl, left2, acc, hi, Pull.C{stack, Pull.GSkip{ee}, False{}},
-      ok)), ee)
+    Pull.next.go(1n+fu(tl, 2n+gg), tl, Pull.sk.uni.go(left2, stack, Pull.GSkip{ee}, False{}, ok)), ee)
 
 def ls_lh(tl, fn, ch, left2, acc, hi, buf, ok, stack, ee, gg, sel, hsel, ih):
   match ok:
@@ -1984,10 +1948,10 @@ def ls_str(xx, fn, mn, stack, ee, gg, hs, sel, hsel):
       ls_uh(tl, fn, ch, left2, acc, buf, Lex.hex.ok(Char.to_u32(ch)), stack, ee, gg, sel, hsel,
         m2 => g2 => h2 => ls_str(tl, fn, m2, stack, ee, g2, h2, sel, hsel))
     case SCon{+ch, +tl} Pull.MHi{+hi, +buf}:
-      ls_hi(tl, fn, hi, buf, Lex.classify(ch), stack, ee, gg, sel, hsel,
+      ls_hi(tl, fn, ch, hi, buf, Lex.classify(ch), U32.is_lt(Char.to_u32(ch), 32), stack, ee, gg, sel, hsel,
         m2 => g2 => h2 => ls_str(tl, fn, m2, stack, ee, g2, h2, sel, hsel))
     case SCon{+ch, +tl} Pull.MHiEsc{+hi, +buf}:
-      ls_he(tl, fn, hi, buf, U32.is_eq(Char.to_u32(ch), 117), stack, ee, gg, sel, hsel,
+      ls_he(tl, fn, ch, hi, buf, U32.is_eq(Char.to_u32(ch), 117), stack, ee, gg, sel, hsel,
         m2 => g2 => h2 => ls_str(tl, fn, m2, stack, ee, g2, h2, sel, hsel))
     case SCon{+ch, +tl} Pull.MLo{+left2, +acc, +hi, +buf}:
       ls_lh(tl, fn, ch, left2, acc, hi, buf, Lex.hex.ok(Char.to_u32(ch)), stack, ee, gg, sel, hsel,
@@ -2024,39 +1988,15 @@ def ls_str(xx, fn, mn, stack, ee, gg, hs, sel, hsel):
       M1.no(kq(sel, Pull.next.go(1n+fn, SCon{b1, b2}, Pull.S{Pull.MSkEsc{}, stack, Pull.GNext{}, False{}, False{}}),
         Pull.next.go(1n+fu(SCon{b1, b2}, gg), SCon{b1, b2}, Pull.S{skm(Pull.MSkEsc{}), stack, Pull.GSkip{ee}, False{},
         False{}}), ee), hs)
-    case SNil{} Pull.MSkUni{+a1, +a2}:
-      M1.no(kq(sel, Pull.next.go(1n+fn, SNil{}, Pull.S{Pull.MSkUni{a1, a2}, stack, Pull.GNext{}, False{}, False{}}),
-        Pull.next.go(1n+fu(SNil{}, gg), SNil{}, Pull.S{skm(Pull.MSkUni{a1, a2}), stack, Pull.GSkip{ee}, False{},
+    case SNil{} Pull.MSkUni{+a1}:
+      M1.no(kq(sel, Pull.next.go(1n+fn, SNil{}, Pull.S{Pull.MSkUni{a1}, stack, Pull.GNext{}, False{}, False{}}),
+        Pull.next.go(1n+fu(SNil{}, gg), SNil{}, Pull.S{skm(Pull.MSkUni{a1}), stack, Pull.GSkip{ee}, False{},
         False{}}), ee), hs)
-    case SCon{+b1, +b2} Pull.MSkUni{+a1, +a2}:
-      M1.no(kq(sel, Pull.next.go(1n+fn, SCon{b1, b2}, Pull.S{Pull.MSkUni{a1, a2}, stack, Pull.GNext{}, False{},
+    case SCon{+b1, +b2} Pull.MSkUni{+a1}:
+      M1.no(kq(sel, Pull.next.go(1n+fn, SCon{b1, b2}, Pull.S{Pull.MSkUni{a1}, stack, Pull.GNext{}, False{},
           False{}}),
-        Pull.next.go(1n+fu(SCon{b1, b2}, gg), SCon{b1, b2}, Pull.S{skm(Pull.MSkUni{a1, a2}), stack, Pull.GSkip{ee},
+        Pull.next.go(1n+fu(SCon{b1, b2}, gg), SCon{b1, b2}, Pull.S{skm(Pull.MSkUni{a1}), stack, Pull.GSkip{ee},
         False{}, False{}}), ee), hs)
-    case SNil{} Pull.MSkHi{+a1}:
-      M1.no(kq(sel, Pull.next.go(1n+fn, SNil{}, Pull.S{Pull.MSkHi{a1}, stack, Pull.GNext{}, False{}, False{}}),
-        Pull.next.go(1n+fu(SNil{}, gg), SNil{}, Pull.S{skm(Pull.MSkHi{a1}), stack, Pull.GSkip{ee}, False{}, False{}}),
-        ee), hs)
-    case SCon{+b1, +b2} Pull.MSkHi{+a1}:
-      M1.no(kq(sel, Pull.next.go(1n+fn, SCon{b1, b2}, Pull.S{Pull.MSkHi{a1}, stack, Pull.GNext{}, False{}, False{}}),
-        Pull.next.go(1n+fu(SCon{b1, b2}, gg), SCon{b1, b2}, Pull.S{skm(Pull.MSkHi{a1}), stack, Pull.GSkip{ee}, False{},
-        False{}}), ee), hs)
-    case SNil{} Pull.MSkHiEsc{+a1}:
-      M1.no(kq(sel, Pull.next.go(1n+fn, SNil{}, Pull.S{Pull.MSkHiEsc{a1}, stack, Pull.GNext{}, False{}, False{}}),
-        Pull.next.go(1n+fu(SNil{}, gg), SNil{}, Pull.S{skm(Pull.MSkHiEsc{a1}), stack, Pull.GSkip{ee}, False{},
-        False{}}), ee), hs)
-    case SCon{+b1, +b2} Pull.MSkHiEsc{+a1}:
-      M1.no(kq(sel, Pull.next.go(1n+fn, SCon{b1, b2}, Pull.S{Pull.MSkHiEsc{a1}, stack, Pull.GNext{}, False{}, False{}}),
-        Pull.next.go(1n+fu(SCon{b1, b2}, gg), SCon{b1, b2}, Pull.S{skm(Pull.MSkHiEsc{a1}), stack, Pull.GSkip{ee},
-        False{}, False{}}), ee), hs)
-    case SNil{} Pull.MSkLo{+a1, +a2, +a3}:
-      M1.no(kq(sel, Pull.next.go(1n+fn, SNil{}, Pull.S{Pull.MSkLo{a1, a2, a3}, stack, Pull.GNext{}, False{}, False{}}),
-        Pull.next.go(1n+fu(SNil{}, gg), SNil{}, Pull.S{skm(Pull.MSkLo{a1, a2, a3}), stack, Pull.GSkip{ee}, False{},
-        False{}}), ee), hs)
-    case SCon{+b1, +b2} Pull.MSkLo{+a1, +a2, +a3}:
-      M1.no(kq(sel, Pull.next.go(1n+fn, SCon{b1, b2}, Pull.S{Pull.MSkLo{a1, a2, a3}, stack, Pull.GNext{}, False{},
-        False{}}), Pull.next.go(1n+fu(SCon{b1, b2}, gg), SCon{b1, b2}, Pull.S{skm(Pull.MSkLo{a1, a2, a3}), stack,
-        Pull.GSkip{ee}, False{}, False{}}), ee), hs)
     case SNil{} Pull.MDone{+a1, +a2}:
       M1.no(kq(sel, Pull.next.go(1n+fn, SNil{}, Pull.S{Pull.MDone{a1, a2}, stack, Pull.GNext{}, False{}, False{}}),
         Pull.next.go(1n+fu(SNil{}, gg), SNil{}, Pull.S{skm(Pull.MDone{a1, a2}), stack, Pull.GSkip{ee}, False{},
@@ -2160,13 +2100,7 @@ def jud(mm, rest, st):
       {==}
     case Pull.S{Pull.MSkEsc{}, +stack, +goal, +done, +bad}:
       {==}
-    case Pull.S{Pull.MSkUni{+a1, +a2}, +stack, +goal, +done, +bad}:
-      {==}
-    case Pull.S{Pull.MSkHi{+a1}, +stack, +goal, +done, +bad}:
-      {==}
-    case Pull.S{Pull.MSkHiEsc{+a1}, +stack, +goal, +done, +bad}:
-      {==}
-    case Pull.S{Pull.MSkLo{+a1, +a2, +a3}, +stack, +goal, +done, +bad}:
+    case Pull.S{Pull.MSkUni{+a1}, +stack, +goal, +done, +bad}:
       {==}
     case Pull.S{Pull.MRest{+a1}, +stack, +goal, +done, +bad}:
       {==}

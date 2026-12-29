@@ -550,17 +550,18 @@ def esc_in(isu, ch, bf, tk):
 # the character after a backslash after a high surrogate stays inside the string
 law hiesc_in:
   for isu: Bool
+  for +ch: Char
   for +hi: U32
   for +bf: List<&2, Char>
   for +tk: List<&2, Lex.Tok>
-  {okm(Laws.CsIn{}, lmode(Lex.step.hiesc.go(hi, bf, tk, isu))) == True{} : Bool}
+  {okm(Laws.CsIn{}, lmode(Lex.step.hiesc.go(ch, hi, bf, tk, isu))) == True{} : Bool}
 
-def hiesc_in(isu, _hi, _bf, _tk):
+def hiesc_in(isu, ch, _hi, bf, tk):
   match isu:
     case True{}:
       {==}
     case False{}:
-      {==}
+      put_in(Lex.unescape(ch), Lex.unicode.lone() <> bf, tk)
 
 # a \u escape's digit, by the character's kind
 law in_uni:
@@ -639,55 +640,34 @@ def in_lo(q, bk, ct, uu, left, acc, hi, bf, tk, eq, ebk, ect):
             case False{}:
               low_in(Lex.hex.ok(uu), left, acc, hi, Chr{uu}, bf, tk)
 
-# after a high surrogate, a plain character
-law in_hi_plain:
-  for +hi: U32
-  for +uu: U32
-  for +bf: List<&2, Char>
-  for +tk: List<&2, Lex.Tok>
-  for ebk: {U32.is_eq(uu, 92) == False{} : Bool}
-  {okm(Laws.CsIn{}, lmode(Lex.step.hi.go(hi, bf, tk, U32.is_eq(uu, 92)))) == True{} : Bool}
-
-def in_hi_plain(hi, uu, bf, tk, ebk):
-  e2 = Equal.sym(Bool, U32.is_eq(uu, 92), False{}, ebk)
-  %e2 : {okm(Laws.CsIn{}, lmode(Lex.step.hi.go(hi, bf, tk, _))) == True{} : Bool}
-  {==}
-
-# the character after a high surrogate, by its kind
+# the character after a high surrogate, by its class
 law in_hi:
-  for q: Bool
-  for bk: Bool
-  for ct: Bool
+  for cls: Lex.Class
   for +uu: U32
   for +hi: U32
   for +bf: List<&2, Char>
   for +tk: List<&2, Lex.Tok>
-  for eq: {U32.is_eq(uu, 34) == q : Bool}
-  for ebk: {U32.is_eq(uu, 92) == bk : Bool}
-  for ect: {U32.is_lt(uu, 32) == ct : Bool}
-  {okm(Bool.pick(Laws.Cs, q, Laws.CsOut{}, Bool.pick(Laws.Cs, bk, Laws.CsEsc{}, Bool.pick(Laws.Cs, ct, Laws.CsHit{},
-    Laws.CsIn{}))), lmode(Lex.step.hi.go(hi, bf, tk, U32.is_eq(uu, 92)))) == True{} : Bool}
+  for +ecls: {Lex.classify(Chr{uu}) == cls : Lex.Class}
+  {okm(Bool.pick(Laws.Cs, U32.is_eq(uu, 34), Laws.CsOut{}, Bool.pick(Laws.Cs, U32.is_eq(uu, 92), Laws.CsEsc{},
+    Bool.pick(Laws.Cs, U32.is_lt(uu, 32), Laws.CsHit{}, Laws.CsIn{}))), lmode(Lex.step(Lex.Hi{hi}, cls, Chr{uu}, bf,
+    tk))) == True{} : Bool}
 
-def in_hi(q, bk, ct, uu, hi, bf, tk, eq, ebk, _ect):
-  match q:
-    case True{}:
-      ek = Equal.sym(U32, uu, 34, M8.ueq(uu, 34, eq))
-      %ek : {okm(Laws.CsOut{}, lmode(Lex.step.hi.go(hi, bf, tk, U32.is_eq(_, 92)))) == True{} : Bool}
+def in_hi(cls, uu, hi, bf, tk, ecls):
+  match cls:
+    case Lex.CBack{}:
+      ek = Equal.sym(U32, uu, 92, M2.cls_back(Chr{uu}, ecls))
+      %ek : {okm(Bool.pick(Laws.Cs, U32.is_eq(_, 34), Laws.CsOut{}, Bool.pick(Laws.Cs, U32.is_eq(_, 92), Laws.CsEsc{},
+        Bool.pick(Laws.Cs, U32.is_lt(_, 32), Laws.CsHit{}, Laws.CsIn{}))), lmode(Lex.step(Lex.Hi{hi}, Lex.CBack{},
+        Chr{_}, bf, tk))) == True{} : Bool}
       {==}
-    case False{}:
-      match bk:
-        case True{}:
-          ek = Equal.sym(U32, uu, 92, M8.ueq(uu, 92, ebk))
-          %ek : {okm(Laws.CsEsc{}, lmode(Lex.step.hi.go(hi, bf, tk, U32.is_eq(_, 92)))) == True{} : Bool}
-          {==}
-        case False{}:
-          match ct:
-            case True{}:
-              e2 = Equal.sym(Bool, U32.is_eq(uu, 92), False{}, ebk)
-              %e2 : {okm(Laws.CsHit{}, lmode(Lex.step.hi.go(hi, bf, tk, _))) == True{} : Bool}
-              {==}
-            case False{}:
-              in_hi_plain(hi, uu, bf, tk, ebk)
+    case Lex.CQuote{}:
+      in_str(Lex.CQuote{}, uu, Lex.unicode.lone() <> bf, tk, ecls)
+    case Lex.CPunct{+pp}:
+      in_str(Lex.CPunct{pp}, uu, Lex.unicode.lone() <> bf, tk, ecls)
+    case Lex.CSpace{}:
+      in_str(Lex.CSpace{}, uu, Lex.unicode.lone() <> bf, tk, ecls)
+    case Lex.COther{}:
+      in_str(Lex.COther{}, uu, Lex.unicode.lone() <> bf, tk, ecls)
 
 # one character keeps the scan and the lexer's mode in step
 law tr_m:
@@ -756,7 +736,7 @@ def tr_m(cs, md, ch, bf, tk, h):
         case Lex.Hi{+h1}:
           match ch:
             case Chr{+uu}:
-              in_hi(U32.is_eq(uu, 34), U32.is_eq(uu, 92), U32.is_lt(uu, 32), uu, h1, bf, tk, {==}, {==}, {==})
+              in_hi(Lex.classify(Chr{uu}), uu, h1, bf, tk, {==})
         case Lex.HiEsc{+h1}:
           M4.no({okm(Laws.cs.step(Laws.CsIn{}, ch), lmode(Lex.feed(ch, Lex.Lex{Lex.HiEsc{h1}, bf,
             tk}))) == True{} : Bool}, h)
@@ -795,7 +775,7 @@ def tr_m(cs, md, ch, bf, tk, h):
         case Lex.HiEsc{+h1}:
           match ch:
             case Chr{+uu}:
-              hiesc_in(U32.is_eq(uu, 117), h1, bf, tk)
+              hiesc_in(U32.is_eq(uu, 117), Chr{uu}, h1, bf, tk)
         case Lex.Lo{+l1, +a1, +h1}:
           M4.no({okm(Laws.cs.step(Laws.CsEsc{}, ch), lmode(Lex.feed(ch, Lex.Lex{Lex.Lo{l1, a1, h1}, bf,
             tk}))) == True{} : Bool}, h)

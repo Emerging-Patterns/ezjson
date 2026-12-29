@@ -580,46 +580,32 @@ def pass.str_go(_ch, _bf, _tt, ctrl):
     case False{}:
       {==}
 
-# step.hi.go passes its tokens through
-law pass.hi_go:
-  for hi: U32
-  for bf: List<&2, Char>
-  for tt: List<&2, Lex.Tok>
-  for slash: Bool
-  {Lex.step.hi.go(hi, bf, tt, slash) == lex.app(Lex.step.hi.go(hi, bf, [], slash), tt) : Lex.Lex}
-
-def pass.hi_go(_hi, _bf, _tt, slash):
-  match slash:
-    case True{}:
-      {==}
-    case False{}:
-      {==}
-
 # step.hiesc.go passes its tokens through
 law pass.hiesc_go:
+  for ch: Char
   for hi: U32
   for bf: List<&2, Char>
   for tt: List<&2, Lex.Tok>
   for is_u: Bool
-  {Lex.step.hiesc.go(hi, bf, tt, is_u) == lex.app(Lex.step.hiesc.go(hi, bf, [], is_u), tt) : Lex.Lex}
+  {Lex.step.hiesc.go(ch, hi, bf, tt, is_u) == lex.app(Lex.step.hiesc.go(ch, hi, bf, [], is_u), tt) : Lex.Lex}
 
-def pass.hiesc_go(_hi, _bf, _tt, is_u):
+def pass.hiesc_go(ch, _hi, bf, tt, is_u):
   match is_u:
     case True{}:
       {==}
     case False{}:
-      {==}
+      pass.escape_put(Lex.unescape(ch), Lex.unicode.lone() <> bf, tt)
 
 # step.hiesc passes its tokens through
 law pass.hiesc:
   for hi: U32
-  for ch: Char
+  for +ch: Char
   for bf: List<&2, Char>
   for tt: List<&2, Lex.Tok>
   {Lex.step.hiesc(hi, ch, bf, tt) == lex.app(Lex.step.hiesc(hi, ch, bf, []), tt) : Lex.Lex}
 
 def pass.hiesc(hi, ch, bf, tt):
-  pass.hiesc_go(hi, bf, tt, U32.is_eq(Char.to_u32(ch), 117))
+  pass.hiesc_go(ch, hi, bf, tt, U32.is_eq(Char.to_u32(ch), 117))
 
 # step passes its tokens through, after the ones it adds
 law pass.step:
@@ -666,8 +652,16 @@ def pass.step(md, cls, ch, bf, tt):
       pass.escape(ch, bf, tt)
     case Lex.Uni{left, acc} _:
       pass.uni_go(left, acc, ch, bf, tt, Lex.hex.ok(Char.to_u32(ch)))
-    case Lex.Hi{hi} _:
-      pass.hi_go(hi, bf, tt, U32.is_eq(Char.to_u32(ch), 92))
+    case Lex.Hi{_} Lex.CQuote{}:
+      {==}
+    case Lex.Hi{_} Lex.CBack{}:
+      {==}
+    case Lex.Hi{_} Lex.CPunct{_}:
+      pass.str_go(ch, Lex.unicode.lone() <> bf, tt, U32.is_lt(Char.to_u32(ch), 32))
+    case Lex.Hi{_} Lex.CSpace{}:
+      pass.str_go(ch, Lex.unicode.lone() <> bf, tt, U32.is_lt(Char.to_u32(ch), 32))
+    case Lex.Hi{_} Lex.COther{}:
+      pass.str_go(ch, Lex.unicode.lone() <> bf, tt, U32.is_lt(Char.to_u32(ch), 32))
     case Lex.HiEsc{hi} _:
       pass.hiesc(hi, ch, bf, tt)
     case Lex.Lo{left, acc, hi} _:

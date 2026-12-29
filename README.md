@@ -33,6 +33,8 @@ ez add Emerging-Patterns/ezjson
 `parse` reads JSON text into `Maybe Json`: null, booleans, numbers, strings,
 arrays, and objects. `print` writes that value back as compact text, and
 writes U+FFFD for a code point no UTF-8 text can hold (a lone surrogate).
+A `\u` escape of half a surrogate pair with no other half (`"\ud83d"`) reads
+as U+FFFD, as Go's `encoding/json` reads it, in `parse` and in the cursor.
 `pretty` writes the same tokens indented two spaces a level, one element or
 member a line and a space after each colon, as JavaScript's
 `JSON.stringify(v, null, 2)` does, with no newline at the end. A number

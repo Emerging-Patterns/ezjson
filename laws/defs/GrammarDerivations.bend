@@ -68,13 +68,15 @@ def has_char(mb: Maybe<&2, Char>) -> Bool:
       True{}
 
 # one piece of a string's spelling between its quotation marks (§7): a raw
-# character, a two-character escape, a \u escape, or a high and a low
-# surrogate's \u escapes
+# character, a two-character escape, a \u escape, a high and a low surrogate's
+# \u escapes, or the \u escape of a high or a low surrogate alone (§8.2)
 type Piece is Data:
   PRaw{ch: Char}
   PEsc{ch: Char}
   PU{aa: Char, bb: Char, cc: Char, dd: Char}
   PPair{h1: Char, h2: Char, h3: Char, h4: Char, l1: Char, l2: Char, l3: Char, l4: Char}
+  PHigh{aa: Char, bb: Char, cc: Char, dd: Char}
+  PLow{aa: Char, bb: Char, cc: Char, dd: Char}
 
 # how a piece is written
 def piece.text(pc: Piece) -> String:
@@ -88,10 +90,15 @@ def piece.text(pc: Piece) -> String:
     case PPair{h1, h2, h3, h4, l1, l2, l3, l4}:
       SCon{'\\', SCon{'u', SCon{h1, SCon{h2, SCon{h3, SCon{h4, SCon{'\\', SCon{'u', SCon{l1, SCon{l2, SCon{l3,
         SCon{l4, ""}}}}}}}}}}}}
+    case PHigh{aa, bb, cc, dd}:
+      SCon{'\\', SCon{'u', SCon{aa, SCon{bb, SCon{cc, SCon{dd, ""}}}}}}
+    case PLow{aa, bb, cc, dd}:
+      SCon{'\\', SCon{'u', SCon{aa, SCon{bb, SCon{cc, SCon{dd, ""}}}}}}
 
 # whether a piece is well spelled: a raw character a string keeps, one of the
 # two-character escapes, four hex digits of a code point that is no
-# surrogate, or four of a high surrogate and then four of a low one
+# surrogate, four of a high surrogate and then four of a low one, or four of
+# a high or of a low one
 def piece.ok(pc: Piece) -> Bool:
   match pc:
     case PRaw{+ch}:
@@ -104,6 +111,14 @@ def piece.ok(pc: Piece) -> Bool:
       Bool.and(Bool.and(hexd(h1), Bool.and(hexd(h2), Bool.and(hexd(h3), hexd(h4)))),
         Bool.and(Bool.and(hexd(l1), Bool.and(hexd(l2), Bool.and(hexd(l3), hexd(l4)))),
           Bool.and(in_hi(hex4(h1, h2, h3, h4)), lo_sur(hex4(l1, l2, l3, l4)))))
+    case PHigh{+aa, +bb, +cc, +dd}:
+      Bool.and(Bool.and(hexd(aa), Bool.and(hexd(bb), Bool.and(hexd(cc), hexd(dd)))), in_hi(hex4(aa, bb, cc, dd)))
+    case PLow{+aa, +bb, +cc, +dd}:
+      Bool.and(Bool.and(hexd(aa), Bool.and(hexd(bb), Bool.and(hexd(cc), hexd(dd)))), lo_sur(hex4(aa, bb, cc, dd)))
+
+# U+FFFD, what the escape of a surrogate alone stands for
+def lone() -> Char:
+  Char.from_u32(65533)
 
 # the character a piece stands for
 def piece.char(pc: Piece) -> Char:
@@ -116,6 +131,10 @@ def piece.char(pc: Piece) -> Char:
       Char.from_u32(hex4(aa, bb, cc, dd))
     case PPair{+h1, +h2, +h3, +h4, +l1, +l2, +l3, +l4}:
       Char.from_u32(D1.pair(hex4(h1, h2, h3, h4), hex4(l1, l2, l3, l4)))
+    case PHigh{_, _, _, _}:
+      lone()
+    case PLow{_, _, _, _}:
+      lone()
 
 # how pieces are written, one after another
 def spell(ps: List<&2, Piece>) -> String:
@@ -133,13 +152,31 @@ def spelled(ps: List<&2, Piece>) -> String:
     case pc <> tl:
       SCon{piece.char(pc), spelled(tl)}
 
-# whether every piece is well spelled
-def spell_ok(ps: List<&2, Piece>) -> Bool:
+# whether pieces start with something else than a low surrogate's escape
+def no_low(ps: List<&2, Piece>) -> Bool:
+  match ps:
+    case PLow{_, _, _, _} <> _:
+      False{}
+    case _:
+      True{}
+
+# whether a piece may stand before the others. A high surrogate's escape and
+# a low one's right after it are one piece, the pair, and not two
+def apart(pc: Piece, ps: List<&2, Piece>) -> Bool:
+  match pc:
+    case PHigh{_, _, _, _}:
+      no_low(ps)
+    case _:
+      True{}
+
+# whether every piece is well spelled, and each surrogate escape that has its
+# partner next to it is spelled as a pair
+def spell_ok(+ps: List<&2, Piece>) -> Bool:
   match ps:
     case Nil{}:
       True{}
-    case pc <> tl:
-      Bool.and(piece.ok(pc), spell_ok(tl))
+    case +pc <> +tl:
+      Bool.and(Bool.and(piece.ok(pc), apart(pc, tl)), spell_ok(tl))
 
 # a derivation of RFC 8259's value rule (§3 to §7), whitespace included: a
 # literal name or a number (§3, §6), a string of pieces (§7), an empty array

@@ -97,10 +97,9 @@ type Mode is Data:
   MLo{left: Nat, acc: U32, hi: U32, buf: List<&2, Char>}
   MSkStr{}
   MSkEsc{}
-  MSkUni{left: Nat, acc: U32}
-  MSkHi{hi: U32}
-  MSkHiEsc{hi: U32}
-  MSkLo{left: Nat, acc: U32, hi: U32}
+  # any four hex digits spell a character, a surrogate alone included, so a
+  # skipped `\u` escape only counts them
+  MSkUni{left: Nat}
   MDone{stop: Stop, saved: String}
   # the cursor rest is the suffix the stepper is already on, so closing a
   # long string does not keep that suffix a second time
@@ -1036,7 +1035,8 @@ def esc.hit(
     case False{}:
       esc.hit.go(ch, tl, buf, stack, goal, done, U32.is_eq(Char.to_u32(ch), 117))
 
-# a `\u` code point that is not a surrogate
+# a `\u` code point: a character, a high surrogate that waits for its
+# partner, or a low one that has none and is U+FFFD
 def uni.end.go(
   _tl: String,
   cp: U32,
@@ -1052,7 +1052,7 @@ def uni.end.go(
     case Lex.SHi{}:
       S{MHi{cp, buf}, stack, goal, done, False{}}
     case Lex.SLo{}:
-      err.st(goal)
+      S{MCopy{Lex.unicode.lone() <> buf}, stack, goal, done, False{}}
 
 # four hex digits are in
 def uni.end(
@@ -1114,42 +1114,45 @@ def uni.hit(
     case C{stack, goal, done} False{}:
       uni.hit.go(ch, tl, left, acc, buf, C{stack, goal, done}, Lex.hex.ok(Char.to_u32(ch)))
 
-# the character after a high surrogate, on a live cursor
+# the character after a high surrogate, on a live cursor. Unless it starts
+# another escape, the surrogate had no partner
 def hi.hit.go(
-  _tl: String,
+  +ch: Char,
+  +tl: String,
   hi: U32,
   buf: List<&2, Char>,
-  stack: List<&2, Frame>,
-  goal: Goal,
-  done: Bool,
-  cls: Lex.Class
+  ctx: Ctx,
+  cls: Lex.Class,
+  ctrl: Bool
 ) -> St:
-  match cls:
-    case Lex.CBack{}:
+  match ctx cls ctrl:
+    case C{stack, goal, done} Lex.CBack{} False{}:
       S{MHiEsc{hi, buf}, stack, goal, done, False{}}
-    case other:
-      err.st(goal)
+    case C{stack, goal, done} other low:
+      copy.hit.go(ch, tl, Lex.unicode.lone() <> buf, stack, goal, done, other, low)
 
-# the character after a high surrogate: it has to be a backslash
+# the character after a high surrogate
 def hi.hit(
-  tl: String,
+  +ch: Char,
+  +tl: String,
   hi: U32,
   buf: List<&2, Char>,
-  stack: List<&2, Frame>,
-  goal: Goal,
-  done: Bool,
+  ctx: Ctx,
   bad: Bool,
-  cls: Lex.Class
+  cls: Lex.Class,
+  ctrl: Bool
 ) -> St:
-  match bad:
-    case True{}:
+  match ctx bad:
+    case C{stack, goal, done} True{}:
       err.st(goal)
-    case False{}:
-      hi.hit.go(tl, hi, buf, stack, goal, done, cls)
+    case C{stack, goal, done} False{}:
+      hi.hit.go(ch, tl, hi, buf, C{stack, goal, done}, cls, ctrl)
 
-# the character after the backslash of a pair: it has to be `u`
+# the character after a high surrogate and a backslash. Anything but `u` is
+# another escape, and the surrogate had no partner
 def hiesc.hit.go(
-  _tl: String,
+  +ch: Char,
+  +tl: String,
   hi: U32,
   buf: List<&2, Char>,
   stack: List<&2, Frame>,
@@ -1161,12 +1164,12 @@ def hiesc.hit.go(
     case True{}:
       S{MLo{3n, 0, hi, buf}, stack, goal, done, False{}}
     case False{}:
-      err.st(goal)
+      esc.put(tl, Lex.unicode.lone() <> buf, stack, goal, done, Lex.unescape(ch))
 
-# the character after the backslash of a pair
+# the character after a high surrogate and a backslash
 def hiesc.hit(
   +ch: Char,
-  tl: String,
+  +tl: String,
   hi: U32,
   buf: List<&2, Char>,
   stack: List<&2, Frame>,
@@ -1178,11 +1181,12 @@ def hiesc.hit(
     case True{}:
       err.st(goal)
     case False{}:
-      hiesc.hit.go(tl, hi, buf, stack, goal, done, U32.is_eq(Char.to_u32(ch), 117))
+      hiesc.hit.go(ch, tl, hi, buf, stack, goal, done, U32.is_eq(Char.to_u32(ch), 117))
 
-# the low surrogate is in, or it is not one
+# the escape after a high surrogate's is in. A low one makes the pair; after
+# any other code point the high one had no partner
 def lo.end.go(
-  _tl: String,
+  tl: String,
   lo: U32,
   hi: U32,
   buf: List<&2, Char>,
@@ -1195,9 +1199,9 @@ def lo.end.go(
     case Lex.SLo{}:
       S{MCopy{Char.from_u32(Lex.unicode.pair(hi, lo)) <> buf}, stack, goal, done, False{}}
     case other:
-      err.st(goal)
+      uni.end.go(tl, lo, Lex.unicode.lone() <> buf, stack, goal, done, other)
 
-# four hex digits of the low surrogate are in
+# four hex digits of the escape after a high surrogate's are in
 def lo.end(
   tl: String,
   +lo: U32,
@@ -1209,7 +1213,7 @@ def lo.end(
 ) -> St:
   lo.end.go(tl, lo, hi, buf, stack, goal, done, Lex.unicode.sur(lo))
 
-# one more hex digit of the low surrogate, or the code point
+# one more hex digit of the escape after a high surrogate's, or the code point
 def lo.put(
   tl: String,
   left: Nat,
@@ -1225,7 +1229,7 @@ def lo.put(
     case 1n+p C{stack, goal, done}:
       S{MLo{p, (acc * 16 + dig : U32), hi, buf}, stack, goal, done, False{}}
 
-# one hex digit of the low surrogate
+# one hex digit of the escape after a high surrogate's
 def lo.hit.go(
   +ch: Char,
   +tl: String,
@@ -1242,7 +1246,7 @@ def lo.hit.go(
     case C{stack, goal, done} False{}:
       err.st(goal)
 
-# one hex digit of the low surrogate
+# one hex digit of the escape after a high surrogate's
 def lo.hit(
   +ch: Char,
   +tl: String,
@@ -1284,7 +1288,7 @@ def sk.esc.go(
 ) -> St:
   match is_u:
     case True{}:
-      S{MSkUni{3n, 0}, stack, goal, done, False{}}
+      S{MSkUni{3n}, stack, goal, done, False{}}
     case False{}:
       sk.esc.put(tl, stack, goal, done, Lex.unescape(ch))
 
@@ -1303,55 +1307,22 @@ def sk.esc(
     case False{}:
       sk.esc.go(ch, tl, stack, goal, done, U32.is_eq(Char.to_u32(ch), 117))
 
-# a skipped `\u` that is not a surrogate
-def sk.uni.end.go(
-  _tl: String,
-  stack: List<&2, Frame>,
-  goal: Goal,
-  done: Bool,
-  sur: Lex.Sur,
-  cp: U32
-) -> St:
-  match sur:
-    case Lex.SOk{}:
-      S{MSkStr{}, stack, goal, done, False{}}
-    case Lex.SHi{}:
-      S{MSkHi{cp}, stack, goal, done, False{}}
-    case Lex.SLo{}:
-      err.st(goal)
-
-# four hex digits of a skipped `\u` are in
-def sk.uni.end(
-  tl: String,
-  +cp: U32,
-  stack: List<&2, Frame>,
-  goal: Goal,
-  done: Bool
-) -> St:
-  sk.uni.end.go(tl, stack, goal, done, Lex.unicode.sur(cp), cp)
-
-# one more skipped hex digit, or the code point
+# one more hex digit of a skipped `\u`, or its end
 def sk.uni.put(
-  tl: String,
   left: Nat,
-  acc: U32,
-  dig: U32,
   stack: List<&2, Frame>,
   goal: Goal,
   done: Bool
 ) -> St:
   match left:
     case 0n:
-      sk.uni.end(tl, (acc * 16 + dig : U32), stack, goal, done)
+      S{MSkStr{}, stack, goal, done, False{}}
     case 1n+p:
-      S{MSkUni{p, (acc * 16 + dig : U32)}, stack, goal, done, False{}}
+      S{MSkUni{p}, stack, goal, done, False{}}
 
 # one hex digit of a skipped `\u`
 def sk.uni.go(
-  +ch: Char,
-  tl: String,
   left: Nat,
-  acc: U32,
   stack: List<&2, Frame>,
   goal: Goal,
   done: Bool,
@@ -1359,16 +1330,14 @@ def sk.uni.go(
 ) -> St:
   match ok:
     case True{}:
-      sk.uni.put(tl, left, acc, Lex.hex(ch), stack, goal, done)
+      sk.uni.put(left, stack, goal, done)
     case False{}:
       err.st(goal)
 
 # one hex digit of a skipped `\u`
 def sk.uni(
-  +ch: Char,
-  tl: String,
+  ch: Char,
   left: Nat,
-  acc: U32,
   stack: List<&2, Frame>,
   goal: Goal,
   done: Bool,
@@ -1378,64 +1347,7 @@ def sk.uni(
     case True{}:
       err.st(goal)
     case False{}:
-      sk.uni.go(ch, tl, left, acc, stack, goal, done, Lex.hex.ok(Char.to_u32(ch)))
-
-# the character after a skipped high surrogate
-def sk.hi(stack: List<&2, Frame>, goal: Goal, done: Bool, hi: U32, cls: Lex.Class) -> St:
-  match cls:
-    case Lex.CBack{}:
-      S{MSkHiEsc{hi}, stack, goal, done, False{}}
-    case other:
-      err.st(goal)
-
-# `u` after the backslash of a skipped pair
-def sk.hiesc(stack: List<&2, Frame>, goal: Goal, done: Bool, hi: U32, is_u: Bool) -> St:
-  match is_u:
-    case True{}:
-      S{MSkLo{3n, 0, hi}, stack, goal, done, False{}}
-    case False{}:
-      err.st(goal)
-
-# the low half of a skipped pair is in, or it is not one
-def sk.lo.end(_tl: String, stack: List<&2, Frame>, goal: Goal, done: Bool, sur: Lex.Sur) -> St:
-  match sur:
-    case Lex.SLo{}:
-      S{MSkStr{}, stack, goal, done, False{}}
-    case other:
-      err.st(goal)
-
-# one more hex digit of a skipped low surrogate, or the code point
-def sk.lo.put(
-  tl: String,
-  left: Nat,
-  acc: U32,
-  hi: U32,
-  dig: U32,
-  stack: List<&2, Frame>,
-  goal: Goal,
-  done: Bool
-) -> St:
-  match left:
-    case 0n:
-      sk.lo.end(tl, stack, goal, done, Lex.unicode.sur((acc * 16 + dig : U32)))
-    case 1n+p:
-      S{MSkLo{p, (acc * 16 + dig : U32), hi}, stack, goal, done, False{}}
-
-# one hex digit of a skipped low surrogate
-def sk.lo.go(
-  +ch: Char,
-  tl: String,
-  left: Nat,
-  acc: U32,
-  hi: U32,
-  ctx: Ctx,
-  ok: Bool
-) -> St:
-  match ctx ok:
-    case C{stack, goal, done} True{}:
-      sk.lo.put(tl, left, acc, hi, Lex.hex(ch), stack, goal, done)
-    case C{stack, goal, done} False{}:
-      err.st(goal)
+      sk.uni.go(left, stack, goal, done, Lex.hex.ok(Char.to_u32(ch)))
 
 # the levels of the walk's budget: next.grow runs levels 0 to 32 of leaves of
 # next.leaf() jumps, so a walk may jump back from a plain word 4 (2^33 - 1)
@@ -1495,11 +1407,12 @@ def next.go(fuel: Nat, txt: String, st: St) -> Out:
       next.go(1n+left, tl, uni.hit(ch, tl, left2, acc, buf, C{stack, goal, done}, bad))
     case 1n+left SNil{} S{MHi{hi, buf}, stack, goal, done, bad}:
       Fin{bad.cur()}
-    case 1n+left SCon{ch, tl} S{MHi{hi, buf}, stack, goal, done, bad}:
-      next.go(1n+left, tl, hi.hit(tl, hi, buf, stack, goal, done, bad, Lex.classify(ch)))
+    case 1n+left SCon{+ch, +tl} S{MHi{hi, buf}, stack, goal, done, bad}:
+      next.go(1n+left, tl, hi.hit(ch, tl, hi, buf, C{stack, goal, done}, bad, Lex.classify(ch),
+        U32.is_lt(Char.to_u32(ch), 32)))
     case 1n+left SNil{} S{MHiEsc{hi, buf}, stack, goal, done, bad}:
       Fin{bad.cur()}
-    case 1n+left SCon{+ch, tl} S{MHiEsc{hi, buf}, stack, goal, done, bad}:
+    case 1n+left SCon{+ch, +tl} S{MHiEsc{hi, buf}, stack, goal, done, bad}:
       next.go(1n+left, tl, hiesc.hit(ch, tl, hi, buf, stack, goal, done, bad))
     case 1n+left SNil{} S{MLo{left2, acc, hi, buf}, stack, goal, done, bad}:
       Fin{bad.cur()}
@@ -1515,23 +1428,10 @@ def next.go(fuel: Nat, txt: String, st: St) -> Out:
       Fin{bad.cur()}
     case 1n+left SCon{+ch, tl} S{MSkEsc{}, stack, goal, done, bad}:
       next.go(1n+left, tl, sk.esc(ch, tl, stack, goal, done, bad))
-    case 1n+left SNil{} S{MSkUni{left2, acc}, stack, goal, done, bad}:
+    case 1n+left SNil{} S{MSkUni{left2}, stack, goal, done, bad}:
       Fin{bad.cur()}
-    case 1n+left SCon{+ch, tl} S{MSkUni{left2, acc}, stack, goal, done, bad}:
-      next.go(1n+left, tl, sk.uni(ch, tl, left2, acc, stack, goal, done, bad))
-    case 1n+left SNil{} S{MSkHi{hi}, stack, goal, done, bad}:
-      Fin{bad.cur()}
-    case 1n+left SCon{ch, tl} S{MSkHi{hi}, stack, goal, done, bad}:
-      next.go(1n+left, tl, sk.hi(stack, goal, done, hi, Lex.classify(ch)))
-    case 1n+left SNil{} S{MSkHiEsc{hi}, stack, goal, done, bad}:
-      Fin{bad.cur()}
-    case 1n+left SCon{+ch, tl} S{MSkHiEsc{hi}, stack, goal, done, bad}:
-      next.go(1n+left, tl, sk.hiesc(stack, goal, done, hi, U32.is_eq(Char.to_u32(ch), 117)))
-    case 1n+left SNil{} S{MSkLo{left2, acc, hi}, stack, goal, done, bad}:
-      Fin{bad.cur()}
-    case 1n+left SCon{+ch, tl} S{MSkLo{left2, acc, hi}, stack, goal, done, bad}:
-      next.go(1n+left, tl, sk.lo.go(ch, tl, left2, acc, hi, C{stack, goal, done},
-        Lex.hex.ok(Char.to_u32(ch))))
+    case 1n+left SCon{ch, tl} S{MSkUni{left2}, stack, goal, done, bad}:
+      next.go(1n+left, tl, sk.uni(ch, left2, stack, goal, done, bad))
 
 # the jumps one leaf of the budget allows. A plain word takes two (the burst
 # and the jump back), so most events finish in one leaf. A leaf that runs out

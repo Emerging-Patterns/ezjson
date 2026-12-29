@@ -458,6 +458,81 @@ def pq.pcs_spelled(txt):
         Equal.cong(String, String, zz => SCon{D1.fix_char(hd), zz}, D2.spelled(pq.pcs(tl)), D1.fix_str(tl),
           pq.pcs_spelled(tl)))
 
+# a scalar value's piece may stand before any other
+law pq.pl_apart:
+  for +uu: U32
+  for b34: Bool
+  for b92: Bool
+  for b8: Bool
+  for b12: Bool
+  for b10: Bool
+  for b13: Bool
+  for b9: Bool
+  for bc: Bool
+  for +ps: List<&2, D2.Piece>
+  {D2.apart(pq.pl(uu, b34, b92, b8, b12, b10, b13, b9, bc), ps) == True{} : Bool}
+
+def pq.pl_apart(_uu, b34, b92, b8, b12, b10, b13, b9, bc, _ps):
+  match b34:
+    case True{}:
+      {==}
+    case False{}:
+      match b92:
+        case True{}:
+          {==}
+        case False{}:
+          match b8:
+            case True{}:
+              {==}
+            case False{}:
+              match b12:
+                case True{}:
+                  {==}
+                case False{}:
+                  match b10:
+                    case True{}:
+                      {==}
+                    case False{}:
+                      match b13:
+                        case True{}:
+                          {==}
+                        case False{}:
+                          match b9:
+                            case True{}:
+                              {==}
+                            case False{}:
+                              match bc:
+                                case True{}:
+                                  {==}
+                                case False{}:
+                                  {==}
+
+# a code point's piece may stand before any other
+law pq.sc_apart:
+  for +uu: U32
+  for ns: Bool
+  for +ps: List<&2, D2.Piece>
+  {D2.apart(pq.sc(uu, ns), ps) == True{} : Bool}
+
+def pq.sc_apart(uu, ns, ps):
+  match ns:
+    case True{}:
+      {==}
+    case False{}:
+      pq.pl_apart(uu, U32.is_eq(uu, 34), U32.is_eq(uu, 92), U32.is_eq(uu, 8), U32.is_eq(uu, 12), U32.is_eq(uu, 10),
+        U32.is_eq(uu, 13), U32.is_eq(uu, 9), U32.is_lt(uu, 32), ps)
+
+# a character's piece may stand before any other
+law pq.pc_apart:
+  for +ch: Char
+  for +ps: List<&2, D2.Piece>
+  {D2.apart(pq.pc(ch), ps) == True{} : Bool}
+
+def pq.pc_apart(ch, ps):
+  match ch:
+    case Chr{+uu}:
+      pq.sc_apart(uu, D1.non_scalar(uu), ps)
+
 # a string's pieces are well spelled
 law pq.pcs_ok:
   for +txt: String
@@ -470,7 +545,9 @@ def pq.pcs_ok(txt):
     case SCon{+hd, +tl}:
       eh = Equal.sym(Bool, D2.piece.ok(pq.pc(hd)), True{}, pq.pc_ok(hd))
       et = Equal.sym(Bool, D2.spell_ok(pq.pcs(tl)), True{}, pq.pcs_ok(tl))
-      %eh : {Bool.and(_, D2.spell_ok(pq.pcs(tl))) == True{} : Bool}
+      ea = Equal.sym(Bool, D2.apart(pq.pc(hd), pq.pcs(tl)), True{}, pq.pc_apart(hd, pq.pcs(tl)))
+      %eh : {Bool.and(Bool.and(_, D2.apart(pq.pc(hd), pq.pcs(tl))), D2.spell_ok(pq.pcs(tl))) == True{} : Bool}
+      %ea : {Bool.and(Bool.and(True{}, _), D2.spell_ok(pq.pcs(tl))) == True{} : Bool}
       %et : {Bool.and(True{}, _) == True{} : Bool}
       {==}
 
