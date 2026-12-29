@@ -10,6 +10,7 @@ import ../laws/PrettyRoundTrips.bend as Laws
 import ../laws/defs/CursorAndNumberRules.bend as D1
 import ../laws/defs/GrammarDerivations.bend as D2
 import ./lemmas/ArrayLength.bend as M1
+import ./lemmas/CharacterScan.bend as M9
 import ./lemmas/ControlEscapes.bend as M8
 import ./lemmas/CursorFollowsDerivation.bend as M2
 import ./lemmas/DerivationText.bend as M3
@@ -199,12 +200,9 @@ def pq.ctl_ok.go(
   hv: {D2.hex4('0', '0', dh, dl) == uu : U32},
   hs: {D2.non_sur(uu) == True{} : Bool}
 ) -> {D2.piece.ok(D2.PU{'0', '0', dh, dl}) == True{} : Bool}:
-  +vv = {D2.non_sur(D2.hex4('0', '0', dh, dl)) : Bool}
-  %Equal.sym(Bool, D2.hexd(dh), True{}, hh) :
-    {Bool.and(Bool.and(True{}, Bool.and(True{}, Bool.and(_, D2.hexd(dl)))), vv) == True{} : Bool}
-  %Equal.sym(Bool, D2.hexd(dl), True{}, hl) : {Bool.and(_, vv) == True{} : Bool}
-  %Equal.sym(U32, D2.hex4('0', '0', dh, dl), uu, hv) : {D2.non_sur(_) == True{} : Bool}
-  hs
+  +hx = {D2.hex4('0', '0', dh, dl) : U32}
+  M9.pu_is('0', '0', dh, dl, M9.quad_is('0', '0', dh, dl, {==}, {==}, hh, hl), Equal.trans(Bool, D2.non_sur(hx),
+    D2.non_sur(uu), True{}, Equal.cong(U32, Bool, zz => D2.non_sur(zz), hx, uu, hv), hs))
 
 # so a control's \u00XX piece is
 def pq.ctl_ok(
@@ -215,14 +213,55 @@ def pq.ctl_ok(
   pq.ctl_ok.go(Print.escape.nib(U32.div(uu, 16)), Print.escape.nib(U32.mod(uu, 16)), uu, M8.ctl.hi(uu, h_lt),
     M8.ctl.lo(uu, h_lt), M8.ctl.val(uu, h_lt), M8.ctl.non_sur(uu, h_lt))
 
+# a \uXXXX piece stands for the code point its digits spell
+law pq.pu_char:
+  for +aa: Char
+  for +bb: Char
+  for +cc: Char
+  for +dd: Char
+  {D2.piece.char(D2.PU{aa, bb, cc, dd}) == Chr{D2.hex4(aa, bb, cc, dd)} : Char}
+
+def pq.pu_char(_aa, _bb, _cc, _dd):
+  {==}
+
 # and it stands for the control
 def pq.ctl_char(
   +uu: U32,
   h_lt: {U32.is_lt(uu, 32) == True{} : Bool}
 ) -> {D2.piece.char(D2.PU{'0', '0', Print.escape.nib(U32.div(uu, 16)), Print.escape.nib(U32.mod(uu, 16))})
   == Chr{uu} : Char}:
-  Equal.cong(U32, Char, zz => Char.from_u32(zz), D2.hex4('0', '0', Print.escape.nib(U32.div(uu, 16)),
-    Print.escape.nib(U32.mod(uu, 16))), uu, M8.ctl.val(uu, h_lt))
+  +dh = {Print.escape.nib(U32.div(uu, 16)) : Char}
+  +dl = {Print.escape.nib(U32.mod(uu, 16)) : Char}
+  +hx = {D2.hex4('0', '0', dh, dl) : U32}
+  Equal.trans(Char, D2.piece.char(D2.PU{'0', '0', dh, dl}), Chr{hx}, Chr{uu}, pq.pu_char('0', '0', dh, dl),
+    Equal.cong(U32, Char, zz => Chr{zz}, hx, uu, M8.ctl.val(uu, h_lt)))
+
+# a piece named two ways stands for the same character
+law pq.char_as:
+  for +pa: D2.Piece
+  for +pb: D2.Piece
+  for +ch: Char
+  for ep: {pa == pb : D2.Piece}
+  for eb: {D2.piece.char(pb) == ch : Char}
+  {D2.piece.char(pa) == ch : Char}
+
+def pq.char_as(pa, pb, ch, ep, eb):
+  %eb : {D2.piece.char(pa) == _ : Char}
+  %ep : {D2.piece.char(pa) == D2.piece.char(_) : Char}
+  {==}
+
+# and is as well spelled
+law pq.ok_as:
+  for +pa: D2.Piece
+  for +pb: D2.Piece
+  for ep: {pa == pb : D2.Piece}
+  for eb: {D2.piece.ok(pb) == True{} : Bool}
+  {D2.piece.ok(pa) == True{} : Bool}
+
+def pq.ok_as(pa, pb, ep, eb):
+  %eb : {D2.piece.ok(pa) == _ : Bool}
+  %ep : {D2.piece.ok(pa) == D2.piece.ok(_) : Bool}
+  {==}
 
 # a scalar value's piece stands for the value
 law pq.pl_char:
@@ -279,7 +318,10 @@ def pq.pl_char(uu, b34, b92, b8, b12, b10, b13, b9, bc, e34, e92, e8, e12, e10, 
                             case False{}:
                               match bc:
                                 case True{}:
-                                  pq.ctl_char(uu, ec)
+                                  pq.char_as(pq.pl(uu, False{}, False{}, False{}, False{}, False{}, False{}, False{},
+                                    True{}),
+                                    D2.PU{'0', '0', Print.escape.nib(U32.div(uu,
+                                    16)), Print.escape.nib(U32.mod(uu, 16))}, Chr{uu}, {==}, pq.ctl_char(uu, ec))
                                 case False{}:
                                   {==}
 
@@ -335,7 +377,10 @@ def pq.pl_ok(uu, b34, b92, b8, b12, b10, b13, b9, bc, e34, e92, _e8, _e12, _e10,
                             case False{}:
                               match bc:
                                 case True{}:
-                                  pq.ctl_ok(uu, ec)
+                                  pq.ok_as(pq.pl(uu, False{}, False{}, False{}, False{}, False{}, False{}, False{},
+                                    True{}),
+                                    D2.PU{'0', '0', Print.escape.nib(U32.div(uu,
+                                    16)), Print.escape.nib(U32.mod(uu, 16))}, {==}, pq.ctl_ok(uu, ec))
                                 case False{}:
                                   s34 = Equal.sym(Bool, U32.is_eq(uu, 34), False{}, e34)
                                   s92 = Equal.sym(Bool, U32.is_eq(uu, 92), False{}, e92)

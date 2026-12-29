@@ -15,6 +15,21 @@ import ./NumberDigits.bend as M5
 import ./StringTokens.bend as M6
 import ./WellFormedCells.bend as M7
 
+# the lexer on characters named two ways
+law run_as:
+  for +aa: List<&2, Char>
+  for +bb: List<&2, Char>
+  for +st: Lex.Lex
+  for +out: Lex.Lex
+  for ea: {aa == bb : List<&2, Char>}
+  for eb: {Lex.run(bb, st) == out : Lex.Lex}
+  {Lex.run(aa, st) == out : Lex.Lex}
+
+def run_as(aa, bb, st, out, ea, eb):
+  %eb : {Lex.run(aa, st) == _ : Lex.Lex}
+  %ea : {Lex.run(aa, st) == Lex.run(_, st) : Lex.Lex}
+  {==}
+
 # the lexer reads a \u00XX escape of two hex digits that spell no surrogate
 def lex_ctl.go(
   +dh: Char,
@@ -48,8 +63,32 @@ law lex_ctl:
     Lex.Lex{Lex.Str{}, Chr{uu} <> buf, toks} : Lex.Lex}
 
 def lex_ctl(uu, h_lt, buf, toks):
-  lex_ctl.go(Print.escape.nib(U32.div(uu, 16)), Print.escape.nib(U32.mod(uu, 16)), uu, M8.ctl.hi(uu, h_lt),
-    M8.ctl.lo(uu, h_lt), M8.ctl.val(uu, h_lt), M8.ctl.sur(uu, h_lt), buf, toks)
+  +dh = {Print.escape.nib(U32.div(uu, 16)) : Char}
+  +dl = {Print.escape.nib(U32.mod(uu, 16)) : Char}
+  run_as(String.to_list(Print.escape.u(uu)), ['\\', 'u', '0', '0', dh, dl], Lex.Lex{Lex.Str{}, buf, toks},
+    Lex.Lex{Lex.Str{}, Chr{uu} <> buf, toks}, {==}, lex_ctl.go(dh, dl, uu, M8.ctl.hi(uu, h_lt), M8.ctl.lo(uu, h_lt),
+    M8.ctl.val(uu, h_lt), M8.ctl.sur(uu, h_lt), buf, toks))
+
+# an escape's text, which the lexer reads as the code point its test names
+law esc_as:
+  for +txt: String
+  for +esc: String
+  for +uu: U32
+  for +cp: U32
+  for +buf: List<&2, Char>
+  for +toks: List<&2, Lex.Tok>
+  for et: {txt == esc : String}
+  for eu: {uu == cp : U32}
+  for er: {Lex.run(String.to_list(esc), Lex.Lex{Lex.Str{}, buf, toks}) == Lex.Lex{Lex.Str{}, Chr{cp} <> buf,
+    toks} : Lex.Lex}
+  {Lex.run(String.to_list(txt), Lex.Lex{Lex.Str{}, buf, toks}) == Lex.Lex{Lex.Str{}, Chr{uu} <> buf, toks} : Lex.Lex}
+
+def esc_as(txt, esc, uu, cp, buf, toks, et, eu, er):
+  +st = {Lex.Lex{Lex.Str{}, buf, toks} : Lex.Lex}
+  %Equal.sym(U32, uu, cp, eu) : {Lex.run(String.to_list(txt), st) == Lex.Lex{Lex.Str{}, Chr{_} <> buf, toks} : Lex.Lex}
+  %er : {Lex.run(String.to_list(txt), st) == _ : Lex.Lex}
+  %et : {Lex.run(String.to_list(txt), st) == Lex.run(String.to_list(_), st) : Lex.Lex}
+  {==}
 
 # escape.plain's answer, with each of its tests named, read back
 law lex_plain:
@@ -70,72 +109,54 @@ law lex_plain:
   for e13: {U32.is_eq(uu, 13) == b13 : Bool}
   for e9: {U32.is_eq(uu, 9) == b9 : Bool}
   for ect: {U32.is_lt(uu, 32) == ct : Bool}
+  for +txt: String
+  for et: {txt == Bool.pick(String, b34, "\\\"", Bool.pick(String, b92, "\\\\", Bool.pick(String, b8, "\\b",
+    Bool.pick(String, b12, "\\f", Bool.pick(String, b10, "\\n", Bool.pick(String, b13, "\\r", Bool.pick(String, b9,
+    "\\t", Print.escape.rest.go(uu, Chr{uu}, ct)))))))) : String}
   for +buf: List<&2, Char>
   for +toks: List<&2, Lex.Tok>
-  {Lex.run(String.to_list(Bool.pick(String, b34, "\\\"", Bool.pick(String, b92, "\\\\", Bool.pick(String, b8, "\\b",
-    Bool.pick(String, b12, "\\f", Bool.pick(String, b10, "\\n", Bool.pick(String, b13, "\\r", Bool.pick(String, b9,
-    "\\t", Print.escape.rest.go(uu, Chr{uu}, ct))))))))), Lex.Lex{Lex.Str{}, buf, toks}) ==
-    Lex.Lex{Lex.Str{}, Chr{uu} <> buf, toks} : Lex.Lex}
+  {Lex.run(String.to_list(txt), Lex.Lex{Lex.Str{}, buf, toks}) == Lex.Lex{Lex.Str{}, Chr{uu} <> buf, toks} : Lex.Lex}
 
-def lex_plain(b34, b92, b8, b12, b10, b13, b9, ct, uu, e34, e92, e8, e12, e10, e13, e9, ect, buf, toks):
+def lex_plain(b34, b92, b8, b12, b10, b13, b9, ct, uu, e34, e92, e8, e12, e10, e13, e9, ect, txt, et, buf, toks):
   match b34:
     case True{}:
-      eu = Equal.sym(U32, uu, 34, M7.ueq(uu, 34, e34))
-      %eu : {Lex.run(String.to_list("\\\""), Lex.Lex{Lex.Str{}, buf, toks}) == Lex.Lex{Lex.Str{}, Chr{_} <> buf,
-        toks} : Lex.Lex}
-      {==}
+      esc_as(txt, "\\\"", uu, 34, buf, toks, et, M7.ueq(uu, 34, e34), {==})
     case False{}:
       match b92:
         case True{}:
-          eu = Equal.sym(U32, uu, 92, M7.ueq(uu, 92, e92))
-          %eu : {Lex.run(String.to_list("\\\\"), Lex.Lex{Lex.Str{}, buf, toks}) == Lex.Lex{Lex.Str{}, Chr{_} <> buf,
-            toks} : Lex.Lex}
-          {==}
+          esc_as(txt, "\\\\", uu, 92, buf, toks, et, M7.ueq(uu, 92, e92), {==})
         case False{}:
           match b8:
             case True{}:
-              eu = Equal.sym(U32, uu, 8, M7.ueq(uu, 8, e8))
-              %eu : {Lex.run(String.to_list("\\b"), Lex.Lex{Lex.Str{}, buf, toks}) == Lex.Lex{Lex.Str{}, Chr{_} <> buf,
-                toks} : Lex.Lex}
-              {==}
+              esc_as(txt, "\\b", uu, 8, buf, toks, et, M7.ueq(uu, 8, e8), {==})
             case False{}:
               match b12:
                 case True{}:
-                  eu = Equal.sym(U32, uu, 12, M7.ueq(uu, 12, e12))
-                  %eu : {Lex.run(String.to_list("\\f"), Lex.Lex{Lex.Str{}, buf, toks}) == Lex.Lex{Lex.Str{},
-                    Chr{_} <> buf, toks} : Lex.Lex}
-                  {==}
+                  esc_as(txt, "\\f", uu, 12, buf, toks, et, M7.ueq(uu, 12, e12), {==})
                 case False{}:
                   match b10:
                     case True{}:
-                      eu = Equal.sym(U32, uu, 10, M7.ueq(uu, 10, e10))
-                      %eu : {Lex.run(String.to_list("\\n"), Lex.Lex{Lex.Str{}, buf, toks}) == Lex.Lex{Lex.Str{},
-                        Chr{_} <> buf, toks} : Lex.Lex}
-                      {==}
+                      esc_as(txt, "\\n", uu, 10, buf, toks, et, M7.ueq(uu, 10, e10), {==})
                     case False{}:
                       match b13:
                         case True{}:
-                          eu = Equal.sym(U32, uu, 13, M7.ueq(uu, 13, e13))
-                          %eu : {Lex.run(String.to_list("\\r"), Lex.Lex{Lex.Str{}, buf, toks}) == Lex.Lex{Lex.Str{},
-                            Chr{_} <> buf, toks} : Lex.Lex}
-                          {==}
+                          esc_as(txt, "\\r", uu, 13, buf, toks, et, M7.ueq(uu, 13, e13), {==})
                         case False{}:
                           match b9:
                             case True{}:
-                              eu = Equal.sym(U32, uu, 9, M7.ueq(uu, 9, e9))
-                              %eu : {Lex.run(String.to_list("\\t"), Lex.Lex{Lex.Str{}, buf,
-                                toks}) == Lex.Lex{Lex.Str{}, Chr{_} <> buf, toks} : Lex.Lex}
-                              {==}
+                              esc_as(txt, "\\t", uu, 9, buf, toks, et, M7.ueq(uu, 9, e9), {==})
                             case False{}:
                               match ct:
                                 case True{}:
-                                  lex_ctl(uu, ect, buf, toks)
+                                  esc_as(txt, Print.escape.u(uu), uu, uu, buf, toks, et, {==}, lex_ctl(uu, ect, buf,
+                                    toks))
                                 case False{}:
-                                  Equal.trans(Lex.Lex, Lex.feed(Chr{uu}, Lex.Lex{Lex.Str{}, buf, toks}),
+                                  esc_as(txt, SCon{Chr{uu}, ""}, uu, uu, buf, toks, et, {==}, Equal.trans(Lex.Lex,
+                                    Lex.feed(Chr{uu}, Lex.Lex{Lex.Str{}, buf, toks}),
                                       Lex.step(Lex.Str{}, Lex.classify(Chr{uu}), Chr{uu}, buf,
                                         toks), Lex.Lex{Lex.Str{}, Chr{uu} <> buf, toks},
                                       M3.feed_as(Chr{uu}, Lex.Str{}, buf, toks, Lex.classify(Chr{uu}), {==}),
-                                      M6.str_other(Lex.classify(Chr{uu}), uu, {==}, e34, e92, ect, buf, toks))
+                                      M6.str_other(Lex.classify(Chr{uu}), uu, {==}, e34, e92, ect, buf, toks)))
 
 # the characters, fixed, reversed onto buf
 def fix_rev(cs: List<&2, Char>, buf: List<&2, Char>) -> List<&2, Char>:
@@ -159,7 +180,7 @@ def lex_sc(sc, uu, buf, toks):
     case True{}:
       lex_plain(U32.is_eq(uu, 34), U32.is_eq(uu, 92), U32.is_eq(uu, 8), U32.is_eq(uu, 12), U32.is_eq(uu, 10),
         U32.is_eq(uu, 13), U32.is_eq(uu, 9), U32.is_lt(uu, 32), uu, {==}, {==}, {==}, {==}, {==}, {==}, {==}, {==},
-        buf, toks)
+        Print.escape.scalar(uu, Chr{uu}, True{}), {==}, buf, toks)
     case False{}:
       {==}
 
