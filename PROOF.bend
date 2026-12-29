@@ -22,6 +22,10 @@ import ./proofs/GetFindsFirstKey.bend as PGetFindsFirstKey
 import ./proofs/HasFindsKey.bend as PHasFindsKey
 import ./proofs/IsArrIsObjTellKinds.bend as PIsArrIsObjTellKinds
 import ./proofs/ItemsGivesElements.bend as PItemsGivesElements
+import ./proofs/JsDropsSignOfZero.bend as PJsDropsSignOfZero
+import ./proofs/JsKeepsSignificantDigits.bend as PJsKeepsSignificantDigits
+import ./proofs/JsPlacesPointAsEcmaScript.bend as PJsPlacesPointAsEcmaScript
+import ./proofs/JsReadsJsonNumbers.bend as PJsReadsJsonNumbers
 import ./proofs/LenCountsItems.bend as PLenCountsItems
 import ./proofs/LexersAgree.bend as PLexersAgree
 import ./proofs/NamesCompareDecoded.bend as PNamesCompareDecoded

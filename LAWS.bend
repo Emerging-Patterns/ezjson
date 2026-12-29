@@ -49,6 +49,10 @@ import ./laws/GetFindsFirstKey.bend as GetFindsFirstKey
 import ./laws/HasFindsKey.bend as HasFindsKey
 import ./laws/IsArrIsObjTellKinds.bend as IsArrIsObjTellKinds
 import ./laws/ItemsGivesElements.bend as ItemsGivesElements
+import ./laws/JsDropsSignOfZero.bend as JsDropsSignOfZero
+import ./laws/JsKeepsSignificantDigits.bend as JsKeepsSignificantDigits
+import ./laws/JsPlacesPointAsEcmaScript.bend as JsPlacesPointAsEcmaScript
+import ./laws/JsReadsJsonNumbers.bend as JsReadsJsonNumbers
 import ./laws/LenCountsItems.bend as LenCountsItems
 import ./laws/LexersAgree.bend as LexersAgree
 import ./laws/NamesCompareDecoded.bend as NamesCompareDecoded

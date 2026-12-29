@@ -85,6 +85,15 @@ text is not a JSON number. Pass it what `as_num` reads.
 [laws/FixedWritesValidNumbers.bend](laws/FixedWritesValidNumbers.bend) lists
 where it and Python's float formatting differ.
 
+`num.js(s)` writes a number's text the way JavaScript writes the number
+(ECMA-262's `Number::toString`, which `JSON.stringify` and RFC 8785 use):
+`1.50` is `1.5`, `1E5` is `100000`, `1e21` is `1e+21`, `0.0000001` is `1e-7`
+and `-0.0` is `0`. It works on the decimal digits too, so up to 15
+significant digits it writes what `JSON.stringify` does, and a longer number
+keeps all its digits where JavaScript rounds to a double. It is `None` when
+the text is not a JSON number or its exponent does not fit a U32.
+[laws/JsReadsJsonNumbers.bend](laws/JsReadsJsonNumbers.bend) says more.
+
 <!-- x-release-please-start-version -->
 ```
 import ezjson@1.6.0.0/main.bend as Ezjson
