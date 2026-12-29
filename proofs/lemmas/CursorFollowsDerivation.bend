@@ -577,6 +577,242 @@ def lgg(+gg: D2.Gv, kk: D2.GK, +acc: List<&2, Lex.Tok>, +ww: String, +st: Lex.Le
         {Lex.run(String.to_list(ww ++ D2.g.text(gg) ++ "}"), st) == Lex.Lex{Lex.Idle{}, [],
           Lex.TCloseObj{} <> List.reverse.go(&2, Lex.Tok, co(gg), M4.fl(st))} : Lex.Lex}
 
+# appending strings is associative
+law sassoc:
+  for +aa: String
+  for +bb: String
+  for +cc: String
+  {(aa ++ bb) ++ cc == aa ++ (bb ++ cc) : String}
+
+def sassoc(aa, bb, cc):
+  match aa:
+    case SNil{}:
+      {==}
+    case SCon{hd, tl}:
+      Equal.cong(String, String, xx => SCon{hd, xx}, (tl ++ bb) ++ cc, tl ++ (bb ++ cc), sassoc(tl, bb, cc))
+
+# what follows an array's cells joins their last part
+law cells_app:
+  for +a1: String
+  for +t2: String
+  for +a3: String
+  for +t4: String
+  for +end: String
+  {(a1 ++ t2 ++ a3 ++ t4) ++ end == a1 ++ t2 ++ a3 ++ t4 ++ end : String}
+
+def cells_app(a1, t2, a3, t4, end):
+  %sassoc(a3, t4, end) : {(a1 ++ t2 ++ a3 ++ t4) ++ end == a1 ++ t2 ++ _ : String}
+  %sassoc(t2, a3 ++ t4, end) : {(a1 ++ t2 ++ a3 ++ t4) ++ end == a1 ++ _ : String}
+  sassoc(a1, t2 ++ a3 ++ t4, end)
+
+# what follows an object's cells joins their last part
+law members_app:
+  for +a1: String
+  for +t2: String
+  for +a3: String
+  for +t4: String
+  for +end: String
+  {(a1 ++ "\"" ++ t2 ++ "\"" ++ a3 ++ ":" ++ t4) ++ end == a1 ++ "\"" ++ t2 ++ "\"" ++ a3 ++ ":" ++ (t4 ++
+    end) : String}
+
+def members_app(a1, t2, a3, t4, end):
+  +all = {a1 ++ "\"" ++ t2 ++ "\"" ++ a3 ++ ":" ++ t4 : String}
+  %sassoc(a3, ":" ++ t4, end) : {all ++ end == a1 ++ "\"" ++ t2 ++ "\"" ++ _ : String}
+  %sassoc(t2, "\"" ++ a3 ++ ":" ++ t4, end) : {all ++ end == a1 ++ "\"" ++ _ : String}
+  sassoc(a1, "\"" ++ t2 ++ "\"" ++ a3 ++ ":" ++ t4, end)
+
+# members_app, down to the last of the cells
+law members_flat:
+  for +a1: String
+  for +t2: String
+  for +a3: String
+  for +a4: String
+  for +t5: String
+  for +a6: String
+  for +t7: String
+  for +end: String
+  {(a1 ++ "\"" ++ t2 ++ "\"" ++ a3 ++ ":" ++ a4 ++ t5 ++ a6 ++ t7) ++ end == a1 ++ "\"" ++ t2 ++ "\"" ++ a3 ++ ":" ++
+    a4 ++ t5 ++ a6 ++ t7 ++ end : String}
+
+def members_flat(a1, t2, a3, a4, t5, a6, t7, end):
+  %cells_app(a4, t5, a6, t7, end) : {(a1 ++ "\"" ++ t2 ++ "\"" ++ a3 ++ ":" ++ a4 ++ t5 ++ a6 ++ t7) ++ end ==
+    a1 ++ "\"" ++ t2 ++ "\"" ++ a3 ++ ":" ++ _ : String}
+  members_app(a1, t2, a3, a4 ++ t5 ++ a6 ++ t7, end)
+
+# whitespace, a value, then the cells after it: the value's tokens, then
+# whatever its cells and the closing bracket give
+law run_val:
+  for +a1: String
+  for +a2: D2.Gv
+  for +rest: String
+  for +acc: List<&2, Lex.Tok>
+  for +out: Lex.Lex
+  for h1: {D1.all_ws(a1) == True{} : Bool}
+  for e2: {Lex.run(String.to_list(D2.g.text(a2)), Lex.Lex{Lex.Idle{}, [], acc}) == gend(a2, acc) : Lex.Lex}
+  for er: {Lex.run(String.to_list(rest), gend(a2, acc)) == out : Lex.Lex}
+  {Lex.run(String.to_list(a1 ++ D2.g.text(a2) ++ rest), Lex.Lex{Lex.Idle{}, [], acc}) == out : Lex.Lex}
+
+def run_val(a1, a2, rest, acc, out, h1, e2, er):
+  +st = {Lex.Lex{Lex.Idle{}, [], acc} : Lex.Lex}
+  Equal.trans(Lex.Lex, Lex.run(String.to_list(a1 ++ D2.g.text(a2) ++ rest), st),
+    Lex.run(String.to_list(D2.g.text(a2) ++ rest), st), out, M11.seq(a1, D2.g.text(a2) ++ rest, st, st, ws_idle(a1, h1,
+    acc)), Equal.trans(Lex.Lex, Lex.run(String.to_list(D2.g.text(a2) ++ rest), st), Lex.run(String.to_list(rest),
+    gend(a2, acc)), out, M11.seq(D2.g.text(a2), rest, st, gend(a2, acc), e2), er))
+
+# reading a value from between tokens
+def ReadsVal(+gg: D2.Gv, +acc: List<&2, Lex.Tok>) -> Type:
+  @h: {D2.g.ok(gg, D2.GKVal{}) == True{} : Bool} -> {Lex.run(String.to_list(D2.g.text(gg)), Lex.Lex{Lex.Idle{}, [],
+    acc}) == gend(gg, acc) : Lex.Lex}
+
+# reading the cells after a value
+def ReadsRest(+kk: D2.GK, +gg: D2.Gv, +ww: String, +st: Lex.Lex) -> Type:
+  @h: {D2.g.ok(gg, kk) == True{} : Bool} -> lgg(gg, kk, [], ww, st)
+
+# an array's cells, read after its bracket or a comma
+law cells_in:
+  for +a1: String
+  for +a2: D2.Gv
+  for +a3: String
+  for +a4: D2.Gv
+  for +acc: List<&2, Lex.Tok>
+  for i2: ReadsVal(a2, acc)
+  for i4: ReadsRest(D2.GKArr{}, a4, a3, gend(a2, acc))
+  for +h: {D2.g.ok(D2.GNext{a1, a2, a3, a4}, D2.GKArr{}) == True{} : Bool}
+  {Lex.run(String.to_list(a1 ++ D2.g.text(a2) ++ a3 ++ D2.g.text(a4) ++ "]"), Lex.Lex{Lex.Idle{}, [], acc}) ==
+    Lex.Lex{Lex.Idle{}, [], Lex.TCloseArr{} <> List.reverse.go(&2, Lex.Tok, M12.tj_r(V.JCons{L2.g.val(a2),
+    L2.g.val(a4)}, V.WArr{}), acc)} : Lex.Lex}
+
+def cells_in(a1, a2, a3, a4, acc, i2, i4, h):
+  +b4 = {D2.g.ok(a4, D2.GKArr{}) : Bool}
+  +b3 = {Bool.and(D1.all_ws(a3), b4) : Bool}
+  +b2 = {Bool.and(D2.g.ok(a2, D2.GKVal{}), b3) : Bool}
+  +h2 = {M4.and_right(D1.all_ws(a1), b2, h) : {b2 == True{} : Bool}}
+  +h3 = {M4.and_right(D2.g.ok(a2, D2.GKVal{}), b3, h2) : {b3 == True{} : Bool}}
+  +h4 = {M4.and_right(D1.all_ws(a3), b4, h3) : {b4 == True{} : Bool}}
+  +lhs = {Lex.run(String.to_list(a1 ++ D2.g.text(a2) ++ a3 ++ D2.g.text(a4) ++ "]"), Lex.Lex{Lex.Idle{}, [],
+    acc}) : Lex.Lex}
+  +t2 = {M12.tj_r(L2.g.val(a2), V.WVal{}) : List<&2, Lex.Tok>}
+  %Equal.sym(List<&2, Lex.Tok>, M12.tj_r(V.JCons{L2.g.val(a2), L2.g.val(a4)}, V.WArr{}), List.append(&2, Lex.Tok, t2,
+    M12.ct(a4)), ct_eq(L2.g.val(a2), a4, h4)) : {lhs == Lex.Lex{Lex.Idle{}, [], Lex.TCloseArr{} <> List.reverse.go(&2,
+    Lex.Tok, _, acc)} : Lex.Lex}
+  %Equal.sym(List<&2, Lex.Tok>, List.reverse.go(&2, Lex.Tok, List.append(&2, Lex.Tok, t2, M12.ct(a4)), acc),
+    List.reverse.go(&2, Lex.Tok, M12.ct(a4), List.reverse.go(&2, Lex.Tok, t2, acc)), M12.rev_app(t2, M12.ct(a4), acc)) :
+    {lhs == Lex.Lex{Lex.Idle{}, [], Lex.TCloseArr{} <> _} : Lex.Lex}
+  %fl_gend(a2, acc) : {lhs == Lex.Lex{Lex.Idle{}, [], Lex.TCloseArr{} <> List.reverse.go(&2, Lex.Tok, M12.ct(a4),
+    _)} : Lex.Lex}
+  run_val(a1, a2, a3 ++ D2.g.text(a4) ++ "]", acc, Lex.Lex{Lex.Idle{}, [], Lex.TCloseArr{} <> List.reverse.go(&2,
+    Lex.Tok, M12.ct(a4), M4.fl(gend(a2, acc)))}, M4.and_left(D1.all_ws(a1), b2, h), i2(M4.and_left(D2.g.ok(a2,
+    D2.GKVal{}), b3, h2)), i4(h4)(iw_gend(a2, acc), M4.and_left(D1.all_ws(a3), b4, h3)))
+
+# an object's cells, read after its brace or a comma
+law members_in:
+  for +a1: String
+  for +a2: List<&2, D2.Piece>
+  for +a3: String
+  for +a4: String
+  for +a5: D2.Gv
+  for +a6: String
+  for +a7: D2.Gv
+  for +acc: List<&2, Lex.Tok>
+  for i5: ReadsVal(a5, Lex.TColon{} <> Lex.TStr{D2.spelled(a2)} <> acc)
+  for i7: ReadsRest(D2.GKObj{}, a7, a6, gend(a5, Lex.TColon{} <> Lex.TStr{D2.spelled(a2)} <> acc))
+  for +h: {D2.g.ok(D2.GNextM{a1, a2, a3, a4, a5, a6, a7}, D2.GKObj{}) == True{} : Bool}
+  {Lex.run(String.to_list(a1 ++ "\"" ++ D2.spell(a2) ++ "\"" ++ a3 ++ ":" ++ a4 ++ D2.g.text(a5) ++ a6 ++
+    D2.g.text(a7) ++ "}"), Lex.Lex{Lex.Idle{}, [], acc}) == Lex.Lex{Lex.Idle{}, [],
+    Lex.TCloseObj{} <> List.reverse.go(&2, Lex.Tok, M12.tj_r(V.JPair{D2.spelled(a2), L2.g.val(a5), L2.g.val(a7)},
+    V.WObj{}), acc)} : Lex.Lex}
+
+def members_in(a1, a2, a3, a4, a5, a6, a7, acc, i5, i7, h):
+  +b7 = {D2.g.ok(a7, D2.GKObj{}) : Bool}
+  +b6 = {Bool.and(D1.all_ws(a6), b7) : Bool}
+  +b5 = {Bool.and(D2.g.ok(a5, D2.GKVal{}), b6) : Bool}
+  +b4 = {Bool.and(D1.all_ws(a4), b5) : Bool}
+  +b3 = {Bool.and(D1.all_ws(a3), b4) : Bool}
+  +b2 = {Bool.and(D2.spell_ok(a2), b3) : Bool}
+  +h2 = {M4.and_right(D1.all_ws(a1), b2, h) : {b2 == True{} : Bool}}
+  +h3 = {M4.and_right(D2.spell_ok(a2), b3, h2) : {b3 == True{} : Bool}}
+  +h4 = {M4.and_right(D1.all_ws(a3), b4, h3) : {b4 == True{} : Bool}}
+  +h5 = {M4.and_right(D1.all_ws(a4), b5, h4) : {b5 == True{} : Bool}}
+  +h6 = {M4.and_right(D2.g.ok(a5, D2.GKVal{}), b6, h5) : {b6 == True{} : Bool}}
+  +h7 = {M4.and_right(D1.all_ws(a6), b7, h6) : {b7 == True{} : Bool}}
+  +st = {Lex.Lex{Lex.Idle{}, [], acc} : Lex.Lex}
+  +ac2 = {Lex.TColon{} <> Lex.TStr{D2.spelled(a2)} <> acc : List<&2, Lex.Tok>}
+  +val = {D2.g.text(a5) ++ a6 ++ D2.g.text(a7) ++ "}" : String}
+  +key = {"\"" ++ D2.spell(a2) ++ "\"" ++ a3 ++ ":" ++ a4 ++ val : String}
+  +lhs = {Lex.run(String.to_list(a1 ++ key), st) : Lex.Lex}
+  +t5 = {M12.tj_r(L2.g.val(a5), V.WVal{}) : List<&2, Lex.Tok>}
+  %Equal.sym(List<&2, Lex.Tok>, M12.tj_r(V.JPair{D2.spelled(a2), L2.g.val(a5), L2.g.val(a7)}, V.WObj{}),
+    Lex.TStr{D2.spelled(a2)} <> Lex.TColon{} <> List.append(&2, Lex.Tok, t5, co(a7)), co_eq(D2.spelled(a2),
+    L2.g.val(a5), a7, h7)) : {lhs == Lex.Lex{Lex.Idle{}, [], Lex.TCloseObj{} <> List.reverse.go(&2, Lex.Tok, _,
+    acc)} : Lex.Lex}
+  %Equal.sym(List<&2, Lex.Tok>, List.reverse.go(&2, Lex.Tok, List.append(&2, Lex.Tok, t5, co(a7)), ac2),
+    List.reverse.go(&2, Lex.Tok, co(a7), List.reverse.go(&2, Lex.Tok, t5, ac2)), M12.rev_app(t5, co(a7), ac2)) :
+    {lhs == Lex.Lex{Lex.Idle{}, [], Lex.TCloseObj{} <> _} : Lex.Lex}
+  %fl_gend(a5, ac2) : {lhs == Lex.Lex{Lex.Idle{}, [], Lex.TCloseObj{} <> List.reverse.go(&2, Lex.Tok, co(a7),
+    _)} : Lex.Lex}
+  +out = {Lex.Lex{Lex.Idle{}, [], Lex.TCloseObj{} <> List.reverse.go(&2, Lex.Tok, co(a7), M4.fl(gend(a5,
+    ac2)))} : Lex.Lex}
+  Equal.trans(Lex.Lex, lhs, Lex.run(String.to_list(key), st), out, M11.seq(a1, key, st, st, ws_idle(a1,
+    M4.and_left(D1.all_ws(a1), b2, h), acc)),
+    Equal.trans(Lex.Lex, Lex.run(String.to_list(key), st), Lex.run(String.to_list(val), Lex.Lex{Lex.Idle{}, [], ac2}),
+    out, mem_in(a2, a3, a4, val, M4.and_left(D2.spell_ok(a2), b3, h2), M4.and_left(D1.all_ws(a3), b4, h3),
+    M4.and_left(D1.all_ws(a4), b5, h4), acc), run_val("", a5, a6 ++ D2.g.text(a7) ++ "}", ac2, out, {==},
+      i5(M4.and_left(D2.g.ok(a5,
+    D2.GKVal{}), b6, h5)), i7(h7)(iw_gend(a5, ac2), M4.and_left(D1.all_ws(a6), b7, h6)))))
+
+# a run from an equal text and an equal state
+law comma_in.fed:
+  for +txt: String
+  for +flat: String
+  for +st: Lex.Lex
+  for +mid: Lex.Lex
+  for +out: Lex.Lex
+  for ea: {txt == flat : String}
+  for es: {st == mid : Lex.Lex}
+  for er: {Lex.run(String.to_list(flat), mid) == out : Lex.Lex}
+  {Lex.run(String.to_list(txt), st) == out : Lex.Lex}
+
+def comma_in.fed(txt, flat, st, mid, out, ea, es, er):
+  %er : {Lex.run(String.to_list(txt), st) == _ : Lex.Lex}
+  %es : {Lex.run(String.to_list(txt), st) == Lex.run(String.to_list(flat), _) : Lex.Lex}
+  %ea : {Lex.run(String.to_list(txt), st) == Lex.run(String.to_list(_), st) : Lex.Lex}
+  {==}
+
+# cells after a comma, once the text before them is read
+law comma_in:
+  for +ww: String
+  for +cells: String
+  for +end: String
+  for +flat: String
+  for +st: Lex.Lex
+  for +out: Lex.Lex
+  for ea: {cells ++ end == flat : String}
+  for +hi: {iw(st) == True{} : Bool}
+  for +hw: {D1.all_ws(ww) == True{} : Bool}
+  for er: {Lex.run(String.to_list(flat), Lex.Lex{Lex.Idle{}, [], Lex.TComma{} <> M4.fl(st)}) == out : Lex.Lex}
+  {Lex.run(String.to_list(ww ++ ("," ++ cells) ++ end), st) == out : Lex.Lex}
+
+def comma_in(ww, cells, end, flat, st, out, ea, hi, hw, er):
+  Equal.trans(Lex.Lex, Lex.run(String.to_list(ww ++ ("," ++ cells) ++ end), st),
+    Lex.run(String.to_list(("," ++ cells) ++ end), Lex.run(String.to_list(ww), st)), out, M11.run_app(ww,
+    ("," ++ cells) ++ end, st), comma_in.fed(cells ++ end, flat, Lex.feed(',', Lex.run(String.to_list(ww), st)),
+    Lex.Lex{Lex.Idle{}, [], Lex.TComma{} <> M4.fl(st)}, out, ea, ws_punct(ww, ',', Lex.TComma{}, {==}, st, hi, hw), er))
+
+# brackets with only whitespace between them
+law none_in:
+  for +ww: String
+  for +ch: Char
+  for +tt: Lex.Tok
+  for ec: {Lex.classify(ch) == Lex.CPunct{tt} : Lex.Class}
+  for +st: Lex.Lex
+  for +hi: {iw(st) == True{} : Bool}
+  for +hw: {D1.all_ws(ww) == True{} : Bool}
+  {Lex.run(String.to_list(ww ++ SCon{ch, ""}), st) == Lex.Lex{Lex.Idle{}, [], tt <> M4.fl(st)} : Lex.Lex}
+
+def none_in(ww, ch, tt, ec, st, hi, hw):
+  Equal.trans(Lex.Lex, Lex.run(String.to_list(ww ++ SCon{ch, ""}), st), Lex.feed(ch, Lex.run(String.to_list(ww), st)),
+    Lex.Lex{Lex.Idle{}, [], tt <> M4.fl(st)}, M11.run_app(ww, SCon{ch, ""}, st), ws_punct(ww, ch, tt, ec, st, hi, hw))
+
 # a derivation's text, read by the character lexer: a value pushes its
 # tokens, and an array's or object's cells push theirs and the closing bracket
 law lexg:
@@ -609,20 +845,7 @@ def lexg(gg, kk, h, acc, ww, st):
     case D2.GArr0{+a1}:
       match kk:
         case D2.GKVal{}:
-          Equal.trans(Lex.Lex, Lex.run(String.to_list("[" ++ a1 ++ "]"), Lex.Lex{Lex.Idle{}, [], acc}),
-            Lex.run(String.to_list(a1 ++ "]"), Lex.Lex{Lex.Idle{}, [], Lex.TOpenArr{} <> acc}), Lex.Lex{Lex.Idle{}, [],
-            Lex.TCloseArr{} <> Lex.TOpenArr{} <> acc}, M11.seq("[", a1 ++ "]", Lex.Lex{Lex.Idle{}, [], acc},
-            Lex.Lex{Lex.Idle{}, [], Lex.TOpenArr{} <> acc}, {==}), Equal.trans(Lex.Lex,
-            Lex.run(String.to_list(a1 ++ "]"), Lex.Lex{Lex.Idle{}, [], Lex.TOpenArr{} <> acc}),
-            Lex.run(String.to_list("]"), Lex.run(String.to_list(a1), Lex.Lex{Lex.Idle{}, [], Lex.TOpenArr{} <> acc})),
-            Lex.Lex{Lex.Idle{}, [], Lex.TCloseArr{} <> Lex.TOpenArr{} <> acc}, M11.run_app(a1, "]", Lex.Lex{Lex.Idle{},
-                [],
-            Lex.TOpenArr{} <> acc}), Equal.trans(Lex.Lex, Lex.run(String.to_list("]"), Lex.run(String.to_list(a1),
-            Lex.Lex{Lex.Idle{}, [], Lex.TOpenArr{} <> acc})), Lex.run(String.to_list("]"), Lex.Lex{Lex.Idle{}, [],
-            Lex.TOpenArr{} <> acc}), Lex.Lex{Lex.Idle{}, [], Lex.TCloseArr{} <> Lex.TOpenArr{} <> acc},
-            Equal.cong(Lex.Lex, Lex.Lex, zz => Lex.run(String.to_list("]"), zz), Lex.run(String.to_list(a1),
-            Lex.Lex{Lex.Idle{}, [], Lex.TOpenArr{} <> acc}), Lex.Lex{Lex.Idle{}, [], Lex.TOpenArr{} <> acc},
-            ws_idle(a1, h, Lex.TOpenArr{} <> acc)), {==})))
+          none_in(a1, ']', Lex.TCloseArr{}, {==}, Lex.Lex{Lex.Idle{}, [], Lex.TOpenArr{} <> acc}, {==}, h)
         case D2.GKArr{}:
           M4.no(lgg(D2.GArr0{a1}, D2.GKArr{}, acc, ww, st), h)
         case D2.GKObj{}:
@@ -630,99 +853,16 @@ def lexg(gg, kk, h, acc, ww, st):
     case D2.GArr{+a1, +a2, +a3, +a4}:
       match kk:
         case D2.GKVal{}:
-          Equal.trans(Lex.Lex, Lex.run(String.to_list("[" ++ a1 ++ D2.g.text(a2) ++ a3 ++ D2.g.text(a4) ++ "]"),
-            Lex.Lex{Lex.Idle{}, [], acc}),
-            Lex.run(String.to_list(a1 ++ D2.g.text(a2) ++ a3 ++ D2.g.text(a4) ++ "]"), Lex.Lex{Lex.Idle{}, [],
-            Lex.TOpenArr{} <> acc}), Lex.Lex{Lex.Idle{}, [], List.reverse.go(&2, Lex.Tok, List.append(&2, Lex.Tok,
-            M12.tj_r(V.JCons{L2.g.val(a2), L2.g.val(a4)}, V.WArr{}), [Lex.TCloseArr{}]), Lex.TOpenArr{} <> acc)},
-            M11.seq("[", a1 ++ D2.g.text(a2) ++ a3 ++ D2.g.text(a4) ++ "]", Lex.Lex{Lex.Idle{}, [], acc},
-            Lex.Lex{Lex.Idle{}, [], Lex.TOpenArr{} <> acc}, {==}), Equal.trans(Lex.Lex,
-            Lex.run(String.to_list(a1 ++ D2.g.text(a2) ++ a3 ++ D2.g.text(a4) ++ "]"), Lex.Lex{Lex.Idle{}, [],
-            Lex.TOpenArr{} <> acc}), Lex.run(String.to_list(D2.g.text(a2) ++ a3 ++ D2.g.text(a4) ++ "]"),
-            Lex.run(String.to_list(a1), Lex.Lex{Lex.Idle{}, [], Lex.TOpenArr{} <> acc})), Lex.Lex{Lex.Idle{}, [],
-            List.reverse.go(&2, Lex.Tok, List.append(&2, Lex.Tok, M12.tj_r(V.JCons{L2.g.val(a2), L2.g.val(a4)},
-            V.WArr{}), [Lex.TCloseArr{}]), Lex.TOpenArr{} <> acc)}, M11.run_app(a1,
-            D2.g.text(a2) ++ a3 ++ D2.g.text(a4) ++ "]", Lex.Lex{Lex.Idle{}, [], Lex.TOpenArr{} <> acc}),
-            Equal.trans(Lex.Lex, Lex.run(String.to_list(D2.g.text(a2) ++ a3 ++ D2.g.text(a4) ++ "]"),
-            Lex.run(String.to_list(a1), Lex.Lex{Lex.Idle{}, [], Lex.TOpenArr{} <> acc})),
-            Lex.run(String.to_list(D2.g.text(a2) ++ a3 ++ D2.g.text(a4) ++ "]"), Lex.Lex{Lex.Idle{}, [],
-            Lex.TOpenArr{} <> acc}), Lex.Lex{Lex.Idle{}, [], List.reverse.go(&2, Lex.Tok, List.append(&2, Lex.Tok,
-            M12.tj_r(V.JCons{L2.g.val(a2), L2.g.val(a4)}, V.WArr{}), [Lex.TCloseArr{}]), Lex.TOpenArr{} <> acc)},
-            Equal.cong(Lex.Lex, Lex.Lex, zz => Lex.run(String.to_list(D2.g.text(a2) ++ a3 ++ D2.g.text(a4) ++ "]"),
-            zz), Lex.run(String.to_list(a1), Lex.Lex{Lex.Idle{}, [], Lex.TOpenArr{} <> acc}), Lex.Lex{Lex.Idle{}, [],
-            Lex.TOpenArr{} <> acc}, ws_idle(a1, M4.and_left(D1.all_ws(a1), Bool.and(D2.g.ok(a2, D2.GKVal{}),
-            Bool.and(D1.all_ws(a3), D2.g.ok(a4, D2.GKArr{}))), h), Lex.TOpenArr{} <> acc)), Equal.trans(Lex.Lex,
-            Lex.run(String.to_list(D2.g.text(a2) ++ a3 ++ D2.g.text(a4) ++ "]"), Lex.Lex{Lex.Idle{}, [],
-            Lex.TOpenArr{} <> acc}), Lex.run(String.to_list(a3 ++ D2.g.text(a4) ++ "]"),
-            Lex.run(String.to_list(D2.g.text(a2)), Lex.Lex{Lex.Idle{}, [], Lex.TOpenArr{} <> acc})),
-            Lex.Lex{Lex.Idle{}, [], List.reverse.go(&2, Lex.Tok, List.append(&2, Lex.Tok, M12.tj_r(V.JCons{L2.g.val(a2),
-            L2.g.val(a4)}, V.WArr{}), [Lex.TCloseArr{}]), Lex.TOpenArr{} <> acc)}, M11.run_app(D2.g.text(a2),
-            a3 ++ D2.g.text(a4) ++ "]", Lex.Lex{Lex.Idle{}, [], Lex.TOpenArr{} <> acc}), Equal.trans(Lex.Lex,
-            Lex.run(String.to_list(a3 ++ D2.g.text(a4) ++ "]"), Lex.run(String.to_list(D2.g.text(a2)),
-            Lex.Lex{Lex.Idle{}, [], Lex.TOpenArr{} <> acc})), Lex.run(String.to_list(a3 ++ D2.g.text(a4) ++ "]"),
-            gend(a2, Lex.TOpenArr{} <> acc)), Lex.Lex{Lex.Idle{}, [], List.reverse.go(&2, Lex.Tok, List.append(&2,
-            Lex.Tok, M12.tj_r(V.JCons{L2.g.val(a2), L2.g.val(a4)}, V.WArr{}), [Lex.TCloseArr{}]),
-            Lex.TOpenArr{} <> acc)}, Equal.cong(Lex.Lex, Lex.Lex,
-            zz => Lex.run(String.to_list(a3 ++ D2.g.text(a4) ++ "]"), zz), Lex.run(String.to_list(D2.g.text(a2)),
-            Lex.Lex{Lex.Idle{}, [], Lex.TOpenArr{} <> acc}), gend(a2, Lex.TOpenArr{} <> acc), lexg(a2, D2.GKVal{},
-            M4.and_left(D2.g.ok(a2, D2.GKVal{}), Bool.and(D1.all_ws(a3), D2.g.ok(a4, D2.GKArr{})),
-            M4.and_right(D1.all_ws(a1), Bool.and(D2.g.ok(a2, D2.GKVal{}), Bool.and(D1.all_ws(a3), D2.g.ok(a4,
-            D2.GKArr{}))), h)), Lex.TOpenArr{} <> acc, ww, st)), Equal.trans(Lex.Lex,
-            Lex.run(String.to_list(a3 ++ D2.g.text(a4) ++ "]"), gend(a2, Lex.TOpenArr{} <> acc)), Lex.Lex{Lex.Idle{},
-            [], Lex.TCloseArr{} <> List.reverse.go(&2, Lex.Tok, M12.ct(a4), M4.fl(gend(a2, Lex.TOpenArr{} <> acc)))},
-            Lex.Lex{Lex.Idle{}, [], List.reverse.go(&2, Lex.Tok, List.append(&2, Lex.Tok, M12.tj_r(V.JCons{L2.g.val(a2),
-            L2.g.val(a4)}, V.WArr{}), [Lex.TCloseArr{}]), Lex.TOpenArr{} <> acc)}, lexg(a4, D2.GKArr{},
-            M4.and_right(D1.all_ws(a3), D2.g.ok(a4, D2.GKArr{}), M4.and_right(D2.g.ok(a2, D2.GKVal{}),
-            Bool.and(D1.all_ws(a3), D2.g.ok(a4, D2.GKArr{})), M4.and_right(D1.all_ws(a1), Bool.and(D2.g.ok(a2,
-            D2.GKVal{}), Bool.and(D1.all_ws(a3), D2.g.ok(a4, D2.GKArr{}))), h))), acc, a3, gend(a2,
-            Lex.TOpenArr{} <> acc))(iw_gend(a2, Lex.TOpenArr{} <> acc), M4.and_left(D1.all_ws(a3), D2.g.ok(a4,
-            D2.GKArr{}), M4.and_right(D2.g.ok(a2, D2.GKVal{}), Bool.and(D1.all_ws(a3), D2.g.ok(a4,
-            D2.GKArr{})), M4.and_right(D1.all_ws(a1), Bool.and(D2.g.ok(a2, D2.GKVal{}), Bool.and(D1.all_ws(a3),
-            D2.g.ok(a4, D2.GKArr{}))), h)))), Equal.trans(Lex.Lex, Lex.Lex{Lex.Idle{}, [],
-            Lex.TCloseArr{} <> List.reverse.go(&2, Lex.Tok, M12.ct(a4), M4.fl(gend(a2, Lex.TOpenArr{} <> acc)))},
-            Lex.Lex{Lex.Idle{}, [], Lex.TCloseArr{} <> List.reverse.go(&2, Lex.Tok, M12.ct(a4), List.reverse.go(&2,
-            Lex.Tok, M12.tj_r(L2.g.val(a2), V.WVal{}), Lex.TOpenArr{} <> acc))}, Lex.Lex{Lex.Idle{}, [],
-            List.reverse.go(&2, Lex.Tok, List.append(&2, Lex.Tok, M12.tj_r(V.JCons{L2.g.val(a2), L2.g.val(a4)},
-            V.WArr{}), [Lex.TCloseArr{}]), Lex.TOpenArr{} <> acc)}, Equal.cong(List<&2, Lex.Tok>, Lex.Lex,
-            zz => Lex.Lex{Lex.Idle{}, [], Lex.TCloseArr{} <> List.reverse.go(&2, Lex.Tok, M12.ct(a4), zz)},
-                M4.fl(gend(a2,
-            Lex.TOpenArr{} <> acc)), List.reverse.go(&2, Lex.Tok, M12.tj_r(L2.g.val(a2), V.WVal{}),
-            Lex.TOpenArr{} <> acc), fl_gend(a2, Lex.TOpenArr{} <> acc)), Equal.trans(Lex.Lex, Lex.Lex{Lex.Idle{}, [],
-            Lex.TCloseArr{} <> List.reverse.go(&2, Lex.Tok, M12.ct(a4), List.reverse.go(&2, Lex.Tok,
-                M12.tj_r(L2.g.val(a2),
-            V.WVal{}), Lex.TOpenArr{} <> acc))}, Lex.Lex{Lex.Idle{}, [], Lex.TCloseArr{} <> List.reverse.go(&2,
-            Lex.Tok, List.append(&2, Lex.Tok, M12.tj_r(L2.g.val(a2), V.WVal{}), M12.ct(a4)), Lex.TOpenArr{} <> acc)},
-            Lex.Lex{Lex.Idle{}, [], List.reverse.go(&2, Lex.Tok, List.append(&2, Lex.Tok, M12.tj_r(V.JCons{L2.g.val(a2),
-            L2.g.val(a4)}, V.WArr{}), [Lex.TCloseArr{}]), Lex.TOpenArr{} <> acc)}, Equal.cong(List<&2, Lex.Tok>,
-            Lex.Lex, zz => Lex.Lex{Lex.Idle{}, [], Lex.TCloseArr{} <> zz}, List.reverse.go(&2, Lex.Tok, M12.ct(a4),
-            List.reverse.go(&2, Lex.Tok, M12.tj_r(L2.g.val(a2), V.WVal{}), Lex.TOpenArr{} <> acc)), List.reverse.go(&2,
-            Lex.Tok, List.append(&2, Lex.Tok, M12.tj_r(L2.g.val(a2), V.WVal{}), M12.ct(a4)), Lex.TOpenArr{} <> acc),
-            Equal.sym(List<&2, Lex.Tok>, List.reverse.go(&2, Lex.Tok, List.append(&2, Lex.Tok, M12.tj_r(L2.g.val(a2),
-            V.WVal{}), M12.ct(a4)), Lex.TOpenArr{} <> acc), List.reverse.go(&2, Lex.Tok, M12.ct(a4), List.reverse.go(&2,
-            Lex.Tok, M12.tj_r(L2.g.val(a2), V.WVal{}), Lex.TOpenArr{} <> acc)), M12.rev_app(M12.tj_r(L2.g.val(a2),
-                V.WVal{}),
-            M12.ct(a4), Lex.TOpenArr{} <> acc))), Equal.trans(Lex.Lex, Lex.Lex{Lex.Idle{}, [],
-            Lex.TCloseArr{} <> List.reverse.go(&2, Lex.Tok, List.append(&2, Lex.Tok, M12.tj_r(L2.g.val(a2), V.WVal{}),
-            M12.ct(a4)), Lex.TOpenArr{} <> acc)}, Lex.Lex{Lex.Idle{}, [], Lex.TCloseArr{} <> List.reverse.go(&2,
-                Lex.Tok,
-            M12.tj_r(V.JCons{L2.g.val(a2), L2.g.val(a4)}, V.WArr{}), Lex.TOpenArr{} <> acc)}, Lex.Lex{Lex.Idle{}, [],
-            List.reverse.go(&2, Lex.Tok, List.append(&2, Lex.Tok, M12.tj_r(V.JCons{L2.g.val(a2), L2.g.val(a4)},
-            V.WArr{}), [Lex.TCloseArr{}]), Lex.TOpenArr{} <> acc)}, Equal.cong(List<&2, Lex.Tok>, Lex.Lex,
-            zz => Lex.Lex{Lex.Idle{}, [], Lex.TCloseArr{} <> List.reverse.go(&2, Lex.Tok, zz, Lex.TOpenArr{} <> acc)},
-            List.append(&2, Lex.Tok, M12.tj_r(L2.g.val(a2), V.WVal{}), M12.ct(a4)), M12.tj_r(V.JCons{L2.g.val(a2),
-            L2.g.val(a4)}, V.WArr{}), Equal.sym(List<&2, Lex.Tok>, M12.tj_r(V.JCons{L2.g.val(a2), L2.g.val(a4)},
-            V.WArr{}), List.append(&2, Lex.Tok, M12.tj_r(L2.g.val(a2), V.WVal{}), M12.ct(a4)), ct_eq(L2.g.val(a2), a4,
-            M4.and_right(D1.all_ws(a3), D2.g.ok(a4, D2.GKArr{}), M4.and_right(D2.g.ok(a2, D2.GKVal{}),
-            Bool.and(D1.all_ws(a3), D2.g.ok(a4, D2.GKArr{})), M4.and_right(D1.all_ws(a1), Bool.and(D2.g.ok(a2,
-            D2.GKVal{}), Bool.and(D1.all_ws(a3), D2.g.ok(a4, D2.GKArr{}))), h)))))), Equal.cong(List<&2,
-            Lex.Tok>, Lex.Lex, zz => Lex.Lex{Lex.Idle{}, [], zz}, Lex.TCloseArr{} <> List.reverse.go(&2, Lex.Tok,
-            M12.tj_r(V.JCons{L2.g.val(a2), L2.g.val(a4)}, V.WArr{}), Lex.TOpenArr{} <> acc), List.reverse.go(&2,
-            Lex.Tok, List.append(&2, Lex.Tok, M12.tj_r(V.JCons{L2.g.val(a2), L2.g.val(a4)}, V.WArr{}),
-            [Lex.TCloseArr{}]), Lex.TOpenArr{} <> acc), Equal.sym(List<&2, Lex.Tok>, List.reverse.go(&2, Lex.Tok,
-            List.append(&2, Lex.Tok, M12.tj_r(V.JCons{L2.g.val(a2), L2.g.val(a4)}, V.WArr{}), [Lex.TCloseArr{}]),
-            Lex.TOpenArr{} <> acc), Lex.TCloseArr{} <> List.reverse.go(&2, Lex.Tok, M12.tj_r(V.JCons{L2.g.val(a2),
-            L2.g.val(a4)}, V.WArr{}), Lex.TOpenArr{} <> acc), M10.rev_snoc_t(M12.tj_r(V.JCons{L2.g.val(a2),
-            L2.g.val(a4)}, V.WArr{}), Lex.TCloseArr{}, Lex.TOpenArr{} <> acc))))))))))))
+          %Equal.sym(List<&2, Lex.Tok>, List.reverse.go(&2, Lex.Tok, List.append(&2, Lex.Tok,
+            M12.tj_r(V.JCons{L2.g.val(a2), L2.g.val(a4)}, V.WArr{}), [Lex.TCloseArr{}]), Lex.TOpenArr{} <> acc),
+            Lex.TCloseArr{} <> List.reverse.go(&2, Lex.Tok, M12.tj_r(V.JCons{L2.g.val(a2), L2.g.val(a4)}, V.WArr{}),
+            Lex.TOpenArr{} <> acc), M10.rev_snoc_t(M12.tj_r(V.JCons{L2.g.val(a2), L2.g.val(a4)}, V.WArr{}),
+            Lex.TCloseArr{}, Lex.TOpenArr{} <> acc)) :
+            {Lex.run(String.to_list(a1 ++ D2.g.text(a2) ++ a3 ++ D2.g.text(a4) ++ "]"), Lex.Lex{Lex.Idle{}, [],
+              Lex.TOpenArr{} <> acc}) == Lex.Lex{Lex.Idle{}, [], _} : Lex.Lex}
+          cells_in(a1, a2, a3, a4, Lex.TOpenArr{} <> acc,
+            g2 => lexg(a2, D2.GKVal{}, g2, Lex.TOpenArr{} <> acc, ww, st),
+            g4 => lexg(a4, D2.GKArr{}, g4, [], a3, gend(a2, Lex.TOpenArr{} <> acc)), h)
         case D2.GKArr{}:
           M4.no(lgg(D2.GArr{a1, a2, a3, a4}, D2.GKArr{}, acc, ww, st), h)
         case D2.GKObj{}:
@@ -730,20 +870,7 @@ def lexg(gg, kk, h, acc, ww, st):
     case D2.GObj0{+a1}:
       match kk:
         case D2.GKVal{}:
-          Equal.trans(Lex.Lex, Lex.run(String.to_list("{" ++ a1 ++ "}"), Lex.Lex{Lex.Idle{}, [], acc}),
-            Lex.run(String.to_list(a1 ++ "}"), Lex.Lex{Lex.Idle{}, [], Lex.TOpenObj{} <> acc}), Lex.Lex{Lex.Idle{}, [],
-            Lex.TCloseObj{} <> Lex.TOpenObj{} <> acc}, M11.seq("{", a1 ++ "}", Lex.Lex{Lex.Idle{}, [], acc},
-            Lex.Lex{Lex.Idle{}, [], Lex.TOpenObj{} <> acc}, {==}), Equal.trans(Lex.Lex,
-            Lex.run(String.to_list(a1 ++ "}"), Lex.Lex{Lex.Idle{}, [], Lex.TOpenObj{} <> acc}),
-            Lex.run(String.to_list("}"), Lex.run(String.to_list(a1), Lex.Lex{Lex.Idle{}, [], Lex.TOpenObj{} <> acc})),
-            Lex.Lex{Lex.Idle{}, [], Lex.TCloseObj{} <> Lex.TOpenObj{} <> acc}, M11.run_app(a1, "}", Lex.Lex{Lex.Idle{},
-                [],
-            Lex.TOpenObj{} <> acc}), Equal.trans(Lex.Lex, Lex.run(String.to_list("}"), Lex.run(String.to_list(a1),
-            Lex.Lex{Lex.Idle{}, [], Lex.TOpenObj{} <> acc})), Lex.run(String.to_list("}"), Lex.Lex{Lex.Idle{}, [],
-            Lex.TOpenObj{} <> acc}), Lex.Lex{Lex.Idle{}, [], Lex.TCloseObj{} <> Lex.TOpenObj{} <> acc},
-            Equal.cong(Lex.Lex, Lex.Lex, zz => Lex.run(String.to_list("}"), zz), Lex.run(String.to_list(a1),
-            Lex.Lex{Lex.Idle{}, [], Lex.TOpenObj{} <> acc}), Lex.Lex{Lex.Idle{}, [], Lex.TOpenObj{} <> acc},
-            ws_idle(a1, h, Lex.TOpenObj{} <> acc)), {==})))
+          none_in(a1, '}', Lex.TCloseObj{}, {==}, Lex.Lex{Lex.Idle{}, [], Lex.TOpenObj{} <> acc}, {==}, h)
         case D2.GKArr{}:
           M4.no(lgg(D2.GObj0{a1}, D2.GKArr{}, acc, ww, st), h)
         case D2.GKObj{}:
@@ -751,167 +878,20 @@ def lexg(gg, kk, h, acc, ww, st):
     case D2.GObj{+a1, +a2, +a3, +a4, +a5, +a6, +a7}:
       match kk:
         case D2.GKVal{}:
-          Equal.trans(Lex.Lex,
-            Lex.run(String.to_list("{" ++ a1 ++ "\"" ++ D2.spell(a2) ++ "\"" ++ a3 ++ ":" ++ a4 ++ D2.g.text(a5) ++
-            a6 ++ D2.g.text(a7) ++ "}"), Lex.Lex{Lex.Idle{}, [], acc}),
-            Lex.run(String.to_list(a1 ++ "\"" ++ D2.spell(a2) ++ "\"" ++ a3 ++ ":" ++ a4 ++ D2.g.text(a5) ++ a6 ++
-            D2.g.text(a7) ++ "}"), Lex.Lex{Lex.Idle{}, [], Lex.TOpenObj{} <> acc}), Lex.Lex{Lex.Idle{}, [],
-            List.reverse.go(&2, Lex.Tok, List.append(&2, Lex.Tok, M12.tj_r(V.JPair{D2.spelled(a2), L2.g.val(a5),
-            L2.g.val(a7)}, V.WObj{}), [Lex.TCloseObj{}]), Lex.TOpenObj{} <> acc)}, M11.seq("{",
-            a1 ++ "\"" ++ D2.spell(a2) ++ "\"" ++ a3 ++ ":" ++ a4 ++ D2.g.text(a5) ++ a6 ++ D2.g.text(a7) ++ "}",
-            Lex.Lex{Lex.Idle{}, [], acc}, Lex.Lex{Lex.Idle{}, [], Lex.TOpenObj{} <> acc}, {==}), Equal.trans(Lex.Lex,
-            Lex.run(String.to_list(a1 ++ "\"" ++ D2.spell(a2) ++ "\"" ++ a3 ++ ":" ++ a4 ++ D2.g.text(a5) ++ a6 ++
-            D2.g.text(a7) ++ "}"), Lex.Lex{Lex.Idle{}, [], Lex.TOpenObj{} <> acc}),
-            Lex.run(String.to_list("\"" ++ D2.spell(a2) ++ "\"" ++ a3 ++ ":" ++ a4 ++ D2.g.text(a5) ++ a6 ++
-            D2.g.text(a7) ++ "}"), Lex.run(String.to_list(a1), Lex.Lex{Lex.Idle{}, [], Lex.TOpenObj{} <> acc})),
-            Lex.Lex{Lex.Idle{}, [], List.reverse.go(&2, Lex.Tok, List.append(&2, Lex.Tok,
+          %Equal.sym(List<&2, Lex.Tok>, List.reverse.go(&2, Lex.Tok, List.append(&2, Lex.Tok,
             M12.tj_r(V.JPair{D2.spelled(a2), L2.g.val(a5), L2.g.val(a7)}, V.WObj{}), [Lex.TCloseObj{}]),
-            Lex.TOpenObj{} <> acc)}, M11.run_app(a1,
-            "\"" ++ D2.spell(a2) ++ "\"" ++ a3 ++ ":" ++ a4 ++ D2.g.text(a5) ++ a6 ++ D2.g.text(a7) ++ "}",
-            Lex.Lex{Lex.Idle{}, [], Lex.TOpenObj{} <> acc}), Equal.trans(Lex.Lex,
-            Lex.run(String.to_list("\"" ++ D2.spell(a2) ++ "\"" ++ a3 ++ ":" ++ a4 ++ D2.g.text(a5) ++ a6 ++
-            D2.g.text(a7) ++ "}"), Lex.run(String.to_list(a1), Lex.Lex{Lex.Idle{}, [], Lex.TOpenObj{} <> acc})),
-            Lex.run(String.to_list("\"" ++ D2.spell(a2) ++ "\"" ++ a3 ++ ":" ++ a4 ++ D2.g.text(a5) ++ a6 ++
-            D2.g.text(a7) ++ "}"), Lex.Lex{Lex.Idle{}, [], Lex.TOpenObj{} <> acc}), Lex.Lex{Lex.Idle{}, [],
-            List.reverse.go(&2, Lex.Tok, List.append(&2, Lex.Tok, M12.tj_r(V.JPair{D2.spelled(a2), L2.g.val(a5),
-            L2.g.val(a7)}, V.WObj{}), [Lex.TCloseObj{}]), Lex.TOpenObj{} <> acc)}, Equal.cong(Lex.Lex, Lex.Lex,
-            zz => Lex.run(String.to_list("\"" ++ D2.spell(a2) ++ "\"" ++ a3 ++ ":" ++ a4 ++ D2.g.text(a5) ++ a6 ++
-            D2.g.text(a7) ++ "}"), zz), Lex.run(String.to_list(a1), Lex.Lex{Lex.Idle{}, [], Lex.TOpenObj{} <> acc}),
-            Lex.Lex{Lex.Idle{}, [], Lex.TOpenObj{} <> acc}, ws_idle(a1, M4.and_left(D1.all_ws(a1),
-            Bool.and(D2.spell_ok(a2), Bool.and(D1.all_ws(a3), Bool.and(D1.all_ws(a4), Bool.and(D2.g.ok(a5,
-            D2.GKVal{}), Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{})))))), h), Lex.TOpenObj{} <> acc)),
-            Equal.trans(Lex.Lex,
-            Lex.run(String.to_list("\"" ++ D2.spell(a2) ++ "\"" ++ a3 ++ ":" ++ a4 ++ D2.g.text(a5) ++ a6 ++
-            D2.g.text(a7) ++ "}"), Lex.Lex{Lex.Idle{}, [], Lex.TOpenObj{} <> acc}),
-            Lex.run(String.to_list(D2.g.text(a5) ++ a6 ++ D2.g.text(a7) ++ "}"), Lex.Lex{Lex.Idle{}, [],
-            Lex.TColon{} <> Lex.TStr{D2.spelled(a2)} <> Lex.TOpenObj{} <> acc}), Lex.Lex{Lex.Idle{}, [],
-            List.reverse.go(&2, Lex.Tok, List.append(&2, Lex.Tok, M12.tj_r(V.JPair{D2.spelled(a2), L2.g.val(a5),
-            L2.g.val(a7)}, V.WObj{}), [Lex.TCloseObj{}]), Lex.TOpenObj{} <> acc)}, mem_in(a2, a3, a4,
-            D2.g.text(a5) ++ a6 ++ D2.g.text(a7) ++ "}", M4.and_left(D2.spell_ok(a2), Bool.and(D1.all_ws(a3),
-            Bool.and(D1.all_ws(a4), Bool.and(D2.g.ok(a5, D2.GKVal{}), Bool.and(D1.all_ws(a6), D2.g.ok(a7,
-            D2.GKObj{}))))), M4.and_right(D1.all_ws(a1), Bool.and(D2.spell_ok(a2), Bool.and(D1.all_ws(a3),
-            Bool.and(D1.all_ws(a4), Bool.and(D2.g.ok(a5, D2.GKVal{}), Bool.and(D1.all_ws(a6), D2.g.ok(a7,
-            D2.GKObj{})))))), h)), M4.and_left(D1.all_ws(a3), Bool.and(D1.all_ws(a4), Bool.and(D2.g.ok(a5,
-            D2.GKVal{}), Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{})))), M4.and_right(D2.spell_ok(a2),
-            Bool.and(D1.all_ws(a3), Bool.and(D1.all_ws(a4), Bool.and(D2.g.ok(a5, D2.GKVal{}),
-            Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{}))))), M4.and_right(D1.all_ws(a1),
-            Bool.and(D2.spell_ok(a2), Bool.and(D1.all_ws(a3), Bool.and(D1.all_ws(a4), Bool.and(D2.g.ok(a5,
-            D2.GKVal{}), Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{})))))), h))), M4.and_left(D1.all_ws(a4),
-            Bool.and(D2.g.ok(a5, D2.GKVal{}), Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{}))),
-            M4.and_right(D1.all_ws(a3), Bool.and(D1.all_ws(a4), Bool.and(D2.g.ok(a5, D2.GKVal{}),
-            Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{})))), M4.and_right(D2.spell_ok(a2),
-            Bool.and(D1.all_ws(a3), Bool.and(D1.all_ws(a4), Bool.and(D2.g.ok(a5, D2.GKVal{}),
-            Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{}))))), M4.and_right(D1.all_ws(a1),
-            Bool.and(D2.spell_ok(a2), Bool.and(D1.all_ws(a3), Bool.and(D1.all_ws(a4), Bool.and(D2.g.ok(a5,
-            D2.GKVal{}), Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{})))))), h)))), Lex.TOpenObj{} <> acc),
-            Equal.trans(Lex.Lex, Lex.run(String.to_list(D2.g.text(a5) ++ a6 ++ D2.g.text(a7) ++ "}"),
-            Lex.Lex{Lex.Idle{}, [], Lex.TColon{} <> Lex.TStr{D2.spelled(a2)} <> Lex.TOpenObj{} <> acc}),
-            Lex.run(String.to_list(a6 ++ D2.g.text(a7) ++ "}"), Lex.run(String.to_list(D2.g.text(a5)),
-            Lex.Lex{Lex.Idle{}, [], Lex.TColon{} <> Lex.TStr{D2.spelled(a2)} <> Lex.TOpenObj{} <> acc})),
-            Lex.Lex{Lex.Idle{}, [], List.reverse.go(&2, Lex.Tok, List.append(&2, Lex.Tok,
-            M12.tj_r(V.JPair{D2.spelled(a2), L2.g.val(a5), L2.g.val(a7)}, V.WObj{}), [Lex.TCloseObj{}]),
-            Lex.TOpenObj{} <> acc)}, M11.run_app(D2.g.text(a5), a6 ++ D2.g.text(a7) ++ "}", Lex.Lex{Lex.Idle{}, [],
-            Lex.TColon{} <> Lex.TStr{D2.spelled(a2)} <> Lex.TOpenObj{} <> acc}), Equal.trans(Lex.Lex,
-            Lex.run(String.to_list(a6 ++ D2.g.text(a7) ++ "}"), Lex.run(String.to_list(D2.g.text(a5)),
-            Lex.Lex{Lex.Idle{}, [], Lex.TColon{} <> Lex.TStr{D2.spelled(a2)} <> Lex.TOpenObj{} <> acc})),
-            Lex.run(String.to_list(a6 ++ D2.g.text(a7) ++ "}"), gend(a5,
-            Lex.TColon{} <> Lex.TStr{D2.spelled(a2)} <> Lex.TOpenObj{} <> acc)), Lex.Lex{Lex.Idle{}, [],
-            List.reverse.go(&2, Lex.Tok, List.append(&2, Lex.Tok, M12.tj_r(V.JPair{D2.spelled(a2), L2.g.val(a5),
-            L2.g.val(a7)}, V.WObj{}), [Lex.TCloseObj{}]), Lex.TOpenObj{} <> acc)}, Equal.cong(Lex.Lex, Lex.Lex,
-            zz => Lex.run(String.to_list(a6 ++ D2.g.text(a7) ++ "}"), zz), Lex.run(String.to_list(D2.g.text(a5)),
-            Lex.Lex{Lex.Idle{}, [], Lex.TColon{} <> Lex.TStr{D2.spelled(a2)} <> Lex.TOpenObj{} <> acc}), gend(a5,
-            Lex.TColon{} <> Lex.TStr{D2.spelled(a2)} <> Lex.TOpenObj{} <> acc), lexg(a5, D2.GKVal{},
-            M4.and_left(D2.g.ok(a5, D2.GKVal{}), Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{})),
-            M4.and_right(D1.all_ws(a4), Bool.and(D2.g.ok(a5, D2.GKVal{}), Bool.and(D1.all_ws(a6), D2.g.ok(a7,
-            D2.GKObj{}))), M4.and_right(D1.all_ws(a3), Bool.and(D1.all_ws(a4), Bool.and(D2.g.ok(a5, D2.GKVal{}),
-            Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{})))), M4.and_right(D2.spell_ok(a2),
-            Bool.and(D1.all_ws(a3), Bool.and(D1.all_ws(a4), Bool.and(D2.g.ok(a5, D2.GKVal{}),
-            Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{}))))), M4.and_right(D1.all_ws(a1),
-            Bool.and(D2.spell_ok(a2), Bool.and(D1.all_ws(a3), Bool.and(D1.all_ws(a4), Bool.and(D2.g.ok(a5,
-            D2.GKVal{}), Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{})))))), h))))),
-            Lex.TColon{} <> Lex.TStr{D2.spelled(a2)} <> Lex.TOpenObj{} <> acc, ww, st)), Equal.trans(Lex.Lex,
-            Lex.run(String.to_list(a6 ++ D2.g.text(a7) ++ "}"), gend(a5,
-            Lex.TColon{} <> Lex.TStr{D2.spelled(a2)} <> Lex.TOpenObj{} <> acc)), Lex.Lex{Lex.Idle{}, [],
-            Lex.TCloseObj{} <> List.reverse.go(&2, Lex.Tok, co(a7), M4.fl(gend(a5,
-            Lex.TColon{} <> Lex.TStr{D2.spelled(a2)} <> Lex.TOpenObj{} <> acc)))}, Lex.Lex{Lex.Idle{}, [],
-            List.reverse.go(&2, Lex.Tok, List.append(&2, Lex.Tok, M12.tj_r(V.JPair{D2.spelled(a2), L2.g.val(a5),
-            L2.g.val(a7)}, V.WObj{}), [Lex.TCloseObj{}]), Lex.TOpenObj{} <> acc)}, lexg(a7, D2.GKObj{},
-            M4.and_right(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{}), M4.and_right(D2.g.ok(a5, D2.GKVal{}),
-            Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{})), M4.and_right(D1.all_ws(a4), Bool.and(D2.g.ok(a5,
-            D2.GKVal{}), Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{}))), M4.and_right(D1.all_ws(a3),
-            Bool.and(D1.all_ws(a4), Bool.and(D2.g.ok(a5, D2.GKVal{}), Bool.and(D1.all_ws(a6), D2.g.ok(a7,
-            D2.GKObj{})))), M4.and_right(D2.spell_ok(a2), Bool.and(D1.all_ws(a3), Bool.and(D1.all_ws(a4),
-            Bool.and(D2.g.ok(a5, D2.GKVal{}), Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{}))))),
-            M4.and_right(D1.all_ws(a1), Bool.and(D2.spell_ok(a2), Bool.and(D1.all_ws(a3), Bool.and(D1.all_ws(a4),
-            Bool.and(D2.g.ok(a5, D2.GKVal{}), Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{})))))), h)))))),
-            acc, a6, gend(a5, Lex.TColon{} <> Lex.TStr{D2.spelled(a2)} <> Lex.TOpenObj{} <> acc))(iw_gend(a5,
-            Lex.TColon{} <> Lex.TStr{D2.spelled(a2)} <> Lex.TOpenObj{} <> acc), M4.and_left(D1.all_ws(a6),
-            D2.g.ok(a7, D2.GKObj{}), M4.and_right(D2.g.ok(a5, D2.GKVal{}), Bool.and(D1.all_ws(a6), D2.g.ok(a7,
-            D2.GKObj{})), M4.and_right(D1.all_ws(a4), Bool.and(D2.g.ok(a5, D2.GKVal{}), Bool.and(D1.all_ws(a6),
-            D2.g.ok(a7, D2.GKObj{}))), M4.and_right(D1.all_ws(a3), Bool.and(D1.all_ws(a4), Bool.and(D2.g.ok(a5,
-            D2.GKVal{}), Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{})))), M4.and_right(D2.spell_ok(a2),
-            Bool.and(D1.all_ws(a3), Bool.and(D1.all_ws(a4), Bool.and(D2.g.ok(a5, D2.GKVal{}),
-            Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{}))))), M4.and_right(D1.all_ws(a1),
-            Bool.and(D2.spell_ok(a2), Bool.and(D1.all_ws(a3), Bool.and(D1.all_ws(a4), Bool.and(D2.g.ok(a5,
-            D2.GKVal{}), Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{})))))), h))))))), Equal.trans(Lex.Lex,
-            Lex.Lex{Lex.Idle{}, [], Lex.TCloseObj{} <> List.reverse.go(&2, Lex.Tok, co(a7), M4.fl(gend(a5,
-            Lex.TColon{} <> Lex.TStr{D2.spelled(a2)} <> Lex.TOpenObj{} <> acc)))}, Lex.Lex{Lex.Idle{}, [],
-            Lex.TCloseObj{} <> List.reverse.go(&2, Lex.Tok, co(a7), List.reverse.go(&2, Lex.Tok, M12.tj_r(L2.g.val(a5),
-            V.WVal{}), Lex.TColon{} <> Lex.TStr{D2.spelled(a2)} <> Lex.TOpenObj{} <> acc))}, Lex.Lex{Lex.Idle{}, [],
-            List.reverse.go(&2, Lex.Tok, List.append(&2, Lex.Tok, M12.tj_r(V.JPair{D2.spelled(a2), L2.g.val(a5),
-            L2.g.val(a7)}, V.WObj{}), [Lex.TCloseObj{}]), Lex.TOpenObj{} <> acc)}, Equal.cong(List<&2, Lex.Tok>,
-            Lex.Lex, zz => Lex.Lex{Lex.Idle{}, [], Lex.TCloseObj{} <> List.reverse.go(&2, Lex.Tok, co(a7), zz)},
-            M4.fl(gend(a5, Lex.TColon{} <> Lex.TStr{D2.spelled(a2)} <> Lex.TOpenObj{} <> acc)), List.reverse.go(&2,
-            Lex.Tok, M12.tj_r(L2.g.val(a5), V.WVal{}),
-            Lex.TColon{} <> Lex.TStr{D2.spelled(a2)} <> Lex.TOpenObj{} <> acc), fl_gend(a5,
-            Lex.TColon{} <> Lex.TStr{D2.spelled(a2)} <> Lex.TOpenObj{} <> acc)), Equal.trans(Lex.Lex,
-            Lex.Lex{Lex.Idle{}, [], Lex.TCloseObj{} <> List.reverse.go(&2, Lex.Tok, co(a7), List.reverse.go(&2,
-            Lex.Tok, M12.tj_r(L2.g.val(a5), V.WVal{}),
-            Lex.TColon{} <> Lex.TStr{D2.spelled(a2)} <> Lex.TOpenObj{} <> acc))}, Lex.Lex{Lex.Idle{}, [],
-            Lex.TCloseObj{} <> List.reverse.go(&2, Lex.Tok, List.append(&2, Lex.Tok, M12.tj_r(L2.g.val(a5), V.WVal{}),
-            co(a7)), Lex.TColon{} <> Lex.TStr{D2.spelled(a2)} <> Lex.TOpenObj{} <> acc)}, Lex.Lex{Lex.Idle{}, [],
-            List.reverse.go(&2, Lex.Tok, List.append(&2, Lex.Tok, M12.tj_r(V.JPair{D2.spelled(a2), L2.g.val(a5),
-            L2.g.val(a7)}, V.WObj{}), [Lex.TCloseObj{}]), Lex.TOpenObj{} <> acc)}, Equal.cong(List<&2, Lex.Tok>,
-            Lex.Lex, zz => Lex.Lex{Lex.Idle{}, [], Lex.TCloseObj{} <> zz}, List.reverse.go(&2, Lex.Tok, co(a7),
-            List.reverse.go(&2, Lex.Tok, M12.tj_r(L2.g.val(a5), V.WVal{}),
-            Lex.TColon{} <> Lex.TStr{D2.spelled(a2)} <> Lex.TOpenObj{} <> acc)), List.reverse.go(&2, Lex.Tok,
-            List.append(&2, Lex.Tok, M12.tj_r(L2.g.val(a5), V.WVal{}), co(a7)),
-            Lex.TColon{} <> Lex.TStr{D2.spelled(a2)} <> Lex.TOpenObj{} <> acc), Equal.sym(List<&2, Lex.Tok>,
-            List.reverse.go(&2, Lex.Tok, List.append(&2, Lex.Tok, M12.tj_r(L2.g.val(a5), V.WVal{}), co(a7)),
-            Lex.TColon{} <> Lex.TStr{D2.spelled(a2)} <> Lex.TOpenObj{} <> acc), List.reverse.go(&2, Lex.Tok, co(a7),
-            List.reverse.go(&2, Lex.Tok, M12.tj_r(L2.g.val(a5), V.WVal{}),
-            Lex.TColon{} <> Lex.TStr{D2.spelled(a2)} <> Lex.TOpenObj{} <> acc)), M12.rev_app(M12.tj_r(L2.g.val(a5),
-            V.WVal{}), co(a7), Lex.TColon{} <> Lex.TStr{D2.spelled(a2)} <> Lex.TOpenObj{} <> acc))),
-            Equal.trans(Lex.Lex, Lex.Lex{Lex.Idle{}, [], Lex.TCloseObj{} <> List.reverse.go(&2, Lex.Tok,
-            List.append(&2, Lex.Tok, M12.tj_r(L2.g.val(a5), V.WVal{}), co(a7)),
-            Lex.TColon{} <> Lex.TStr{D2.spelled(a2)} <> Lex.TOpenObj{} <> acc)}, Lex.Lex{Lex.Idle{}, [],
-            Lex.TCloseObj{} <> List.reverse.go(&2, Lex.Tok, M12.tj_r(V.JPair{D2.spelled(a2), L2.g.val(a5),
-            L2.g.val(a7)}, V.WObj{}), Lex.TOpenObj{} <> acc)}, Lex.Lex{Lex.Idle{}, [], List.reverse.go(&2, Lex.Tok,
-            List.append(&2, Lex.Tok, M12.tj_r(V.JPair{D2.spelled(a2), L2.g.val(a5), L2.g.val(a7)}, V.WObj{}),
-            [Lex.TCloseObj{}]), Lex.TOpenObj{} <> acc)}, Equal.cong(List<&2, Lex.Tok>, Lex.Lex,
-            zz => Lex.Lex{Lex.Idle{}, [], Lex.TCloseObj{} <> List.reverse.go(&2, Lex.Tok, zz, Lex.TOpenObj{} <> acc)},
-            Lex.TStr{D2.spelled(a2)} <> Lex.TColon{} <> List.append(&2, Lex.Tok, M12.tj_r(L2.g.val(a5), V.WVal{}),
-            co(a7)), M12.tj_r(V.JPair{D2.spelled(a2), L2.g.val(a5), L2.g.val(a7)}, V.WObj{}), Equal.sym(List<&2,
-            Lex.Tok>, M12.tj_r(V.JPair{D2.spelled(a2), L2.g.val(a5), L2.g.val(a7)}, V.WObj{}),
-            Lex.TStr{D2.spelled(a2)} <> Lex.TColon{} <> List.append(&2, Lex.Tok, M12.tj_r(L2.g.val(a5), V.WVal{}),
-            co(a7)), co_eq(D2.spelled(a2), L2.g.val(a5), a7, M4.and_right(D1.all_ws(a6), D2.g.ok(a7,
-            D2.GKObj{}), M4.and_right(D2.g.ok(a5, D2.GKVal{}), Bool.and(D1.all_ws(a6), D2.g.ok(a7,
-            D2.GKObj{})), M4.and_right(D1.all_ws(a4), Bool.and(D2.g.ok(a5, D2.GKVal{}), Bool.and(D1.all_ws(a6),
-            D2.g.ok(a7, D2.GKObj{}))), M4.and_right(D1.all_ws(a3), Bool.and(D1.all_ws(a4), Bool.and(D2.g.ok(a5,
-            D2.GKVal{}), Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{})))), M4.and_right(D2.spell_ok(a2),
-            Bool.and(D1.all_ws(a3), Bool.and(D1.all_ws(a4), Bool.and(D2.g.ok(a5, D2.GKVal{}),
-            Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{}))))), M4.and_right(D1.all_ws(a1),
-            Bool.and(D2.spell_ok(a2), Bool.and(D1.all_ws(a3), Bool.and(D1.all_ws(a4), Bool.and(D2.g.ok(a5,
-            D2.GKVal{}), Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{})))))), h))))))))), Equal.cong(List<&2,
-            Lex.Tok>, Lex.Lex, zz => Lex.Lex{Lex.Idle{}, [], zz}, Lex.TCloseObj{} <> List.reverse.go(&2, Lex.Tok,
-            M12.tj_r(V.JPair{D2.spelled(a2), L2.g.val(a5), L2.g.val(a7)}, V.WObj{}), Lex.TOpenObj{} <> acc),
-            List.reverse.go(&2, Lex.Tok, List.append(&2, Lex.Tok, M12.tj_r(V.JPair{D2.spelled(a2), L2.g.val(a5),
-            L2.g.val(a7)}, V.WObj{}), [Lex.TCloseObj{}]), Lex.TOpenObj{} <> acc), Equal.sym(List<&2, Lex.Tok>,
-            List.reverse.go(&2, Lex.Tok, List.append(&2, Lex.Tok, M12.tj_r(V.JPair{D2.spelled(a2), L2.g.val(a5),
-            L2.g.val(a7)}, V.WObj{}), [Lex.TCloseObj{}]), Lex.TOpenObj{} <> acc),
-            Lex.TCloseObj{} <> List.reverse.go(&2, Lex.Tok, M12.tj_r(V.JPair{D2.spelled(a2), L2.g.val(a5),
-            L2.g.val(a7)}, V.WObj{}), Lex.TOpenObj{} <> acc), M10.rev_snoc_t(M12.tj_r(V.JPair{D2.spelled(a2),
-            L2.g.val(a5), L2.g.val(a7)}, V.WObj{}), Lex.TCloseObj{}, Lex.TOpenObj{} <> acc)))))))))))))
+            Lex.TOpenObj{} <> acc), Lex.TCloseObj{} <> List.reverse.go(&2, Lex.Tok, M12.tj_r(V.JPair{D2.spelled(a2),
+            L2.g.val(a5), L2.g.val(a7)}, V.WObj{}), Lex.TOpenObj{} <> acc),
+            M10.rev_snoc_t(M12.tj_r(V.JPair{D2.spelled(a2), L2.g.val(a5), L2.g.val(a7)}, V.WObj{}), Lex.TCloseObj{},
+            Lex.TOpenObj{} <> acc)) :
+            {Lex.run(String.to_list(a1 ++ "\"" ++ D2.spell(a2) ++ "\"" ++ a3 ++ ":" ++ a4 ++ D2.g.text(a5) ++ a6 ++
+              D2.g.text(a7) ++ "}"), Lex.Lex{Lex.Idle{}, [], Lex.TOpenObj{} <> acc}) == Lex.Lex{Lex.Idle{}, [],
+              _} : Lex.Lex}
+          members_in(a1, a2, a3, a4, a5, a6, a7, Lex.TOpenObj{} <> acc,
+            g5 => lexg(a5, D2.GKVal{}, g5, Lex.TColon{} <> Lex.TStr{D2.spelled(a2)} <> Lex.TOpenObj{} <> acc, ww, st),
+            g7 => lexg(a7, D2.GKObj{}, g7, [], a6, gend(a5,
+              Lex.TColon{} <> Lex.TStr{D2.spelled(a2)} <> Lex.TOpenObj{} <> acc)),
+            h)
         case D2.GKArr{}:
           M4.no(lgg(D2.GObj{a1, a2, a3, a4, a5, a6, a7}, D2.GKArr{}, acc, ww, st), h)
         case D2.GKObj{}:
@@ -921,142 +901,21 @@ def lexg(gg, kk, h, acc, ww, st):
         case D2.GKVal{}:
           M4.no(lgg(D2.GEnd{}, D2.GKVal{}, acc, ww, st), h)
         case D2.GKArr{}:
-          hi => hw => Equal.trans(Lex.Lex, Lex.run(String.to_list(ww ++ "]"), st), Lex.run(String.to_list("]"),
-            Lex.run(String.to_list(ww), st)), Lex.Lex{Lex.Idle{}, [], Lex.TCloseArr{} <> M4.fl(st)}, M11.run_app(ww,
-                "]", st),
-            ws_punct(ww, ']', Lex.TCloseArr{}, {==}, st, hi, hw))
+          hi => hw => none_in(ww, ']', Lex.TCloseArr{}, {==}, st, hi, hw)
         case D2.GKObj{}:
-          hi => hw => Equal.trans(Lex.Lex, Lex.run(String.to_list(ww ++ "}"), st), Lex.run(String.to_list("}"),
-            Lex.run(String.to_list(ww), st)), Lex.Lex{Lex.Idle{}, [], Lex.TCloseObj{} <> M4.fl(st)}, M11.run_app(ww,
-                "}", st),
-            ws_punct(ww, '}', Lex.TCloseObj{}, {==}, st, hi, hw))
+          hi => hw => none_in(ww, '}', Lex.TCloseObj{}, {==}, st, hi, hw)
     case D2.GNext{+a1, +a2, +a3, +a4}:
       match kk:
         case D2.GKVal{}:
           M4.no(lgg(D2.GNext{a1, a2, a3, a4}, D2.GKVal{}, acc, ww, st), h)
         case D2.GKArr{}:
-          hi => hw => Equal.trans(Lex.Lex,
-            Lex.run(String.to_list(ww ++ ("," ++ a1 ++ D2.g.text(a2) ++ a3 ++ D2.g.text(a4)) ++ "]"), st),
-            Lex.run(String.to_list(("," ++ a1 ++ D2.g.text(a2) ++ a3 ++ D2.g.text(a4)) ++ "]"),
-            Lex.run(String.to_list(ww), st)), Lex.Lex{Lex.Idle{}, [], Lex.TCloseArr{} <> List.reverse.go(&2, Lex.Tok,
-            M12.tj_r(V.JCons{L2.g.val(a2), L2.g.val(a4)}, V.WArr{}), Lex.TComma{} <> M4.fl(st))}, M11.run_app(ww,
-            ("," ++ a1 ++ D2.g.text(a2) ++ a3 ++ D2.g.text(a4)) ++ "]", st), Equal.trans(Lex.Lex,
-            Lex.run(String.to_list(("," ++ a1 ++ D2.g.text(a2) ++ a3 ++ D2.g.text(a4)) ++ "]"),
-            Lex.run(String.to_list(ww), st)), Lex.run(String.to_list("]"),
-            Lex.run(String.to_list("," ++ a1 ++ D2.g.text(a2) ++ a3 ++ D2.g.text(a4)), Lex.run(String.to_list(ww),
-            st))), Lex.Lex{Lex.Idle{}, [], Lex.TCloseArr{} <> List.reverse.go(&2, Lex.Tok,
-                M12.tj_r(V.JCons{L2.g.val(a2),
-            L2.g.val(a4)}, V.WArr{}), Lex.TComma{} <> M4.fl(st))},
-            M11.run_app("," ++ a1 ++ D2.g.text(a2) ++ a3 ++ D2.g.text(a4), "]", Lex.run(String.to_list(ww), st)),
-            Equal.trans(Lex.Lex, Lex.run(String.to_list("]"),
-            Lex.run(String.to_list("," ++ a1 ++ D2.g.text(a2) ++ a3 ++ D2.g.text(a4)), Lex.run(String.to_list(ww),
-            st))), Lex.run(String.to_list("]"), Lex.run(String.to_list(a1 ++ D2.g.text(a2) ++ a3 ++ D2.g.text(a4)),
-            Lex.feed(',', Lex.run(String.to_list(ww), st)))), Lex.Lex{Lex.Idle{}, [],
-            Lex.TCloseArr{} <> List.reverse.go(&2, Lex.Tok, M12.tj_r(V.JCons{L2.g.val(a2), L2.g.val(a4)}, V.WArr{}),
-            Lex.TComma{} <> M4.fl(st))}, {==}, Equal.trans(Lex.Lex, Lex.run(String.to_list("]"),
-            Lex.run(String.to_list(a1 ++ D2.g.text(a2) ++ a3 ++ D2.g.text(a4)), Lex.feed(',',
-            Lex.run(String.to_list(ww), st)))), Lex.run(String.to_list("]"),
-            Lex.run(String.to_list(a1 ++ D2.g.text(a2) ++ a3 ++ D2.g.text(a4)), Lex.Lex{Lex.Idle{}, [],
-            Lex.TComma{} <> M4.fl(st)})), Lex.Lex{Lex.Idle{}, [], Lex.TCloseArr{} <> List.reverse.go(&2, Lex.Tok,
-            M12.tj_r(V.JCons{L2.g.val(a2), L2.g.val(a4)}, V.WArr{}), Lex.TComma{} <> M4.fl(st))}, Equal.cong(Lex.Lex,
-            Lex.Lex, zz => Lex.run(String.to_list("]"),
-            Lex.run(String.to_list(a1 ++ D2.g.text(a2) ++ a3 ++ D2.g.text(a4)), zz)), Lex.feed(',',
-            Lex.run(String.to_list(ww), st)), Lex.Lex{Lex.Idle{}, [], Lex.TComma{} <> M4.fl(st)}, ws_punct(ww, ',',
-            Lex.TComma{}, {==}, st, hi, hw)), Equal.trans(Lex.Lex, Lex.run(String.to_list("]"),
-            Lex.run(String.to_list(a1 ++ D2.g.text(a2) ++ a3 ++ D2.g.text(a4)), Lex.Lex{Lex.Idle{}, [],
-            Lex.TComma{} <> M4.fl(st)})), Lex.run(String.to_list("]"),
-            Lex.run(String.to_list(D2.g.text(a2) ++ a3 ++ D2.g.text(a4)), Lex.run(String.to_list(a1),
-            Lex.Lex{Lex.Idle{}, [], Lex.TComma{} <> M4.fl(st)}))), Lex.Lex{Lex.Idle{}, [],
-            Lex.TCloseArr{} <> List.reverse.go(&2, Lex.Tok, M12.tj_r(V.JCons{L2.g.val(a2), L2.g.val(a4)}, V.WArr{}),
-            Lex.TComma{} <> M4.fl(st))}, Equal.cong(Lex.Lex, Lex.Lex, zz => Lex.run(String.to_list("]"), zz),
-            Lex.run(String.to_list(a1 ++ D2.g.text(a2) ++ a3 ++ D2.g.text(a4)), Lex.Lex{Lex.Idle{}, [],
-            Lex.TComma{} <> M4.fl(st)}), Lex.run(String.to_list(D2.g.text(a2) ++ a3 ++ D2.g.text(a4)),
-            Lex.run(String.to_list(a1), Lex.Lex{Lex.Idle{}, [], Lex.TComma{} <> M4.fl(st)})), M11.run_app(a1,
-            D2.g.text(a2) ++ a3 ++ D2.g.text(a4), Lex.Lex{Lex.Idle{}, [], Lex.TComma{} <> M4.fl(st)})),
-            Equal.trans(Lex.Lex, Lex.run(String.to_list("]"),
-            Lex.run(String.to_list(D2.g.text(a2) ++ a3 ++ D2.g.text(a4)), Lex.run(String.to_list(a1),
-            Lex.Lex{Lex.Idle{}, [], Lex.TComma{} <> M4.fl(st)}))), Lex.run(String.to_list("]"),
-            Lex.run(String.to_list(D2.g.text(a2) ++ a3 ++ D2.g.text(a4)), Lex.Lex{Lex.Idle{}, [],
-            Lex.TComma{} <> M4.fl(st)})), Lex.Lex{Lex.Idle{}, [], Lex.TCloseArr{} <> List.reverse.go(&2, Lex.Tok,
-            M12.tj_r(V.JCons{L2.g.val(a2), L2.g.val(a4)}, V.WArr{}), Lex.TComma{} <> M4.fl(st))}, Equal.cong(Lex.Lex,
-            Lex.Lex, zz => Lex.run(String.to_list("]"),
-            Lex.run(String.to_list(D2.g.text(a2) ++ a3 ++ D2.g.text(a4)), zz)), Lex.run(String.to_list(a1),
-            Lex.Lex{Lex.Idle{}, [], Lex.TComma{} <> M4.fl(st)}), Lex.Lex{Lex.Idle{}, [], Lex.TComma{} <> M4.fl(st)},
-            ws_idle(a1, M4.and_left(D1.all_ws(a1), Bool.and(D2.g.ok(a2, D2.GKVal{}), Bool.and(D1.all_ws(a3),
-            D2.g.ok(a4, D2.GKArr{}))), h), Lex.TComma{} <> M4.fl(st))), Equal.trans(Lex.Lex,
-            Lex.run(String.to_list("]"), Lex.run(String.to_list(D2.g.text(a2) ++ a3 ++ D2.g.text(a4)),
-            Lex.Lex{Lex.Idle{}, [], Lex.TComma{} <> M4.fl(st)})), Lex.run(String.to_list("]"),
-            Lex.run(String.to_list(a3 ++ D2.g.text(a4)), Lex.run(String.to_list(D2.g.text(a2)), Lex.Lex{Lex.Idle{},
-            [], Lex.TComma{} <> M4.fl(st)}))), Lex.Lex{Lex.Idle{}, [], Lex.TCloseArr{} <> List.reverse.go(&2, Lex.Tok,
-            M12.tj_r(V.JCons{L2.g.val(a2), L2.g.val(a4)}, V.WArr{}), Lex.TComma{} <> M4.fl(st))}, Equal.cong(Lex.Lex,
-            Lex.Lex, zz => Lex.run(String.to_list("]"), zz),
-            Lex.run(String.to_list(D2.g.text(a2) ++ a3 ++ D2.g.text(a4)), Lex.Lex{Lex.Idle{}, [],
-            Lex.TComma{} <> M4.fl(st)}), Lex.run(String.to_list(a3 ++ D2.g.text(a4)),
-            Lex.run(String.to_list(D2.g.text(a2)), Lex.Lex{Lex.Idle{}, [], Lex.TComma{} <> M4.fl(st)})),
-            M11.run_app(D2.g.text(a2), a3 ++ D2.g.text(a4), Lex.Lex{Lex.Idle{}, [], Lex.TComma{} <> M4.fl(st)})),
-            Equal.trans(Lex.Lex, Lex.run(String.to_list("]"), Lex.run(String.to_list(a3 ++ D2.g.text(a4)),
-            Lex.run(String.to_list(D2.g.text(a2)), Lex.Lex{Lex.Idle{}, [], Lex.TComma{} <> M4.fl(st)}))),
-            Lex.run(String.to_list("]"), Lex.run(String.to_list(a3 ++ D2.g.text(a4)), gend(a2,
-            Lex.TComma{} <> M4.fl(st)))), Lex.Lex{Lex.Idle{}, [], Lex.TCloseArr{} <> List.reverse.go(&2, Lex.Tok,
-            M12.tj_r(V.JCons{L2.g.val(a2), L2.g.val(a4)}, V.WArr{}), Lex.TComma{} <> M4.fl(st))}, Equal.cong(Lex.Lex,
-            Lex.Lex, zz => Lex.run(String.to_list("]"), Lex.run(String.to_list(a3 ++ D2.g.text(a4)), zz)),
-            Lex.run(String.to_list(D2.g.text(a2)), Lex.Lex{Lex.Idle{}, [], Lex.TComma{} <> M4.fl(st)}), gend(a2,
-            Lex.TComma{} <> M4.fl(st)), lexg(a2, D2.GKVal{}, M4.and_left(D2.g.ok(a2, D2.GKVal{}),
-            Bool.and(D1.all_ws(a3), D2.g.ok(a4, D2.GKArr{})), M4.and_right(D1.all_ws(a1), Bool.and(D2.g.ok(a2,
-            D2.GKVal{}), Bool.and(D1.all_ws(a3), D2.g.ok(a4, D2.GKArr{}))), h)), Lex.TComma{} <> M4.fl(st), ww,
-            st)), Equal.trans(Lex.Lex, Lex.run(String.to_list("]"), Lex.run(String.to_list(a3 ++ D2.g.text(a4)),
-            gend(a2, Lex.TComma{} <> M4.fl(st)))), Lex.run(String.to_list(a3 ++ D2.g.text(a4) ++ "]"), gend(a2,
-            Lex.TComma{} <> M4.fl(st))), Lex.Lex{Lex.Idle{}, [], Lex.TCloseArr{} <> List.reverse.go(&2, Lex.Tok,
-            M12.tj_r(V.JCons{L2.g.val(a2), L2.g.val(a4)}, V.WArr{}), Lex.TComma{} <> M4.fl(st))}, Equal.sym(Lex.Lex,
-            Lex.run(String.to_list(a3 ++ D2.g.text(a4) ++ "]"), gend(a2, Lex.TComma{} <> M4.fl(st))),
-            Lex.run(String.to_list("]"), Lex.run(String.to_list(a3 ++ D2.g.text(a4)), gend(a2,
-            Lex.TComma{} <> M4.fl(st)))), run_assoc(a3, D2.g.text(a4), "]", gend(a2, Lex.TComma{} <> M4.fl(st)))),
-            Equal.trans(Lex.Lex, Lex.run(String.to_list(a3 ++ D2.g.text(a4) ++ "]"), gend(a2,
-            Lex.TComma{} <> M4.fl(st))), Lex.Lex{Lex.Idle{}, [], Lex.TCloseArr{} <> List.reverse.go(&2, Lex.Tok,
-                M12.ct(a4),
-            M4.fl(gend(a2, Lex.TComma{} <> M4.fl(st))))}, Lex.Lex{Lex.Idle{}, [], Lex.TCloseArr{} <> List.reverse.go(&2,
-            Lex.Tok, M12.tj_r(V.JCons{L2.g.val(a2), L2.g.val(a4)}, V.WArr{}), Lex.TComma{} <> M4.fl(st))}, lexg(a4,
-            D2.GKArr{}, M4.and_right(D1.all_ws(a3), D2.g.ok(a4, D2.GKArr{}), M4.and_right(D2.g.ok(a2,
-            D2.GKVal{}), Bool.and(D1.all_ws(a3), D2.g.ok(a4, D2.GKArr{})), M4.and_right(D1.all_ws(a1),
-            Bool.and(D2.g.ok(a2, D2.GKVal{}), Bool.and(D1.all_ws(a3), D2.g.ok(a4, D2.GKArr{}))), h))), acc,
-            a3, gend(a2, Lex.TComma{} <> M4.fl(st)))(iw_gend(a2, Lex.TComma{} <> M4.fl(st)), M4.and_left(D1.all_ws(a3),
-            D2.g.ok(a4, D2.GKArr{}), M4.and_right(D2.g.ok(a2, D2.GKVal{}), Bool.and(D1.all_ws(a3), D2.g.ok(a4,
-            D2.GKArr{})), M4.and_right(D1.all_ws(a1), Bool.and(D2.g.ok(a2, D2.GKVal{}), Bool.and(D1.all_ws(a3),
-            D2.g.ok(a4, D2.GKArr{}))), h)))), Equal.trans(Lex.Lex, Lex.Lex{Lex.Idle{}, [],
-            Lex.TCloseArr{} <> List.reverse.go(&2, Lex.Tok, M12.ct(a4), M4.fl(gend(a2, Lex.TComma{} <> M4.fl(st))))},
-            Lex.Lex{Lex.Idle{}, [], Lex.TCloseArr{} <> List.reverse.go(&2, Lex.Tok, M12.ct(a4), List.reverse.go(&2,
-            Lex.Tok, M12.tj_r(L2.g.val(a2), V.WVal{}), Lex.TComma{} <> M4.fl(st)))}, Lex.Lex{Lex.Idle{}, [],
-            Lex.TCloseArr{} <> List.reverse.go(&2, Lex.Tok, M12.tj_r(V.JCons{L2.g.val(a2), L2.g.val(a4)}, V.WArr{}),
-            Lex.TComma{} <> M4.fl(st))}, Equal.cong(List<&2, Lex.Tok>, Lex.Lex, zz => Lex.Lex{Lex.Idle{}, [],
-            Lex.TCloseArr{} <> List.reverse.go(&2, Lex.Tok, M12.ct(a4), zz)}, M4.fl(gend(a2,
-                Lex.TComma{} <> M4.fl(st))),
-            List.reverse.go(&2, Lex.Tok, M12.tj_r(L2.g.val(a2), V.WVal{}), Lex.TComma{} <> M4.fl(st)), fl_gend(a2,
-            Lex.TComma{} <> M4.fl(st))), Equal.trans(Lex.Lex, Lex.Lex{Lex.Idle{}, [],
-            Lex.TCloseArr{} <> List.reverse.go(&2, Lex.Tok, M12.ct(a4), List.reverse.go(&2, Lex.Tok,
-                M12.tj_r(L2.g.val(a2),
-            V.WVal{}), Lex.TComma{} <> M4.fl(st)))}, Lex.Lex{Lex.Idle{}, [], Lex.TCloseArr{} <> List.reverse.go(&2,
-            Lex.Tok, List.append(&2, Lex.Tok, M12.tj_r(L2.g.val(a2), V.WVal{}), M12.ct(a4)),
-                Lex.TComma{} <> M4.fl(st))},
-            Lex.Lex{Lex.Idle{}, [], Lex.TCloseArr{} <> List.reverse.go(&2, Lex.Tok, M12.tj_r(V.JCons{L2.g.val(a2),
-            L2.g.val(a4)}, V.WArr{}), Lex.TComma{} <> M4.fl(st))}, Equal.cong(List<&2, Lex.Tok>, Lex.Lex,
-            zz => Lex.Lex{Lex.Idle{}, [], Lex.TCloseArr{} <> zz}, List.reverse.go(&2, Lex.Tok, M12.ct(a4),
-            List.reverse.go(&2, Lex.Tok, M12.tj_r(L2.g.val(a2), V.WVal{}), Lex.TComma{} <> M4.fl(st))),
-                List.reverse.go(&2,
-            Lex.Tok, List.append(&2, Lex.Tok, M12.tj_r(L2.g.val(a2), V.WVal{}), M12.ct(a4)), Lex.TComma{} <> M4.fl(st)),
-            Equal.sym(List<&2, Lex.Tok>, List.reverse.go(&2, Lex.Tok, List.append(&2, Lex.Tok, M12.tj_r(L2.g.val(a2),
-            V.WVal{}), M12.ct(a4)), Lex.TComma{} <> M4.fl(st)), List.reverse.go(&2, Lex.Tok, M12.ct(a4),
-                List.reverse.go(&2,
-            Lex.Tok, M12.tj_r(L2.g.val(a2), V.WVal{}), Lex.TComma{} <> M4.fl(st))), M12.rev_app(M12.tj_r(L2.g.val(a2),
-                V.WVal{}),
-            M12.ct(a4), Lex.TComma{} <> M4.fl(st)))), Equal.cong(List<&2, Lex.Tok>, Lex.Lex, zz => Lex.Lex{Lex.Idle{},
-                [],
-            Lex.TCloseArr{} <> List.reverse.go(&2, Lex.Tok, zz, Lex.TComma{} <> M4.fl(st))}, List.append(&2, Lex.Tok,
-            M12.tj_r(L2.g.val(a2), V.WVal{}), M12.ct(a4)), M12.tj_r(V.JCons{L2.g.val(a2), L2.g.val(a4)}, V.WArr{}),
-            Equal.sym(List<&2, Lex.Tok>, M12.tj_r(V.JCons{L2.g.val(a2), L2.g.val(a4)}, V.WArr{}), List.append(&2,
-            Lex.Tok, M12.tj_r(L2.g.val(a2), V.WVal{}), M12.ct(a4)), ct_eq(L2.g.val(a2), a4, M4.and_right(D1.all_ws(a3),
-            D2.g.ok(a4, D2.GKArr{}), M4.and_right(D2.g.ok(a2, D2.GKVal{}), Bool.and(D1.all_ws(a3), D2.g.ok(a4,
-            D2.GKArr{})), M4.and_right(D1.all_ws(a1), Bool.and(D2.g.ok(a2, D2.GKVal{}), Bool.and(D1.all_ws(a3),
-            D2.g.ok(a4, D2.GKArr{}))), h))))))))))))))))))
+          hi => hw => comma_in(ww, a1 ++ D2.g.text(a2) ++ a3 ++ D2.g.text(a4), "]",
+            a1 ++ D2.g.text(a2) ++ a3 ++ D2.g.text(a4) ++ "]", st, Lex.Lex{Lex.Idle{}, [],
+              Lex.TCloseArr{} <> List.reverse.go(&2, Lex.Tok, M12.tj_r(V.JCons{L2.g.val(a2), L2.g.val(a4)}, V.WArr{}),
+              Lex.TComma{} <> M4.fl(st))}, cells_app(a1, D2.g.text(a2), a3, D2.g.text(a4), "]"), hi, hw, cells_in(a1,
+              a2, a3, a4, Lex.TComma{} <> M4.fl(st),
+            g2 => lexg(a2, D2.GKVal{}, g2, Lex.TComma{} <> M4.fl(st), ww, st),
+            g4 => lexg(a4, D2.GKArr{}, g4, [], a3, gend(a2, Lex.TComma{} <> M4.fl(st))), h))
         case D2.GKObj{}:
           M4.no(lgg(D2.GNext{a1, a2, a3, a4}, D2.GKObj{}, acc, ww, st), h)
     case D2.GNextM{+a1, +a2, +a3, +a4, +a5, +a6, +a7}:
@@ -1066,207 +925,18 @@ def lexg(gg, kk, h, acc, ww, st):
         case D2.GKArr{}:
           M4.no(lgg(D2.GNextM{a1, a2, a3, a4, a5, a6, a7}, D2.GKArr{}, acc, ww, st), h)
         case D2.GKObj{}:
-          hi => hw => Equal.trans(Lex.Lex,
-            Lex.run(String.to_list(ww ++ ("," ++ a1 ++ "\"" ++ D2.spell(a2) ++ "\"" ++ a3 ++ ":" ++ a4 ++
-            D2.g.text(a5) ++ a6 ++ D2.g.text(a7)) ++ "}"), st),
-            Lex.run(String.to_list(("," ++ a1 ++ "\"" ++ D2.spell(a2) ++ "\"" ++ a3 ++ ":" ++ a4 ++
-            D2.g.text(a5) ++ a6 ++ D2.g.text(a7)) ++ "}"), Lex.run(String.to_list(ww), st)), Lex.Lex{Lex.Idle{},
-            [], Lex.TCloseObj{} <> List.reverse.go(&2, Lex.Tok, M12.tj_r(V.JPair{D2.spelled(a2), L2.g.val(a5),
-            L2.g.val(a7)}, V.WObj{}), Lex.TComma{} <> M4.fl(st))}, M11.run_app(ww,
-            ("," ++ a1 ++ "\"" ++ D2.spell(a2) ++ "\"" ++ a3 ++ ":" ++ a4 ++ D2.g.text(a5) ++ a6 ++
-            D2.g.text(a7)) ++ "}", st), Equal.trans(Lex.Lex,
-            Lex.run(String.to_list(("," ++ a1 ++ "\"" ++ D2.spell(a2) ++ "\"" ++ a3 ++ ":" ++ a4 ++
-            D2.g.text(a5) ++ a6 ++ D2.g.text(a7)) ++ "}"), Lex.run(String.to_list(ww), st)),
-            Lex.run(String.to_list("}"),
-            Lex.run(String.to_list("," ++ a1 ++ "\"" ++ D2.spell(a2) ++ "\"" ++ a3 ++ ":" ++ a4 ++ D2.g.text(a5) ++
-            a6 ++ D2.g.text(a7)), Lex.run(String.to_list(ww), st))), Lex.Lex{Lex.Idle{}, [],
-            Lex.TCloseObj{} <> List.reverse.go(&2, Lex.Tok, M12.tj_r(V.JPair{D2.spelled(a2), L2.g.val(a5),
-            L2.g.val(a7)}, V.WObj{}), Lex.TComma{} <> M4.fl(st))},
-            M11.run_app("," ++ a1 ++ "\"" ++ D2.spell(a2) ++ "\"" ++ a3 ++ ":" ++ a4 ++ D2.g.text(a5) ++ a6 ++
-            D2.g.text(a7), "}", Lex.run(String.to_list(ww), st)), Equal.trans(Lex.Lex, Lex.run(String.to_list("}"),
-            Lex.run(String.to_list("," ++ a1 ++ "\"" ++ D2.spell(a2) ++ "\"" ++ a3 ++ ":" ++ a4 ++ D2.g.text(a5) ++
-            a6 ++ D2.g.text(a7)), Lex.run(String.to_list(ww), st))), Lex.run(String.to_list("}"),
-            Lex.run(String.to_list(a1 ++ "\"" ++ D2.spell(a2) ++ "\"" ++ a3 ++ ":" ++ a4 ++ D2.g.text(a5) ++ a6 ++
-            D2.g.text(a7)), Lex.feed(',', Lex.run(String.to_list(ww), st)))), Lex.Lex{Lex.Idle{}, [],
-            Lex.TCloseObj{} <> List.reverse.go(&2, Lex.Tok, M12.tj_r(V.JPair{D2.spelled(a2), L2.g.val(a5),
-            L2.g.val(a7)}, V.WObj{}), Lex.TComma{} <> M4.fl(st))}, {==}, Equal.trans(Lex.Lex,
-            Lex.run(String.to_list("}"),
-            Lex.run(String.to_list(a1 ++ "\"" ++ D2.spell(a2) ++ "\"" ++ a3 ++ ":" ++ a4 ++ D2.g.text(a5) ++ a6 ++
-            D2.g.text(a7)), Lex.feed(',', Lex.run(String.to_list(ww), st)))), Lex.run(String.to_list("}"),
-            Lex.run(String.to_list(a1 ++ "\"" ++ D2.spell(a2) ++ "\"" ++ a3 ++ ":" ++ a4 ++ D2.g.text(a5) ++ a6 ++
-            D2.g.text(a7)), Lex.Lex{Lex.Idle{}, [], Lex.TComma{} <> M4.fl(st)})), Lex.Lex{Lex.Idle{}, [],
-            Lex.TCloseObj{} <> List.reverse.go(&2, Lex.Tok, M12.tj_r(V.JPair{D2.spelled(a2), L2.g.val(a5),
-            L2.g.val(a7)}, V.WObj{}), Lex.TComma{} <> M4.fl(st))}, Equal.cong(Lex.Lex, Lex.Lex,
-            zz => Lex.run(String.to_list("}"),
-            Lex.run(String.to_list(a1 ++ "\"" ++ D2.spell(a2) ++ "\"" ++ a3 ++ ":" ++ a4 ++ D2.g.text(a5) ++ a6 ++
-            D2.g.text(a7)), zz)), Lex.feed(',', Lex.run(String.to_list(ww), st)), Lex.Lex{Lex.Idle{}, [],
-            Lex.TComma{} <> M4.fl(st)}, ws_punct(ww, ',', Lex.TComma{}, {==}, st, hi, hw)), Equal.trans(Lex.Lex,
-            Lex.run(String.to_list("}"),
-            Lex.run(String.to_list(a1 ++ "\"" ++ D2.spell(a2) ++ "\"" ++ a3 ++ ":" ++ a4 ++ D2.g.text(a5) ++ a6 ++
-            D2.g.text(a7)), Lex.Lex{Lex.Idle{}, [], Lex.TComma{} <> M4.fl(st)})), Lex.run(String.to_list("}"),
-            Lex.run(String.to_list("\"" ++ D2.spell(a2) ++ "\"" ++ a3 ++ ":" ++ a4 ++ D2.g.text(a5) ++ a6 ++
-            D2.g.text(a7)), Lex.run(String.to_list(a1), Lex.Lex{Lex.Idle{}, [], Lex.TComma{} <> M4.fl(st)}))),
-            Lex.Lex{Lex.Idle{}, [], Lex.TCloseObj{} <> List.reverse.go(&2, Lex.Tok, M12.tj_r(V.JPair{D2.spelled(a2),
-            L2.g.val(a5), L2.g.val(a7)}, V.WObj{}), Lex.TComma{} <> M4.fl(st))}, Equal.cong(Lex.Lex, Lex.Lex,
-            zz => Lex.run(String.to_list("}"), zz),
-            Lex.run(String.to_list(a1 ++ "\"" ++ D2.spell(a2) ++ "\"" ++ a3 ++ ":" ++ a4 ++ D2.g.text(a5) ++ a6 ++
-            D2.g.text(a7)), Lex.Lex{Lex.Idle{}, [], Lex.TComma{} <> M4.fl(st)}),
-            Lex.run(String.to_list("\"" ++ D2.spell(a2) ++ "\"" ++ a3 ++ ":" ++ a4 ++ D2.g.text(a5) ++ a6 ++
-            D2.g.text(a7)), Lex.run(String.to_list(a1), Lex.Lex{Lex.Idle{}, [], Lex.TComma{} <> M4.fl(st)})),
-            M11.run_app(a1, "\"" ++ D2.spell(a2) ++ "\"" ++ a3 ++ ":" ++ a4 ++ D2.g.text(a5) ++ a6 ++ D2.g.text(a7),
-            Lex.Lex{Lex.Idle{}, [], Lex.TComma{} <> M4.fl(st)})), Equal.trans(Lex.Lex, Lex.run(String.to_list("}"),
-            Lex.run(String.to_list("\"" ++ D2.spell(a2) ++ "\"" ++ a3 ++ ":" ++ a4 ++ D2.g.text(a5) ++ a6 ++
-            D2.g.text(a7)), Lex.run(String.to_list(a1), Lex.Lex{Lex.Idle{}, [], Lex.TComma{} <> M4.fl(st)}))),
-            Lex.run(String.to_list("}"),
-            Lex.run(String.to_list("\"" ++ D2.spell(a2) ++ "\"" ++ a3 ++ ":" ++ a4 ++ D2.g.text(a5) ++ a6 ++
-            D2.g.text(a7)), Lex.Lex{Lex.Idle{}, [], Lex.TComma{} <> M4.fl(st)})), Lex.Lex{Lex.Idle{}, [],
-            Lex.TCloseObj{} <> List.reverse.go(&2, Lex.Tok, M12.tj_r(V.JPair{D2.spelled(a2), L2.g.val(a5),
-            L2.g.val(a7)}, V.WObj{}), Lex.TComma{} <> M4.fl(st))}, Equal.cong(Lex.Lex, Lex.Lex,
-            zz => Lex.run(String.to_list("}"),
-            Lex.run(String.to_list("\"" ++ D2.spell(a2) ++ "\"" ++ a3 ++ ":" ++ a4 ++ D2.g.text(a5) ++ a6 ++
-            D2.g.text(a7)), zz)), Lex.run(String.to_list(a1), Lex.Lex{Lex.Idle{}, [], Lex.TComma{} <> M4.fl(st)}),
-            Lex.Lex{Lex.Idle{}, [], Lex.TComma{} <> M4.fl(st)}, ws_idle(a1, M4.and_left(D1.all_ws(a1),
-            Bool.and(D2.spell_ok(a2), Bool.and(D1.all_ws(a3), Bool.and(D1.all_ws(a4), Bool.and(D2.g.ok(a5,
-            D2.GKVal{}), Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{})))))), h), Lex.TComma{} <> M4.fl(st))),
-            Equal.trans(Lex.Lex, Lex.run(String.to_list("}"),
-            Lex.run(String.to_list("\"" ++ D2.spell(a2) ++ "\"" ++ a3 ++ ":" ++ a4 ++ D2.g.text(a5) ++ a6 ++
-            D2.g.text(a7)), Lex.Lex{Lex.Idle{}, [], Lex.TComma{} <> M4.fl(st)})), Lex.run(String.to_list("}"),
-            Lex.run(String.to_list(D2.g.text(a5) ++ a6 ++ D2.g.text(a7)), Lex.Lex{Lex.Idle{}, [],
-            Lex.TColon{} <> Lex.TStr{D2.spelled(a2)} <> Lex.TComma{} <> M4.fl(st)})), Lex.Lex{Lex.Idle{}, [],
-            Lex.TCloseObj{} <> List.reverse.go(&2, Lex.Tok, M12.tj_r(V.JPair{D2.spelled(a2), L2.g.val(a5),
-            L2.g.val(a7)}, V.WObj{}), Lex.TComma{} <> M4.fl(st))}, Equal.cong(Lex.Lex, Lex.Lex,
-            zz => Lex.run(String.to_list("}"), zz),
-            Lex.run(String.to_list("\"" ++ D2.spell(a2) ++ "\"" ++ a3 ++ ":" ++ a4 ++ D2.g.text(a5) ++ a6 ++
-            D2.g.text(a7)), Lex.Lex{Lex.Idle{}, [], Lex.TComma{} <> M4.fl(st)}),
-            Lex.run(String.to_list(D2.g.text(a5) ++ a6 ++ D2.g.text(a7)), Lex.Lex{Lex.Idle{}, [],
-            Lex.TColon{} <> Lex.TStr{D2.spelled(a2)} <> Lex.TComma{} <> M4.fl(st)}), mem_in(a2, a3, a4,
-            D2.g.text(a5) ++ a6 ++ D2.g.text(a7), M4.and_left(D2.spell_ok(a2), Bool.and(D1.all_ws(a3),
-            Bool.and(D1.all_ws(a4), Bool.and(D2.g.ok(a5, D2.GKVal{}), Bool.and(D1.all_ws(a6), D2.g.ok(a7,
-            D2.GKObj{}))))), M4.and_right(D1.all_ws(a1), Bool.and(D2.spell_ok(a2), Bool.and(D1.all_ws(a3),
-            Bool.and(D1.all_ws(a4), Bool.and(D2.g.ok(a5, D2.GKVal{}), Bool.and(D1.all_ws(a6), D2.g.ok(a7,
-            D2.GKObj{})))))), h)), M4.and_left(D1.all_ws(a3), Bool.and(D1.all_ws(a4), Bool.and(D2.g.ok(a5,
-            D2.GKVal{}), Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{})))), M4.and_right(D2.spell_ok(a2),
-            Bool.and(D1.all_ws(a3), Bool.and(D1.all_ws(a4), Bool.and(D2.g.ok(a5, D2.GKVal{}),
-            Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{}))))), M4.and_right(D1.all_ws(a1),
-            Bool.and(D2.spell_ok(a2), Bool.and(D1.all_ws(a3), Bool.and(D1.all_ws(a4), Bool.and(D2.g.ok(a5,
-            D2.GKVal{}), Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{})))))), h))), M4.and_left(D1.all_ws(a4),
-            Bool.and(D2.g.ok(a5, D2.GKVal{}), Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{}))),
-            M4.and_right(D1.all_ws(a3), Bool.and(D1.all_ws(a4), Bool.and(D2.g.ok(a5, D2.GKVal{}),
-            Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{})))), M4.and_right(D2.spell_ok(a2),
-            Bool.and(D1.all_ws(a3), Bool.and(D1.all_ws(a4), Bool.and(D2.g.ok(a5, D2.GKVal{}),
-            Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{}))))), M4.and_right(D1.all_ws(a1),
-            Bool.and(D2.spell_ok(a2), Bool.and(D1.all_ws(a3), Bool.and(D1.all_ws(a4), Bool.and(D2.g.ok(a5,
-            D2.GKVal{}), Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{})))))), h)))), Lex.TComma{} <> M4.fl(st))),
-            Equal.trans(Lex.Lex, Lex.run(String.to_list("}"),
-            Lex.run(String.to_list(D2.g.text(a5) ++ a6 ++ D2.g.text(a7)), Lex.Lex{Lex.Idle{}, [],
-            Lex.TColon{} <> Lex.TStr{D2.spelled(a2)} <> Lex.TComma{} <> M4.fl(st)})), Lex.run(String.to_list("}"),
-            Lex.run(String.to_list(a6 ++ D2.g.text(a7)), Lex.run(String.to_list(D2.g.text(a5)), Lex.Lex{Lex.Idle{},
-            [], Lex.TColon{} <> Lex.TStr{D2.spelled(a2)} <> Lex.TComma{} <> M4.fl(st)}))), Lex.Lex{Lex.Idle{}, [],
-            Lex.TCloseObj{} <> List.reverse.go(&2, Lex.Tok, M12.tj_r(V.JPair{D2.spelled(a2), L2.g.val(a5),
-            L2.g.val(a7)}, V.WObj{}), Lex.TComma{} <> M4.fl(st))}, Equal.cong(Lex.Lex, Lex.Lex,
-            zz => Lex.run(String.to_list("}"), zz), Lex.run(String.to_list(D2.g.text(a5) ++ a6 ++ D2.g.text(a7)),
-            Lex.Lex{Lex.Idle{}, [], Lex.TColon{} <> Lex.TStr{D2.spelled(a2)} <> Lex.TComma{} <> M4.fl(st)}),
-            Lex.run(String.to_list(a6 ++ D2.g.text(a7)), Lex.run(String.to_list(D2.g.text(a5)), Lex.Lex{Lex.Idle{},
-            [], Lex.TColon{} <> Lex.TStr{D2.spelled(a2)} <> Lex.TComma{} <> M4.fl(st)})), M11.run_app(D2.g.text(a5),
-            a6 ++ D2.g.text(a7), Lex.Lex{Lex.Idle{}, [],
-            Lex.TColon{} <> Lex.TStr{D2.spelled(a2)} <> Lex.TComma{} <> M4.fl(st)})), Equal.trans(Lex.Lex,
-            Lex.run(String.to_list("}"), Lex.run(String.to_list(a6 ++ D2.g.text(a7)),
-            Lex.run(String.to_list(D2.g.text(a5)), Lex.Lex{Lex.Idle{}, [],
-            Lex.TColon{} <> Lex.TStr{D2.spelled(a2)} <> Lex.TComma{} <> M4.fl(st)}))), Lex.run(String.to_list("}"),
-            Lex.run(String.to_list(a6 ++ D2.g.text(a7)), gend(a5,
-            Lex.TColon{} <> Lex.TStr{D2.spelled(a2)} <> Lex.TComma{} <> M4.fl(st)))), Lex.Lex{Lex.Idle{}, [],
-            Lex.TCloseObj{} <> List.reverse.go(&2, Lex.Tok, M12.tj_r(V.JPair{D2.spelled(a2), L2.g.val(a5),
-            L2.g.val(a7)}, V.WObj{}), Lex.TComma{} <> M4.fl(st))}, Equal.cong(Lex.Lex, Lex.Lex,
-            zz => Lex.run(String.to_list("}"), Lex.run(String.to_list(a6 ++ D2.g.text(a7)), zz)),
-            Lex.run(String.to_list(D2.g.text(a5)), Lex.Lex{Lex.Idle{}, [],
-            Lex.TColon{} <> Lex.TStr{D2.spelled(a2)} <> Lex.TComma{} <> M4.fl(st)}), gend(a5,
-            Lex.TColon{} <> Lex.TStr{D2.spelled(a2)} <> Lex.TComma{} <> M4.fl(st)), lexg(a5, D2.GKVal{},
-            M4.and_left(D2.g.ok(a5, D2.GKVal{}), Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{})),
-            M4.and_right(D1.all_ws(a4), Bool.and(D2.g.ok(a5, D2.GKVal{}), Bool.and(D1.all_ws(a6), D2.g.ok(a7,
-            D2.GKObj{}))), M4.and_right(D1.all_ws(a3), Bool.and(D1.all_ws(a4), Bool.and(D2.g.ok(a5, D2.GKVal{}),
-            Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{})))), M4.and_right(D2.spell_ok(a2),
-            Bool.and(D1.all_ws(a3), Bool.and(D1.all_ws(a4), Bool.and(D2.g.ok(a5, D2.GKVal{}),
-            Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{}))))), M4.and_right(D1.all_ws(a1),
-            Bool.and(D2.spell_ok(a2), Bool.and(D1.all_ws(a3), Bool.and(D1.all_ws(a4), Bool.and(D2.g.ok(a5,
-            D2.GKVal{}), Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{})))))), h))))),
-            Lex.TColon{} <> Lex.TStr{D2.spelled(a2)} <> Lex.TComma{} <> M4.fl(st), ww, st)), Equal.trans(Lex.Lex,
-            Lex.run(String.to_list("}"), Lex.run(String.to_list(a6 ++ D2.g.text(a7)), gend(a5,
-            Lex.TColon{} <> Lex.TStr{D2.spelled(a2)} <> Lex.TComma{} <> M4.fl(st)))),
-            Lex.run(String.to_list(a6 ++ D2.g.text(a7) ++ "}"), gend(a5,
-            Lex.TColon{} <> Lex.TStr{D2.spelled(a2)} <> Lex.TComma{} <> M4.fl(st))), Lex.Lex{Lex.Idle{}, [],
-            Lex.TCloseObj{} <> List.reverse.go(&2, Lex.Tok, M12.tj_r(V.JPair{D2.spelled(a2), L2.g.val(a5),
-            L2.g.val(a7)}, V.WObj{}), Lex.TComma{} <> M4.fl(st))}, Equal.sym(Lex.Lex,
-            Lex.run(String.to_list(a6 ++ D2.g.text(a7) ++ "}"), gend(a5,
-            Lex.TColon{} <> Lex.TStr{D2.spelled(a2)} <> Lex.TComma{} <> M4.fl(st))), Lex.run(String.to_list("}"),
-            Lex.run(String.to_list(a6 ++ D2.g.text(a7)), gend(a5,
-            Lex.TColon{} <> Lex.TStr{D2.spelled(a2)} <> Lex.TComma{} <> M4.fl(st)))), run_assoc(a6, D2.g.text(a7),
-            "}", gend(a5, Lex.TColon{} <> Lex.TStr{D2.spelled(a2)} <> Lex.TComma{} <> M4.fl(st)))), Equal.trans(Lex.Lex,
-            Lex.run(String.to_list(a6 ++ D2.g.text(a7) ++ "}"), gend(a5,
-            Lex.TColon{} <> Lex.TStr{D2.spelled(a2)} <> Lex.TComma{} <> M4.fl(st))), Lex.Lex{Lex.Idle{}, [],
-            Lex.TCloseObj{} <> List.reverse.go(&2, Lex.Tok, co(a7), M4.fl(gend(a5,
-            Lex.TColon{} <> Lex.TStr{D2.spelled(a2)} <> Lex.TComma{} <> M4.fl(st))))}, Lex.Lex{Lex.Idle{}, [],
-            Lex.TCloseObj{} <> List.reverse.go(&2, Lex.Tok, M12.tj_r(V.JPair{D2.spelled(a2), L2.g.val(a5),
-            L2.g.val(a7)}, V.WObj{}), Lex.TComma{} <> M4.fl(st))}, lexg(a7, D2.GKObj{}, M4.and_right(D1.all_ws(a6),
-            D2.g.ok(a7, D2.GKObj{}), M4.and_right(D2.g.ok(a5, D2.GKVal{}), Bool.and(D1.all_ws(a6), D2.g.ok(a7,
-            D2.GKObj{})), M4.and_right(D1.all_ws(a4), Bool.and(D2.g.ok(a5, D2.GKVal{}), Bool.and(D1.all_ws(a6),
-            D2.g.ok(a7, D2.GKObj{}))), M4.and_right(D1.all_ws(a3), Bool.and(D1.all_ws(a4), Bool.and(D2.g.ok(a5,
-            D2.GKVal{}), Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{})))), M4.and_right(D2.spell_ok(a2),
-            Bool.and(D1.all_ws(a3), Bool.and(D1.all_ws(a4), Bool.and(D2.g.ok(a5, D2.GKVal{}),
-            Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{}))))), M4.and_right(D1.all_ws(a1),
-            Bool.and(D2.spell_ok(a2), Bool.and(D1.all_ws(a3), Bool.and(D1.all_ws(a4), Bool.and(D2.g.ok(a5,
-            D2.GKVal{}), Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{})))))), h)))))), acc, a6, gend(a5,
-            Lex.TColon{} <> Lex.TStr{D2.spelled(a2)} <> Lex.TComma{} <> M4.fl(st)))(iw_gend(a5,
-            Lex.TColon{} <> Lex.TStr{D2.spelled(a2)} <> Lex.TComma{} <> M4.fl(st)), M4.and_left(D1.all_ws(a6),
-            D2.g.ok(a7, D2.GKObj{}), M4.and_right(D2.g.ok(a5, D2.GKVal{}), Bool.and(D1.all_ws(a6), D2.g.ok(a7,
-            D2.GKObj{})), M4.and_right(D1.all_ws(a4), Bool.and(D2.g.ok(a5, D2.GKVal{}), Bool.and(D1.all_ws(a6),
-            D2.g.ok(a7, D2.GKObj{}))), M4.and_right(D1.all_ws(a3), Bool.and(D1.all_ws(a4), Bool.and(D2.g.ok(a5,
-            D2.GKVal{}), Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{})))), M4.and_right(D2.spell_ok(a2),
-            Bool.and(D1.all_ws(a3), Bool.and(D1.all_ws(a4), Bool.and(D2.g.ok(a5, D2.GKVal{}),
-            Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{}))))), M4.and_right(D1.all_ws(a1),
-            Bool.and(D2.spell_ok(a2), Bool.and(D1.all_ws(a3), Bool.and(D1.all_ws(a4), Bool.and(D2.g.ok(a5,
-            D2.GKVal{}), Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{})))))), h))))))), Equal.trans(Lex.Lex,
-            Lex.Lex{Lex.Idle{}, [], Lex.TCloseObj{} <> List.reverse.go(&2, Lex.Tok, co(a7), M4.fl(gend(a5,
-            Lex.TColon{} <> Lex.TStr{D2.spelled(a2)} <> Lex.TComma{} <> M4.fl(st))))}, Lex.Lex{Lex.Idle{}, [],
-            Lex.TCloseObj{} <> List.reverse.go(&2, Lex.Tok, co(a7), List.reverse.go(&2, Lex.Tok, M12.tj_r(L2.g.val(a5),
-            V.WVal{}), Lex.TColon{} <> Lex.TStr{D2.spelled(a2)} <> Lex.TComma{} <> M4.fl(st)))}, Lex.Lex{Lex.Idle{}, [],
-            Lex.TCloseObj{} <> List.reverse.go(&2, Lex.Tok, M12.tj_r(V.JPair{D2.spelled(a2), L2.g.val(a5),
-            L2.g.val(a7)}, V.WObj{}), Lex.TComma{} <> M4.fl(st))}, Equal.cong(List<&2, Lex.Tok>, Lex.Lex,
-            zz => Lex.Lex{Lex.Idle{}, [], Lex.TCloseObj{} <> List.reverse.go(&2, Lex.Tok, co(a7), zz)}, M4.fl(gend(a5,
-            Lex.TColon{} <> Lex.TStr{D2.spelled(a2)} <> Lex.TComma{} <> M4.fl(st))), List.reverse.go(&2, Lex.Tok,
-            M12.tj_r(L2.g.val(a5), V.WVal{}), Lex.TColon{} <> Lex.TStr{D2.spelled(a2)} <> Lex.TComma{} <> M4.fl(st)),
-            fl_gend(a5, Lex.TColon{} <> Lex.TStr{D2.spelled(a2)} <> Lex.TComma{} <> M4.fl(st))), Equal.trans(Lex.Lex,
-            Lex.Lex{Lex.Idle{}, [], Lex.TCloseObj{} <> List.reverse.go(&2, Lex.Tok, co(a7), List.reverse.go(&2,
-            Lex.Tok, M12.tj_r(L2.g.val(a5), V.WVal{}),
-            Lex.TColon{} <> Lex.TStr{D2.spelled(a2)} <> Lex.TComma{} <> M4.fl(st)))}, Lex.Lex{Lex.Idle{}, [],
-            Lex.TCloseObj{} <> List.reverse.go(&2, Lex.Tok, List.append(&2, Lex.Tok, M12.tj_r(L2.g.val(a5), V.WVal{}),
-            co(a7)), Lex.TColon{} <> Lex.TStr{D2.spelled(a2)} <> Lex.TComma{} <> M4.fl(st))}, Lex.Lex{Lex.Idle{}, [],
-            Lex.TCloseObj{} <> List.reverse.go(&2, Lex.Tok, M12.tj_r(V.JPair{D2.spelled(a2), L2.g.val(a5),
-            L2.g.val(a7)}, V.WObj{}), Lex.TComma{} <> M4.fl(st))}, Equal.cong(List<&2, Lex.Tok>, Lex.Lex,
-            zz => Lex.Lex{Lex.Idle{}, [], Lex.TCloseObj{} <> zz}, List.reverse.go(&2, Lex.Tok, co(a7),
-            List.reverse.go(&2, Lex.Tok, M12.tj_r(L2.g.val(a5), V.WVal{}),
-            Lex.TColon{} <> Lex.TStr{D2.spelled(a2)} <> Lex.TComma{} <> M4.fl(st))), List.reverse.go(&2, Lex.Tok,
-            List.append(&2, Lex.Tok, M12.tj_r(L2.g.val(a5), V.WVal{}), co(a7)),
-            Lex.TColon{} <> Lex.TStr{D2.spelled(a2)} <> Lex.TComma{} <> M4.fl(st)), Equal.sym(List<&2, Lex.Tok>,
-            List.reverse.go(&2, Lex.Tok, List.append(&2, Lex.Tok, M12.tj_r(L2.g.val(a5), V.WVal{}), co(a7)),
-            Lex.TColon{} <> Lex.TStr{D2.spelled(a2)} <> Lex.TComma{} <> M4.fl(st)), List.reverse.go(&2, Lex.Tok, co(a7),
-            List.reverse.go(&2, Lex.Tok, M12.tj_r(L2.g.val(a5), V.WVal{}),
-            Lex.TColon{} <> Lex.TStr{D2.spelled(a2)} <> Lex.TComma{} <> M4.fl(st))), M12.rev_app(M12.tj_r(L2.g.val(a5),
-            V.WVal{}), co(a7), Lex.TColon{} <> Lex.TStr{D2.spelled(a2)} <> Lex.TComma{} <> M4.fl(st)))),
-            Equal.cong(List<&2, Lex.Tok>, Lex.Lex, zz => Lex.Lex{Lex.Idle{}, [], Lex.TCloseObj{} <> List.reverse.go(&2,
-            Lex.Tok, zz, Lex.TComma{} <> M4.fl(st))}, Lex.TStr{D2.spelled(a2)} <> Lex.TColon{} <> List.append(&2,
-            Lex.Tok, M12.tj_r(L2.g.val(a5), V.WVal{}), co(a7)), M12.tj_r(V.JPair{D2.spelled(a2), L2.g.val(a5),
-            L2.g.val(a7)}, V.WObj{}), Equal.sym(List<&2, Lex.Tok>, M12.tj_r(V.JPair{D2.spelled(a2), L2.g.val(a5),
-            L2.g.val(a7)}, V.WObj{}), Lex.TStr{D2.spelled(a2)} <> Lex.TColon{} <> List.append(&2, Lex.Tok,
-            M12.tj_r(L2.g.val(a5), V.WVal{}), co(a7)), co_eq(D2.spelled(a2), L2.g.val(a5), a7,
-            M4.and_right(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{}), M4.and_right(D2.g.ok(a5, D2.GKVal{}),
-            Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{})), M4.and_right(D1.all_ws(a4), Bool.and(D2.g.ok(a5,
-            D2.GKVal{}), Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{}))), M4.and_right(D1.all_ws(a3),
-            Bool.and(D1.all_ws(a4), Bool.and(D2.g.ok(a5, D2.GKVal{}), Bool.and(D1.all_ws(a6), D2.g.ok(a7,
-            D2.GKObj{})))), M4.and_right(D2.spell_ok(a2), Bool.and(D1.all_ws(a3), Bool.and(D1.all_ws(a4),
-            Bool.and(D2.g.ok(a5, D2.GKVal{}), Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{}))))),
-            M4.and_right(D1.all_ws(a1), Bool.and(D2.spell_ok(a2), Bool.and(D1.all_ws(a3), Bool.and(D1.all_ws(a4),
-            Bool.and(D2.g.ok(a5, D2.GKVal{}), Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{})))))),
-            h))))))))))))))))))))))
+          hi => hw => comma_in(ww,
+            a1 ++ "\"" ++ D2.spell(a2) ++ "\"" ++ a3 ++ ":" ++ a4 ++ D2.g.text(a5) ++ a6 ++ D2.g.text(a7), "}",
+            a1 ++ "\"" ++ D2.spell(a2) ++ "\"" ++ a3 ++ ":" ++ a4 ++ D2.g.text(a5) ++ a6 ++ D2.g.text(a7) ++ "}", st,
+              Lex.Lex{Lex.Idle{}, [], Lex.TCloseObj{} <> List.reverse.go(&2, Lex.Tok, M12.tj_r(V.JPair{D2.spelled(a2),
+              L2.g.val(a5), L2.g.val(a7)}, V.WObj{}), Lex.TComma{} <> M4.fl(st))}, members_flat(a1, D2.spell(a2), a3,
+              a4, D2.g.text(a5), a6, D2.g.text(a7), "}"), hi, hw, members_in(a1, a2, a3, a4, a5, a6, a7,
+              Lex.TComma{} <> M4.fl(st),
+            g5 => lexg(a5, D2.GKVal{}, g5, Lex.TColon{} <> Lex.TStr{D2.spelled(a2)} <> Lex.TComma{} <> M4.fl(st), ww,
+              st),
+            g7 => lexg(a7, D2.GKObj{}, g7, [], a6, gend(a5,
+              Lex.TColon{} <> Lex.TStr{D2.spelled(a2)} <> Lex.TComma{} <> M4.fl(st))),
+            h))
 
 # laws/ParsesExactlyJsonTexts.bend: the value a derivation stands for
 
@@ -1681,20 +1351,6 @@ def L2.text_some(gg, wa, wb, h_g, h_a, h_b, h_s):
     Nil{}})), Some{M9.canon_r(L2.g.val(gg), V.WVal{})}, Some{L2.g.val(gg)}, parse_tjr(L2.g.val(gg), gwf(gg,
     D2.GKVal{}, h_g)), Equal.cong(V.Json, Maybe<&2, V.Json>, zz => Some{zz}, M9.canon_r(L2.g.val(gg), V.WVal{}),
     L2.g.val(gg), canon_g(gg, D2.GKVal{}, h_g))))))
-
-# appending strings is associative
-law sassoc:
-  for +aa: String
-  for +bb: String
-  for +cc: String
-  {(aa ++ bb) ++ cc == aa ++ (bb ++ cc) : String}
-
-def sassoc(aa, bb, cc):
-  match aa:
-    case SNil{}:
-      {==}
-    case SCon{hd, tl}:
-      Equal.cong(String, String, xx => SCon{hd, xx}, (tl ++ bb) ++ cc, tl ++ (bb ++ cc), sassoc(tl, bb, cc))
 
 # where the cursor is after a value that landed on `stack`, with `tail` left
 def aft.on(tail: String, spot: Pull.Spot) -> Pull.Cur:
