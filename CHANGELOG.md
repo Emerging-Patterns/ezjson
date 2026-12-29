@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.7.0](https://github.com/Emerging-Patterns/ezjson/compare/v1.6.0...v1.7.0) (2026-12-29)
+
+
+### Features
+
+* **num:** num.js writes a number as JavaScript does ([#107](https://github.com/Emerging-Patterns/ezjson/issues/107)) ([f6820e2](https://github.com/Emerging-Patterns/ezjson/commit/f6820e2e24368221448e49b246afb5e58b0850a6))
+
 ## [1.6.0](https://github.com/Emerging-Patterns/ezjson/compare/v1.5.0...v1.6.0) (2026-12-29)
 
 

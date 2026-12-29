@@ -12,13 +12,13 @@ the Bend [flake.nix](flake.nix) pins.
 
 <!-- x-release-please-start-version -->
 ```
-import ezjson@1.6.0.0/main.bend as Ezjson
+import ezjson@1.7.0.0/main.bend as Ezjson
 ```
 <!-- x-release-please-end -->
 
 <!-- x-release-please-start-version -->
 To pin it by content instead, import `0x<hash>/main.bend`, with the hash
-<https://hub.bend-lang.com/name/ezjson@1.6.0.0> answers with.
+<https://hub.bend-lang.com/name/ezjson@1.7.0.0> answers with.
 <!-- x-release-please-end -->
 
 Or with [ez](https://github.com/Emerging-Patterns/ez), which records the
@@ -45,8 +45,8 @@ builds null when the text is not a JSON number. The `Json` type is
 
 <!-- x-release-please-start-version -->
 ```
-import ezjson@1.6.0.0/main.bend as Ezjson
-import ezjson@1.6.0.0/src/value.bend as Value
+import ezjson@1.7.0.0/main.bend as Ezjson
+import ezjson@1.7.0.0/src/value.bend as Value
 
 def shown(got: Maybe<&2, Value.Json>) -> String:
   match got:
@@ -96,8 +96,8 @@ the text is not a JSON number or its exponent does not fit a U32.
 
 <!-- x-release-please-start-version -->
 ```
-import ezjson@1.6.0.0/main.bend as Ezjson
-import ezjson@1.6.0.0/src/value.bend as Value
+import ezjson@1.7.0.0/main.bend as Ezjson
+import ezjson@1.7.0.0/src/value.bend as Value
 
 def names.go(users: List<&2, Value.Json>) -> List<&2, Maybe<&2, String>>:
   match users:
@@ -132,8 +132,8 @@ you do not need. `text` copies an owned string when you need one.
 
 <!-- x-release-please-start-version -->
 ```
-import ezjson@1.6.0.0/main.bend as Ezjson
-import ezjson@1.6.0.0/src/pull.bend as Pull
+import ezjson@1.7.0.0/main.bend as Ezjson
+import ezjson@1.7.0.0/src/pull.bend as Pull
 
 def owned.go(step: (Pull.Ev & Pull.Cur)) -> (String & Pull.Cur):
   (ev, rest) = step
