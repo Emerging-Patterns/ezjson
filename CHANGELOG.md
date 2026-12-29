@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.8.0](https://github.com/Emerging-Patterns/ezjson/compare/v1.7.0...v1.8.0) (2026-12-29)
+
+
+### Features
+
+* arr_of and as_list write and read a list of your own type ([#111](https://github.com/Emerging-Patterns/ezjson/issues/111)) ([e8c8b60](https://github.com/Emerging-Patterns/ezjson/commit/e8c8b6000924d32b03964361d9102d110009ca00))
+
 ## [1.7.0](https://github.com/Emerging-Patterns/ezjson/compare/v1.6.0...v1.7.0) (2026-12-29)
 
 
