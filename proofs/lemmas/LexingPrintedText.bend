@@ -268,18 +268,32 @@ def lg(+val: V.Json, sh: V.Shape, +acc: List<&2, Lex.Tok>) -> Type:
       {Lex.run(String.to_list("}"), Lex.run(String.to_list(Print.print(val)), idle(acc))) ==
         idle(Lex.TCloseObj{} <> List.reverse.go(&2, Lex.Tok, M3.tj(val, V.WObj{}), acc)) : Lex.Lex}
 
+# lexp for a value printed as a literal name
+def lexp_word(
+  +val: V.Json,
+  +w: String,
+  ew: {w == Print.print(val) : String},
+  h_w: {D1.lit_or_num(w) == True{} : Bool},
+  +acc: List<&2, Lex.Tok>,
+  ep: {Lex.Lex{Lex.Word{}, List.reverse.go(&2, Char, String.to_list(w), []), acc} == M4.pend(val, acc) : Lex.Lex}
+) -> lg(val, V.WVal{}, acc):
+  %ew : {Lex.run(String.to_list(_), idle(acc)) == M4.pend(val, acc) : Lex.Lex}
+  Equal.trans(Lex.Lex, Lex.run(String.to_list(w), idle(acc)),
+    Lex.Lex{Lex.Word{}, List.reverse.go(&2, Char, String.to_list(w), []), acc}, M4.pend(val, acc),
+    M2.lex_lon(w, h_w, acc), ep)
+
 # lexp for a boolean
 law lexp_bool:
   for bb: Bool
   for +acc: List<&2, Lex.Tok>
   lg(V.JBool{bb}, V.WVal{}, acc)
 
-def lexp_bool(bb, _acc):
+def lexp_bool(bb, acc):
   match bb:
     case True{}:
-      {==}
+      lexp_word(V.JBool{True{}}, "true", {==}, {==}, acc, {==})
     case False{}:
-      {==}
+      lexp_word(V.JBool{False{}}, "false", {==}, {==}, acc, {==})
 
 # the tokens so far once a member's key and colon are read
 def keyed(kk: String, acc: List<&2, Lex.Tok>) -> List<&2, Lex.Tok>:
@@ -542,7 +556,7 @@ def lexp(val, sh, h, acc):
     case V.JNull{}:
       match sh:
         case V.WVal{}:
-          {==}
+          lexp_word(V.JNull{}, "null", {==}, {==}, acc, {==})
         case V.WArr{}:
           M3.no(lg(V.JNull{}, V.WArr{}, acc), h)
         case V.WObj{}:

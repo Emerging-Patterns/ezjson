@@ -23,6 +23,19 @@ def lex_numl(cs, hn, toks):
     case Con{+hd, +tl}:
       M5.lex_word(hd, tl, M3.oth_number(hd <> tl, hn), toks)
 
+# a literal name or a number, read from between tokens, is a word
+def lex_lon(
+  +w: String,
+  +h: {D1.lit_or_num(w) == True{} : Bool},
+  +toks: List<&2, Lex.Tok>
+) -> {Lex.run(String.to_list(w), Lex.Lex{Lex.Idle{}, [], toks})
+  == Lex.Lex{Lex.Word{}, List.reverse.go(&2, Char, String.to_list(w), []), toks} : Lex.Lex}:
+  match w:
+    case SNil{}:
+      M2.no({Lex.run([], Lex.Lex{Lex.Idle{}, [], toks}) == Lex.Lex{Lex.Word{}, [], toks} : Lex.Lex}, h)
+    case SCon{+hd, +tl}:
+      M5.lex_word(hd, String.to_list(tl), M3.lon_oth(SCon{hd, tl}, h), toks)
+
 # reversing twice gives back the list
 law rev_rev:
   for +xs: List<&2, Lex.Tok>

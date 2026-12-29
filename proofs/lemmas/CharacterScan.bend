@@ -986,47 +986,6 @@ def wrun0(hd, tl, h, lt, dd, h_lt):
       Equal.cong(Sc, Sc, zz => sc.run(tl, zz), sc.wstart(lt, dd, hd), SWord{[hd], dd}, wstart_ok(lt, dd, hd, h_lt)),
       wrun(tl, h2, [hd], dd)))
 
-# a literal name or a number is word characters
-law lon_oth.at:
-  for b1: Bool
-  for b2: Bool
-  for b3: Bool
-  for +w: String
-  for e1: {String.eq(w, "null") == b1 : Bool}
-  for e2: {String.eq(w, "true") == b2 : Bool}
-  for e3: {String.eq(w, "false") == b3 : Bool}
-  for h: {Bool.or(b1, Bool.or(b2, Bool.or(b3, D1.number(String.to_list(w))))) == True{} : Bool}
-  M8.others(String.to_list(w))
-
-def lon_oth.at(b1, b2, b3, w, e1, e2, e3, h):
-  match b1:
-    case True{}:
-      ek = Equal.sym(String, w, "null", M5.str_eq_sound(w, "null", e1))
-      %ek : M8.others(String.to_list(_))
-      ({==}, ({==}, ({==}, ({==}, Unit{}))))
-    case False{}:
-      match b2:
-        case True{}:
-          ek = Equal.sym(String, w, "true", M5.str_eq_sound(w, "true", e2))
-          %ek : M8.others(String.to_list(_))
-          ({==}, ({==}, ({==}, ({==}, Unit{}))))
-        case False{}:
-          match b3:
-            case True{}:
-              ek = Equal.sym(String, w, "false", M5.str_eq_sound(w, "false", e3))
-              %ek : M8.others(String.to_list(_))
-              ({==}, ({==}, ({==}, ({==}, ({==}, Unit{})))))
-            case False{}:
-              M5.oth_number(String.to_list(w), h)
-
-law lon_oth:
-  for +w: String
-  for h: {D1.lit_or_num(w) == True{} : Bool}
-  M8.others(String.to_list(w))
-
-def lon_oth(w, h):
-  lon_oth.at(String.eq(w, "null"), String.eq(w, "true"), String.eq(w, "false"), w, {==}, {==}, {==}, h)
-
 # a word read where a value may come ends where a value ends
 law g1_word:
   for +w: String
@@ -1048,7 +1007,7 @@ def g1_word(w, h_ok, lt, dd, h_lt, yy, hy):
         Equal.cong(Sc, Sc, zz => sc.fin(sc.run(SCon{hd, tl}, zz)), yy, SOut{lt, dd}, fin_ex_o(yy, lt, dd, hy, h_lt)),
         Equal.trans(Sc, sc.fin(sc.run(SCon{hd, tl}, SOut{lt, dd})), sc.fin(SWord{rw, dd}), SOut{LVal{}, dd},
           Equal.cong(Sc, Sc, zz => sc.fin(zz), sc.run(SCon{hd, tl}, SOut{lt, dd}), SWord{rw, dd}, wrun0(hd, tl,
-            lon_oth(SCon{hd, tl}, h_ok), lt, dd, h_lt)),
+            M5.lon_oth(SCon{hd, tl}, h_ok), lt, dd, h_lt)),
           Equal.trans(Sc, sc.fin(SWord{rw, dd}), Bool.pick(Sc, D1.lit_or_num(SCon{hd, tl}), SOut{LVal{}, dd},
             SBad{}), SOut{LVal{}, dd},
             Equal.cong(String, Sc, zz => Bool.pick(Sc, D1.lit_or_num(zz), SOut{LVal{}, dd}, SBad{}), Lex.text(rw),

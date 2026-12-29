@@ -262,3 +262,55 @@ def str_eq_sound(aa, bb, h):
       Empty.absurd({SCon{h1, t1} == SNil{} : String}, M2.false_true(h))
     case SCon{Chr{+xx}, +t1} SCon{Chr{+yy}, +t2}:
       str_eq_at(Cmp.is_eq(U32.cmp(xx, yy)), xx, yy, t1, t2, {==}, h, hh => str_eq_sound(t1, t2, hh))
+
+# the literal name null is word characters
+def oth_null() -> M4.others(String.to_list("null")):
+  ({==}, ({==}, ({==}, ({==}, Unit{}))))
+
+# the literal name true is word characters
+def oth_true() -> M4.others(String.to_list("true")):
+  ({==}, ({==}, ({==}, ({==}, Unit{}))))
+
+# the literal name false is word characters
+def oth_false() -> M4.others(String.to_list("false")):
+  ({==}, ({==}, ({==}, ({==}, ({==}, Unit{})))))
+
+# a literal name or a number is word characters, once the comparisons with
+# the three names are named
+law lon_oth.at:
+  for b1: Bool
+  for b2: Bool
+  for b3: Bool
+  for +w: String
+  for e1: {String.eq(w, "null") == b1 : Bool}
+  for e2: {String.eq(w, "true") == b2 : Bool}
+  for e3: {String.eq(w, "false") == b3 : Bool}
+  for h: {Bool.or(b1, Bool.or(b2, Bool.or(b3, D1.number(String.to_list(w))))) == True{} : Bool}
+  M4.others(String.to_list(w))
+
+def lon_oth.at(b1, b2, b3, w, e1, e2, e3, h):
+  match b1:
+    case True{}:
+      %Equal.sym(String, w, "null", str_eq_sound(w, "null", e1)) : M4.others(String.to_list(_))
+      oth_null()
+    case False{}:
+      match b2:
+        case True{}:
+          %Equal.sym(String, w, "true", str_eq_sound(w, "true", e2)) : M4.others(String.to_list(_))
+          oth_true()
+        case False{}:
+          match b3:
+            case True{}:
+              %Equal.sym(String, w, "false", str_eq_sound(w, "false", e3)) : M4.others(String.to_list(_))
+              oth_false()
+            case False{}:
+              oth_number(String.to_list(w), h)
+
+# a literal name or a number is word characters
+law lon_oth:
+  for +w: String
+  for h: {D1.lit_or_num(w) == True{} : Bool}
+  M4.others(String.to_list(w))
+
+def lon_oth(w, h):
+  lon_oth.at(String.eq(w, "null"), String.eq(w, "true"), String.eq(w, "false"), w, {==}, {==}, {==}, h)

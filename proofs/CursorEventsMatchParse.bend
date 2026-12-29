@@ -897,48 +897,6 @@ def use_aev(atom, raw, nn, cur, h_k):
       Empty.absurd({Pull.next.use((Pull.SEv{M4.aev(Pull.ABad{}, raw, nn)}, cur)) == (M4.aev(Pull.ABad{}, raw, nn), cur)
         : (Pull.Ev & Pull.Cur)}, M1.true_false(h_k))
 
-# a literal name's or a number's word characters
-law lit_others.at:
-  for b1: Bool
-  for b2: Bool
-  for b3: Bool
-  for +ww: String
-  for +e1: {String.eq(ww, "null") == b1 : Bool}
-  for +e2: {String.eq(ww, "true") == b2 : Bool}
-  for +e3: {String.eq(ww, "false") == b3 : Bool}
-  for h_w: {D1.lit_or_num(ww) == True{} : Bool}
-  M17.others(String.to_list(ww))
-
-def lit_others.at(b1, b2, b3, ww, e1, e2, e3, h_w):
-  match b1:
-    case True{}:
-      ek = Equal.sym(String, ww, "null", M9.str_eq_sound(ww, "null", e1))
-      %ek : M17.others(String.to_list(_))
-      ({==}, ({==}, ({==}, ({==}, Unit{}))))
-    case False{}:
-      match b2:
-        case True{}:
-          ek = Equal.sym(String, ww, "true", M9.str_eq_sound(ww, "true", e2))
-          %ek : M17.others(String.to_list(_))
-          ({==}, ({==}, ({==}, ({==}, Unit{}))))
-        case False{}:
-          match b3:
-            case True{}:
-              ek = Equal.sym(String, ww, "false", M9.str_eq_sound(ww, "false", e3))
-              %ek : M17.others(String.to_list(_))
-              ({==}, ({==}, ({==}, ({==}, ({==}, Unit{})))))
-            case False{}:
-              M9.oth_number(String.to_list(ww), lit_num(ww, e1, e2, e3, h_w))
-
-# a literal name's or a number's word characters
-law lit_others:
-  for +ww: String
-  for h_w: {D1.lit_or_num(ww) == True{} : Bool}
-  M17.others(String.to_list(ww))
-
-def lit_others(ww, h_w):
-  lit_others.at(String.eq(ww, "null"), String.eq(ww, "true"), String.eq(ww, "false"), ww, {==}, {==}, {==}, h_w)
-
 # wk_ev's first half
 law wk_fst:
   for ww: String
@@ -1143,7 +1101,7 @@ def next_word(ww, tail, stack, h_w, h_t, h_v, h_s, c0, h_c):
     case SNil{}:
       M6.no(strm(c0, D1.events(L2.g.word("")), M4.aft(tail, stack)), h_w)
     case SCon{+ch, +tl}:
-      next_word.cons(ch, tl, tail, stack, lit_others(SCon{ch, tl}, h_w), h_w, h_t, h_v, h_s, c0, h_c)
+      next_word.cons(ch, tl, tail, stack, M9.lon_oth(SCon{ch, tl}, h_w), h_w, h_t, h_v, h_s, c0, h_c)
 
 # laws/CursorEventsMatchParse.bend, strings
 

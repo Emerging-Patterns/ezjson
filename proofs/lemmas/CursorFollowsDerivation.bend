@@ -466,44 +466,6 @@ def fl_gend(gg, acc):
     case D2.GNextM{+a1, +a2, +a3, +a4, +a5, +a6, +a7}:
       {==}
 
-# a literal name or a number, read from between tokens, is a word
-law lex_lit.at:
-  for b1: Bool
-  for b2: Bool
-  for b3: Bool
-  for +w: String
-  for e1: {String.eq(w, "null") == b1 : Bool}
-  for e2: {String.eq(w, "true") == b2 : Bool}
-  for e3: {String.eq(w, "false") == b3 : Bool}
-  for h: {Bool.or(b1, Bool.or(b2, Bool.or(b3, D1.number(String.to_list(w))))) == True{} : Bool}
-  for +acc: List<&2, Lex.Tok>
-  {Lex.run(String.to_list(w), Lex.Lex{Lex.Idle{}, [], acc}) == Lex.Lex{Lex.Word{}, List.reverse.go(&2, Char,
-    String.to_list(w), []), acc} : Lex.Lex}
-
-def lex_lit.at(b1, b2, b3, w, e1, e2, e3, h, acc):
-  match b1:
-    case True{}:
-      ek = Equal.sym(String, w, "null", M6.str_eq_sound(w, "null", e1))
-      %ek : {Lex.run(String.to_list(_), Lex.Lex{Lex.Idle{}, [], acc}) == Lex.Lex{Lex.Word{}, List.reverse.go(&2, Char,
-        String.to_list(_), []), acc} : Lex.Lex}
-      {==}
-    case False{}:
-      match b2:
-        case True{}:
-          ek = Equal.sym(String, w, "true", M6.str_eq_sound(w, "true", e2))
-          %ek : {Lex.run(String.to_list(_), Lex.Lex{Lex.Idle{}, [], acc}) == Lex.Lex{Lex.Word{}, List.reverse.go(&2,
-            Char, String.to_list(_), []), acc} : Lex.Lex}
-          {==}
-        case False{}:
-          match b3:
-            case True{}:
-              ek = Equal.sym(String, w, "false", M6.str_eq_sound(w, "false", e3))
-              %ek : {Lex.run(String.to_list(_), Lex.Lex{Lex.Idle{}, [], acc}) == Lex.Lex{Lex.Word{},
-                List.reverse.go(&2, Char, String.to_list(_), []), acc} : Lex.Lex}
-              {==}
-            case False{}:
-              M3.lex_numl(String.to_list(w), h, acc)
-
 # the tokens of an object's cells after a member
 def co(rr: D2.Gv) -> List<&2, Lex.Tok>:
   match rr:
@@ -631,7 +593,7 @@ def lexg(gg, kk, h, acc, ww, st):
     case D2.GWord{+a1}:
       match kk:
         case D2.GKVal{}:
-          lex_lit.at(String.eq(a1, "null"), String.eq(a1, "true"), String.eq(a1, "false"), a1, {==}, {==}, {==}, h, acc)
+          M3.lex_lon(a1, h, acc)
         case D2.GKArr{}:
           M4.no(lgg(D2.GWord{a1}, D2.GKArr{}, acc, ww, st), h)
         case D2.GKObj{}:
