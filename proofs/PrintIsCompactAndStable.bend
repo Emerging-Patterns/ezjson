@@ -9,7 +9,10 @@ import ../laws/NumOkIsNumberRule.bend as L2
 import ../laws/PrintIsCompactAndStable.bend as Laws
 import ../laws/PrintRoundTrips.bend as L3
 import ../laws/defs/CursorAndNumberRules.bend as D1
+import ../laws/defs/GrammarDerivations.bend as D2
 import ./lemmas/ArrayLength.bend as M1
+import ./lemmas/CharacterScan.bend as M9
+import ./lemmas/ControlEscapes.bend as M10
 import ./lemmas/LexemeOrder.bend as M2
 import ./lemmas/NumberCharsAreWordChars.bend as M3
 import ./lemmas/NumberDigits.bend as M4
@@ -843,144 +846,39 @@ def tx_num(raw, h):
   tx_word(String.to_list(raw), M3.oth_number(String.to_list(raw), Equal.trans(Bool, D1.number(String.to_list(raw)),
     V.num.ok(raw), True{}, Equal.sym(Bool, V.num.ok(raw), D1.number(String.to_list(raw)), L2.num_grammar(raw)), h)))
 
-# what tx_ctl says of a code point: its \u00XX escape stays inside the string
-def txu_goal(uu: U32) -> Type:
-  {Laws.tx.run(String.to_list(Print.escape.u(uu)), Laws.TxIn{}) == Laws.TxIn{} : Laws.Tx}
+# a hex digit inside a string keeps the scan in it: it is no quote and no
+# backslash
+def tx_hex(
+  +ch: Char,
+  +h: {D2.hexd(ch) == True{} : Bool}
+) -> {Laws.tx.step(Laws.TxIn{}, ch) == Laws.TxIn{} : Laws.Tx}:
+  %Equal.sym(Bool, D1.is_cp(ch, 92), False{}, M9.hex_ne(ch, 92, h, {==})) :
+    {Bool.pick(Laws.Tx, _, Laws.TxEsc{}, Bool.pick(Laws.Tx, D1.is_cp(ch, 34), Laws.TxOut{}, Laws.TxIn{}))
+      == Laws.TxIn{} : Laws.Tx}
+  %Equal.sym(Bool, D1.is_cp(ch, 34), False{}, M9.hex_ne(ch, 34, h, {==})) :
+    {Bool.pick(Laws.Tx, _, Laws.TxOut{}, Laws.TxIn{}) == Laws.TxIn{} : Laws.Tx}
+  {==}
 
-# tx_ctl, one control at a time
-law tx_ctl5:
-  for b0: Bool
-  for b1: Bool
-  for b2: Bool
-  for b3: Bool
-  for b4: Bool
-  txu_goal(U32{WCon{b0, WCon{b1, WCon{b2, WCon{b3, WCon{b4, WCon{False{}, M7.zw(26n)}}}}}}})
-
-def tx_ctl5(b0, b1, b2, b3, b4):
-  match b0 b1 b2 b3 b4:
-    case False{} False{} False{} False{} False{}:
-      {==}
-    case False{} False{} False{} False{} True{}:
-      {==}
-    case False{} False{} False{} True{} False{}:
-      {==}
-    case False{} False{} False{} True{} True{}:
-      {==}
-    case False{} False{} True{} False{} False{}:
-      {==}
-    case False{} False{} True{} False{} True{}:
-      {==}
-    case False{} False{} True{} True{} False{}:
-      {==}
-    case False{} False{} True{} True{} True{}:
-      {==}
-    case False{} True{} False{} False{} False{}:
-      {==}
-    case False{} True{} False{} False{} True{}:
-      {==}
-    case False{} True{} False{} True{} False{}:
-      {==}
-    case False{} True{} False{} True{} True{}:
-      {==}
-    case False{} True{} True{} False{} False{}:
-      {==}
-    case False{} True{} True{} False{} True{}:
-      {==}
-    case False{} True{} True{} True{} False{}:
-      {==}
-    case False{} True{} True{} True{} True{}:
-      {==}
-    case True{} False{} False{} False{} False{}:
-      {==}
-    case True{} False{} False{} False{} True{}:
-      {==}
-    case True{} False{} False{} True{} False{}:
-      {==}
-    case True{} False{} False{} True{} True{}:
-      {==}
-    case True{} False{} True{} False{} False{}:
-      {==}
-    case True{} False{} True{} False{} True{}:
-      {==}
-    case True{} False{} True{} True{} False{}:
-      {==}
-    case True{} False{} True{} True{} True{}:
-      {==}
-    case True{} True{} False{} False{} False{}:
-      {==}
-    case True{} True{} False{} False{} True{}:
-      {==}
-    case True{} True{} False{} True{} False{}:
-      {==}
-    case True{} True{} False{} True{} True{}:
-      {==}
-    case True{} True{} True{} False{} False{}:
-      {==}
-    case True{} True{} True{} False{} True{}:
-      {==}
-    case True{} True{} True{} True{} False{}:
-      {==}
-    case True{} True{} True{} True{} True{}:
-      {==}
-
-# tx_ctl, once bit 5 and the bits above are known
-law tx_ctl.at:
-  for cc: Cmp
-  for b5: Bool
-  for b0: Bool
-  for b1: Bool
-  for b2: Bool
-  for b3: Bool
-  for b4: Bool
-  for +rest: Word(26n)
-  for ec: {Word.cmp(26n, rest, M7.zw(26n)) == cc : Cmp}
-  for h_lt: {Cmp.is_lt(Word.cmp.fin(b5, True{}, cc)) == True{} : Bool}
-  txu_goal(U32{WCon{b0, WCon{b1, WCon{b2, WCon{b3, WCon{b4, WCon{b5, rest}}}}}}})
-
-def tx_ctl.at(cc, b5, b0, b1, b2, b3, b4, rest, ec, h_lt):
-  match cc:
-    case LT{}:
-      ez = Equal.cong(Cmp, Bool, xx => Cmp.is_lt(xx), Word.cmp(26n, rest, M7.zw(26n)), LT{}, ec)
-      Empty.absurd(txu_goal(U32{WCon{b0, WCon{b1, WCon{b2, WCon{b3, WCon{b4, WCon{b5, rest}}}}}}}),
-        M1.true_false(Equal.trans(Bool, True{},
-        Cmp.is_lt(Word.cmp(26n, rest, M7.zw(26n))), False{},
-        Equal.sym(Bool, Cmp.is_lt(Word.cmp(26n, rest, M7.zw(26n))), True{}, ez), M7.zw_nlt(26n, rest))))
-    case GT{}:
-      match b5:
-        case False{}:
-          Empty.absurd(txu_goal(U32{WCon{b0, WCon{b1, WCon{b2, WCon{b3, WCon{b4, WCon{False{}, rest}}}}}}}),
-            M2.false_true(h_lt))
-        case True{}:
-          Empty.absurd(txu_goal(U32{WCon{b0, WCon{b1, WCon{b2, WCon{b3, WCon{b4, WCon{True{}, rest}}}}}}}),
-            M2.false_true(h_lt))
-    case EQ{}:
-      match b5:
-        case True{}:
-          Empty.absurd(txu_goal(U32{WCon{b0, WCon{b1, WCon{b2, WCon{b3, WCon{b4, WCon{True{}, rest}}}}}}}),
-            M2.false_true(h_lt))
-        case False{}:
-          er = Equal.sym(Word(26n), rest, M7.zw(26n),
-            M7.weq(26n, rest, M7.zw(26n), Equal.cong(Cmp, Bool, xx => Cmp.is_eq(xx), Word.cmp(26n, rest, M7.zw(26n)),
-                EQ{}, ec)))
-          %er : txu_goal(U32{WCon{b0, WCon{b1, WCon{b2, WCon{b3, WCon{b4, WCon{False{}, _}}}}}}})
-          tx_ctl5(b0, b1, b2, b3, b4)
+# so does a \u00XX escape of two hex digits
+def tx_ctl.go(
+  +dh: Char,
+  +dl: Char,
+  hh: {D2.hexd(dh) == True{} : Bool},
+  hl: {D2.hexd(dl) == True{} : Bool}
+) -> {Laws.tx.run(['\\', 'u', '0', '0', dh, dl], Laws.TxIn{}) == Laws.TxIn{} : Laws.Tx}:
+  %Equal.sym(Laws.Tx, Laws.tx.step(Laws.TxIn{}, dh), Laws.TxIn{}, tx_hex(dh, hh)) :
+    {Laws.tx.step(_, dl) == Laws.TxIn{} : Laws.Tx}
+  tx_hex(dl, hl)
 
 # a control below U+0020, written as \u00XX, stays inside the string
 law tx_ctl:
   for +uu: U32
-  for h_lt: {U32.is_lt(uu, 32) == True{} : Bool}
-  txu_goal(uu)
+  for +h_lt: {U32.is_lt(uu, 32) == True{} : Bool}
+  {Laws.tx.run(String.to_list(Print.escape.u(uu)), Laws.TxIn{}) == Laws.TxIn{} : Laws.Tx}
 
 def tx_ctl(uu, h_lt):
-  match uu:
-    case U32{WCon{+b0, WCon{+b1, WCon{+b2, WCon{+b3, WCon{+b4, WCon{+b5, +rest}}}}}}}:
-      +c5 = Word.cmp.fin(b5, True{}, Word.cmp(26n, rest, M7.zw(26n)))
-      +c4 = Word.cmp.fin(b4, False{}, c5)
-      +c3 = Word.cmp.fin(b3, False{}, c4)
-      +c2 = Word.cmp.fin(b2, False{}, c3)
-      +c1 = Word.cmp.fin(b1, False{}, c2)
-      h5 = M7.lt_up(b4, c5, M7.lt_up(b3, c4, M7.lt_up(b2, c3, M7.lt_up(b1, c2, M7.lt_up(b0, c1, h_lt)))))
-      tx_ctl.at(Word.cmp(26n, rest, M7.zw(26n)), b5, b0, b1, b2, b3, b4, rest, {==}, h5)
+  tx_ctl.go(Print.escape.nib(U32.div(uu, 16)), Print.escape.nib(U32.mod(uu, 16)), M10.ctl.hi(uu, h_lt),
+    M10.ctl.lo(uu, h_lt))
 
 # escape.plain's answer, with its tests named, stays inside the string
 law tx_plain:
