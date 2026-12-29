@@ -3,6 +3,7 @@ import Base
 import ../../src/value.bend as V
 import ../../src/lex.bend as Lex
 import ../../src/print.bend as Print
+import ./PlainPrint.bend as Plain
 import ../../laws/NumOkIsNumberRule.bend as L1
 import ../../laws/defs/CursorAndNumberRules.bend as D1
 import ../../laws/defs/GrammarDerivations.bend as D2
@@ -202,7 +203,7 @@ law lex_esc:
   for +cs: List<&2, Char>
   for +buf: List<&2, Char>
   for +toks: List<&2, Lex.Tok>
-  {Lex.run(String.to_list(Print.escape(cs)), Lex.Lex{Lex.Str{}, buf, toks}) ==
+  {Lex.run(String.to_list(Plain.escape(cs)), Lex.Lex{Lex.Str{}, buf, toks}) ==
     Lex.Lex{Lex.Str{}, fix_rev(cs, buf), toks} : Lex.Lex}
 
 def lex_esc(cs, buf, toks):
@@ -211,16 +212,16 @@ def lex_esc(cs, buf, toks):
       {==}
     case Con{+hd, +tl}:
       Equal.trans(Lex.Lex,
-        Lex.run(String.to_list(Print.escape.char(hd) ++ Print.escape(tl)), Lex.Lex{Lex.Str{}, buf, toks}),
-        Lex.run(String.to_list(Print.escape(tl)), Lex.Lex{Lex.Str{}, M3.fix(hd) <> buf, toks}),
+        Lex.run(String.to_list(Print.escape.char(hd) ++ Plain.escape(tl)), Lex.Lex{Lex.Str{}, buf, toks}),
+        Lex.run(String.to_list(Plain.escape(tl)), Lex.Lex{Lex.Str{}, M3.fix(hd) <> buf, toks}),
         Lex.Lex{Lex.Str{}, fix_rev(tl, M3.fix(hd) <> buf), toks},
         Equal.trans(Lex.Lex,
-          Lex.run(String.to_list(Print.escape.char(hd) ++ Print.escape(tl)), Lex.Lex{Lex.Str{}, buf, toks}),
-          Lex.run(String.to_list(Print.escape(tl)), Lex.run(String.to_list(Print.escape.char(hd)),
+          Lex.run(String.to_list(Print.escape.char(hd) ++ Plain.escape(tl)), Lex.Lex{Lex.Str{}, buf, toks}),
+          Lex.run(String.to_list(Plain.escape(tl)), Lex.run(String.to_list(Print.escape.char(hd)),
             Lex.Lex{Lex.Str{}, buf, toks})),
-          Lex.run(String.to_list(Print.escape(tl)), Lex.Lex{Lex.Str{}, M3.fix(hd) <> buf, toks}),
-          M6.run_app(Print.escape.char(hd), Print.escape(tl), Lex.Lex{Lex.Str{}, buf, toks}),
-          Equal.cong(Lex.Lex, Lex.Lex, xx => Lex.run(String.to_list(Print.escape(tl)), xx),
+          Lex.run(String.to_list(Plain.escape(tl)), Lex.Lex{Lex.Str{}, M3.fix(hd) <> buf, toks}),
+          M6.run_app(Print.escape.char(hd), Plain.escape(tl), Lex.Lex{Lex.Str{}, buf, toks}),
+          Equal.cong(Lex.Lex, Lex.Lex, xx => Lex.run(String.to_list(Plain.escape(tl)), xx),
             Lex.run(String.to_list(Print.escape.char(hd)), Lex.Lex{Lex.Str{}, buf, toks}),
             Lex.Lex{Lex.Str{}, M3.fix(hd) <> buf, toks}, lex_char(hd, buf, toks))),
         lex_esc(tl, M3.fix(hd) <> buf, toks))
@@ -244,12 +245,12 @@ def text_fix(cs, buf, acc):
 law lex_quote:
   for +txt: String
   for +toks: List<&2, Lex.Tok>
-  {Lex.run(String.to_list(Print.quote(txt)), Lex.Lex{Lex.Idle{}, [], toks}) ==
+  {Lex.run(String.to_list(Plain.quote(txt)), Lex.Lex{Lex.Idle{}, [], toks}) ==
     Lex.Lex{Lex.Idle{}, [], Lex.TStr{M3.fixs(String.to_list(txt))} <> toks} : Lex.Lex}
 
 def lex_quote(txt, toks):
   +cs = String.to_list(txt)
-  +ee = Print.escape(cs)
+  +ee = Plain.escape(cs)
   +fr = fix_rev(cs, [])
   Equal.trans(Lex.Lex,
     Lex.run(String.to_list("\"" ++ ee ++ "\""), Lex.Lex{Lex.Idle{}, [], toks}),
@@ -281,19 +282,19 @@ def idle(toks: List<&2, Lex.Tok>) -> Lex.Lex:
 def lg(+val: V.Json, sh: V.Shape, +acc: List<&2, Lex.Tok>) -> Type:
   match sh:
     case V.WVal{}:
-      {Lex.run(String.to_list(Print.print(val)), idle(acc)) == M4.pend(val, acc) : Lex.Lex}
+      {Lex.run(String.to_list(Plain.print(val)), idle(acc)) == M4.pend(val, acc) : Lex.Lex}
     case V.WArr{}:
-      {Lex.run(String.to_list("]"), Lex.run(String.to_list(Print.print(val)), idle(acc))) ==
+      {Lex.run(String.to_list("]"), Lex.run(String.to_list(Plain.print(val)), idle(acc))) ==
         idle(Lex.TCloseArr{} <> List.reverse.go(&2, Lex.Tok, M3.tj(val, V.WArr{}), acc)) : Lex.Lex}
     case V.WObj{}:
-      {Lex.run(String.to_list("}"), Lex.run(String.to_list(Print.print(val)), idle(acc))) ==
+      {Lex.run(String.to_list("}"), Lex.run(String.to_list(Plain.print(val)), idle(acc))) ==
         idle(Lex.TCloseObj{} <> List.reverse.go(&2, Lex.Tok, M3.tj(val, V.WObj{}), acc)) : Lex.Lex}
 
 # lexp for a value printed as a literal name
 def lexp_word(
   +val: V.Json,
   +w: String,
-  ew: {w == Print.print(val) : String},
+  ew: {w == Plain.print(val) : String},
   h_w: {D1.lit_or_num(w) == True{} : Bool},
   +acc: List<&2, Lex.Tok>,
   ep: {Lex.Lex{Lex.Word{}, List.reverse.go(&2, Char, String.to_list(w), []), acc} == M4.pend(val, acc) : Lex.Lex}
@@ -326,7 +327,7 @@ def comma(val: V.Json, acc: List<&2, Lex.Tok>) -> List<&2, Lex.Tok>:
 
 # a value's text before a comma and the rest
 def comma_text(val: V.Json, rest: String) -> String:
-  Print.print(val) ++ ("," ++ rest)
+  Plain.print(val) ++ ("," ++ rest)
 
 # their tokens
 def comma_toks(val: V.Json, rest: List<&2, Lex.Tok>) -> List<&2, Lex.Tok>:
@@ -334,7 +335,7 @@ def comma_toks(val: V.Json, rest: List<&2, Lex.Tok>) -> List<&2, Lex.Tok>:
 
 # a key's text before a colon and the rest
 def key_text(kk: String, rest: String) -> String:
-  Print.quote(kk) ++ (":" ++ rest)
+  Plain.quote(kk) ++ (":" ++ rest)
 
 # their tokens
 def key_toks(kk: String, rest: List<&2, Lex.Tok>) -> List<&2, Lex.Tok>:
@@ -350,7 +351,7 @@ def key_read(
   +mid = {idle(Lex.TStr{M3.fixs(String.to_list(kk))} <> acc) : Lex.Lex}
   Equal.trans(Lex.Lex, Lex.run(String.to_list(key_text(kk, rest)), idle(acc)),
     Lex.run(String.to_list(":" ++ rest), mid), Lex.run(String.to_list(rest), idle(keyed(kk, acc))),
-    M6.seq(Print.quote(kk), ":" ++ rest, idle(acc), mid, lex_quote(kk, acc)),
+    M6.seq(Plain.quote(kk), ":" ++ rest, idle(acc), mid, lex_quote(kk, acc)),
     M6.seq(":", rest, mid, idle(keyed(kk, acc)), {==}))
 
 # a value and the comma after it, read before the rest of the text
@@ -363,7 +364,7 @@ def comma_read(
   Lex.run(String.to_list(rest), idle(comma(val, acc))) : Lex.Lex}:
   Equal.trans(Lex.Lex, Lex.run(String.to_list(comma_text(val, rest)), idle(acc)),
     Lex.run(String.to_list("," ++ rest), M4.pend(val, acc)), Lex.run(String.to_list(rest), idle(comma(val, acc))),
-    M6.seq(Print.print(val), "," ++ rest, idle(acc), M4.pend(val, acc), ev),
+    M6.seq(Plain.print(val), "," ++ rest, idle(acc), M4.pend(val, acc), ev),
     M6.seq(",", rest, M4.pend(val, acc), idle(comma(val, acc)), M4.close(val, ',', Lex.TComma{}, {==}, acc)))
 
 # lexp for an array cell before another: ep and et say how its text and its
@@ -372,14 +373,14 @@ def lexp_cons.go(
   +tl: V.Json,
   +hd: V.Json,
   +acc: List<&2, Lex.Tok>,
-  ep: {Print.print(V.JCons{hd, tl}) == comma_text(hd, Print.print(tl)) : String},
+  ep: {Plain.print(V.JCons{hd, tl}) == comma_text(hd, Plain.print(tl)) : String},
   et: {M3.tj(V.JCons{hd, tl}, V.WArr{}) == comma_toks(hd, M3.tj(tl, V.WArr{})) : List<&2, Lex.Tok>},
   ih_hd: lg(hd, V.WVal{}, acc),
   ih_tl: lg(tl, V.WArr{}, comma(hd, acc))
 ) -> lg(V.JCons{hd, tl}, V.WArr{}, acc):
-  +txt = {comma_text(hd, Print.print(tl)) : String}
+  +txt = {comma_text(hd, Plain.print(tl)) : String}
   +tks = {comma_toks(hd, M3.tj(tl, V.WArr{})) : List<&2, Lex.Tok>}
-  %Equal.sym(String, Print.print(V.JCons{hd, tl}), txt, ep) :
+  %Equal.sym(String, Plain.print(V.JCons{hd, tl}), txt, ep) :
     {Lex.run(String.to_list("]"), Lex.run(String.to_list(_), idle(acc))) ==
       idle(Lex.TCloseArr{} <> List.reverse.go(&2, Lex.Tok, M3.tj(V.JCons{hd, tl}, V.WArr{}), acc)) : Lex.Lex}
   %Equal.sym(List<&2, Lex.Tok>, M3.tj(V.JCons{hd, tl}, V.WArr{}), tks, et) :
@@ -390,8 +391,8 @@ def lexp_cons.go(
     M7.rev_app(M3.tj(hd, V.WVal{}), Lex.TComma{} <> M3.tj(tl, V.WArr{}), acc)) :
     {Lex.run(String.to_list("]"), Lex.run(String.to_list(txt), idle(acc))) == idle(Lex.TCloseArr{} <> _) : Lex.Lex}
   %Equal.sym(Lex.Lex, Lex.run(String.to_list(txt), idle(acc)),
-    Lex.run(String.to_list(Print.print(tl)), idle(comma(hd, acc))),
-    comma_read(hd, Print.print(tl), acc, ih_hd)) : {Lex.run(String.to_list("]"), _) ==
+    Lex.run(String.to_list(Plain.print(tl)), idle(comma(hd, acc))),
+    comma_read(hd, Plain.print(tl), acc, ih_hd)) : {Lex.run(String.to_list("]"), _) ==
       idle(Lex.TCloseArr{} <> List.reverse.go(&2, Lex.Tok, M3.tj(tl, V.WArr{}), comma(hd, acc))) : Lex.Lex}
   ih_tl
 
@@ -407,7 +408,7 @@ law lexp_cons:
 def lexp_cons(tl, hd, acc, ih_hd, ih_tl):
   match tl:
     case V.JNil{}:
-      %Equal.sym(Lex.Lex, Lex.run(String.to_list(Print.print(hd)), idle(acc)), M4.pend(hd, acc), ih_hd) :
+      %Equal.sym(Lex.Lex, Lex.run(String.to_list(Plain.print(hd)), idle(acc)), M4.pend(hd, acc), ih_hd) :
         {Lex.run(String.to_list("]"), _) ==
           idle(Lex.TCloseArr{} <> List.reverse.go(&2, Lex.Tok, M3.tj(hd, V.WVal{}), acc)) : Lex.Lex}
       M4.close(hd, ']', Lex.TCloseArr{}, {==}, acc)
@@ -440,14 +441,14 @@ def lexp_pair.go(
   +kk: String,
   +vv: V.Json,
   +acc: List<&2, Lex.Tok>,
-  ep: {Print.print(cell) == key_text(kk, comma_text(vv, Print.print(rr))) : String},
+  ep: {Plain.print(cell) == key_text(kk, comma_text(vv, Plain.print(rr))) : String},
   et: {M3.tj(cell, V.WObj{}) == key_toks(kk, comma_toks(vv, M3.tj(rr, V.WObj{}))) : List<&2, Lex.Tok>},
   ih_v: lg(vv, V.WVal{}, keyed(kk, acc)),
   ih_r: lg(rr, V.WObj{}, comma(vv, keyed(kk, acc)))
 ) -> lg(cell, V.WObj{}, acc):
-  +vt = {comma_text(vv, Print.print(rr)) : String}
+  +vt = {comma_text(vv, Plain.print(rr)) : String}
   +tv = {comma_toks(vv, M3.tj(rr, V.WObj{})) : List<&2, Lex.Tok>}
-  %Equal.sym(String, Print.print(cell), key_text(kk, vt), ep) :
+  %Equal.sym(String, Plain.print(cell), key_text(kk, vt), ep) :
     {Lex.run(String.to_list("}"), Lex.run(String.to_list(_), idle(acc))) ==
       idle(Lex.TCloseObj{} <> List.reverse.go(&2, Lex.Tok, M3.tj(cell, V.WObj{}), acc)) : Lex.Lex}
   %Equal.sym(List<&2, Lex.Tok>, M3.tj(cell, V.WObj{}), key_toks(kk, tv), et) :
@@ -464,8 +465,8 @@ def lexp_pair.go(
     Lex.run(String.to_list(vt), idle(keyed(kk, acc))), key_read(kk, vt, acc)) :
     {Lex.run(String.to_list("}"), _) == out : Lex.Lex}
   %Equal.sym(Lex.Lex, Lex.run(String.to_list(vt), idle(keyed(kk, acc))),
-    Lex.run(String.to_list(Print.print(rr)), idle(comma(vv, keyed(kk, acc)))),
-    comma_read(vv, Print.print(rr), keyed(kk, acc), ih_v)) : {Lex.run(String.to_list("}"), _) == out : Lex.Lex}
+    Lex.run(String.to_list(Plain.print(rr)), idle(comma(vv, keyed(kk, acc)))),
+    comma_read(vv, Plain.print(rr), keyed(kk, acc), ih_v)) : {Lex.run(String.to_list("}"), _) == out : Lex.Lex}
   ih_r
 
 # lexp for the last member
@@ -474,13 +475,13 @@ def lexp_pair.last(
   +vv: V.Json,
   +acc: List<&2, Lex.Tok>,
   ih_v: lg(vv, V.WVal{}, keyed(kk, acc))
-) -> {Lex.run(String.to_list("}"), Lex.run(String.to_list(key_text(kk, Print.print(vv))), idle(acc))) ==
+) -> {Lex.run(String.to_list("}"), Lex.run(String.to_list(key_text(kk, Plain.print(vv))), idle(acc))) ==
   idle(Lex.TCloseObj{} <> List.reverse.go(&2, Lex.Tok, M3.tj(vv, V.WVal{}), keyed(kk, acc))) : Lex.Lex}:
   +out = {idle(Lex.TCloseObj{} <> List.reverse.go(&2, Lex.Tok, M3.tj(vv, V.WVal{}), keyed(kk, acc))) : Lex.Lex}
-  %Equal.sym(Lex.Lex, Lex.run(String.to_list(key_text(kk, Print.print(vv))), idle(acc)),
-    Lex.run(String.to_list(Print.print(vv)), idle(keyed(kk, acc))), key_read(kk, Print.print(vv), acc)) :
+  %Equal.sym(Lex.Lex, Lex.run(String.to_list(key_text(kk, Plain.print(vv))), idle(acc)),
+    Lex.run(String.to_list(Plain.print(vv)), idle(keyed(kk, acc))), key_read(kk, Plain.print(vv), acc)) :
     {Lex.run(String.to_list("}"), _) == out : Lex.Lex}
-  %Equal.sym(Lex.Lex, Lex.run(String.to_list(Print.print(vv)), idle(keyed(kk, acc))), M4.pend(vv, keyed(kk, acc)),
+  %Equal.sym(Lex.Lex, Lex.run(String.to_list(Plain.print(vv)), idle(keyed(kk, acc))), M4.pend(vv, keyed(kk, acc)),
     ih_v) : {Lex.run(String.to_list("}"), _) == out : Lex.Lex}
   M4.close(vv, '}', Lex.TCloseObj{}, {==}, keyed(kk, acc))
 
@@ -610,18 +611,18 @@ def lexp(val, sh, h, acc):
     case V.JArr{+items}:
       match sh:
         case V.WVal{}:
-          Equal.trans(Lex.Lex, Lex.run(String.to_list("[" ++ (Print.print(items) ++ "]")), Lex.Lex{Lex.Idle{}, [],
-            acc}), Lex.run(String.to_list(Print.print(items) ++ "]"), Lex.Lex{Lex.Idle{}, [], Lex.TOpenArr{} <> acc}),
+          Equal.trans(Lex.Lex, Lex.run(String.to_list("[" ++ (Plain.print(items) ++ "]")), Lex.Lex{Lex.Idle{}, [],
+            acc}), Lex.run(String.to_list(Plain.print(items) ++ "]"), Lex.Lex{Lex.Idle{}, [], Lex.TOpenArr{} <> acc}),
               Lex.Lex{Lex.Idle{}, [], List.reverse.go(&2, Lex.Tok, List.append(&2, Lex.Tok, M3.tj(items, V.WArr{}),
-              [Lex.TCloseArr{}]), Lex.TOpenArr{} <> acc)}, M6.seq("[", Print.print(items) ++ "]", Lex.Lex{Lex.Idle{},
+              [Lex.TCloseArr{}]), Lex.TOpenArr{} <> acc)}, M6.seq("[", Plain.print(items) ++ "]", Lex.Lex{Lex.Idle{},
                   [],
               acc}, Lex.Lex{Lex.Idle{}, [], Lex.TOpenArr{} <> acc}, {==}), Equal.trans(Lex.Lex,
-              Lex.run(String.to_list(Print.print(items) ++ "]"), Lex.Lex{Lex.Idle{}, [], Lex.TOpenArr{} <> acc}),
-              Lex.run(String.to_list("]"), Lex.run(String.to_list(Print.print(items)), Lex.Lex{Lex.Idle{}, [],
+              Lex.run(String.to_list(Plain.print(items) ++ "]"), Lex.Lex{Lex.Idle{}, [], Lex.TOpenArr{} <> acc}),
+              Lex.run(String.to_list("]"), Lex.run(String.to_list(Plain.print(items)), Lex.Lex{Lex.Idle{}, [],
               Lex.TOpenArr{} <> acc})), Lex.Lex{Lex.Idle{}, [], List.reverse.go(&2, Lex.Tok, List.append(&2, Lex.Tok,
-              M3.tj(items, V.WArr{}), [Lex.TCloseArr{}]), Lex.TOpenArr{} <> acc)}, M6.run_app(Print.print(items), "]",
+              M3.tj(items, V.WArr{}), [Lex.TCloseArr{}]), Lex.TOpenArr{} <> acc)}, M6.run_app(Plain.print(items), "]",
               Lex.Lex{Lex.Idle{}, [], Lex.TOpenArr{} <> acc}), Equal.trans(Lex.Lex, Lex.run(String.to_list("]"),
-              Lex.run(String.to_list(Print.print(items)), Lex.Lex{Lex.Idle{}, [], Lex.TOpenArr{} <> acc})),
+              Lex.run(String.to_list(Plain.print(items)), Lex.Lex{Lex.Idle{}, [], Lex.TOpenArr{} <> acc})),
               Lex.Lex{Lex.Idle{}, [], Lex.TCloseArr{} <> List.reverse.go(&2, Lex.Tok, M3.tj(items, V.WArr{}),
               Lex.TOpenArr{} <> acc)}, Lex.Lex{Lex.Idle{}, [], List.reverse.go(&2, Lex.Tok, List.append(&2, Lex.Tok,
               M3.tj(items, V.WArr{}), [Lex.TCloseArr{}]), Lex.TOpenArr{} <> acc)}, lexp(items, V.WArr{}, h,
@@ -639,18 +640,18 @@ def lexp(val, sh, h, acc):
     case V.JObj{+pairs}:
       match sh:
         case V.WVal{}:
-          Equal.trans(Lex.Lex, Lex.run(String.to_list("{" ++ (Print.print(pairs) ++ "}")), Lex.Lex{Lex.Idle{}, [],
-            acc}), Lex.run(String.to_list(Print.print(pairs) ++ "}"), Lex.Lex{Lex.Idle{}, [], Lex.TOpenObj{} <> acc}),
+          Equal.trans(Lex.Lex, Lex.run(String.to_list("{" ++ (Plain.print(pairs) ++ "}")), Lex.Lex{Lex.Idle{}, [],
+            acc}), Lex.run(String.to_list(Plain.print(pairs) ++ "}"), Lex.Lex{Lex.Idle{}, [], Lex.TOpenObj{} <> acc}),
               Lex.Lex{Lex.Idle{}, [], List.reverse.go(&2, Lex.Tok, List.append(&2, Lex.Tok, M3.tj(pairs, V.WObj{}),
-              [Lex.TCloseObj{}]), Lex.TOpenObj{} <> acc)}, M6.seq("{", Print.print(pairs) ++ "}", Lex.Lex{Lex.Idle{},
+              [Lex.TCloseObj{}]), Lex.TOpenObj{} <> acc)}, M6.seq("{", Plain.print(pairs) ++ "}", Lex.Lex{Lex.Idle{},
                   [],
               acc}, Lex.Lex{Lex.Idle{}, [], Lex.TOpenObj{} <> acc}, {==}), Equal.trans(Lex.Lex,
-              Lex.run(String.to_list(Print.print(pairs) ++ "}"), Lex.Lex{Lex.Idle{}, [], Lex.TOpenObj{} <> acc}),
-              Lex.run(String.to_list("}"), Lex.run(String.to_list(Print.print(pairs)), Lex.Lex{Lex.Idle{}, [],
+              Lex.run(String.to_list(Plain.print(pairs) ++ "}"), Lex.Lex{Lex.Idle{}, [], Lex.TOpenObj{} <> acc}),
+              Lex.run(String.to_list("}"), Lex.run(String.to_list(Plain.print(pairs)), Lex.Lex{Lex.Idle{}, [],
               Lex.TOpenObj{} <> acc})), Lex.Lex{Lex.Idle{}, [], List.reverse.go(&2, Lex.Tok, List.append(&2, Lex.Tok,
-              M3.tj(pairs, V.WObj{}), [Lex.TCloseObj{}]), Lex.TOpenObj{} <> acc)}, M6.run_app(Print.print(pairs), "}",
+              M3.tj(pairs, V.WObj{}), [Lex.TCloseObj{}]), Lex.TOpenObj{} <> acc)}, M6.run_app(Plain.print(pairs), "}",
               Lex.Lex{Lex.Idle{}, [], Lex.TOpenObj{} <> acc}), Equal.trans(Lex.Lex, Lex.run(String.to_list("}"),
-              Lex.run(String.to_list(Print.print(pairs)), Lex.Lex{Lex.Idle{}, [], Lex.TOpenObj{} <> acc})),
+              Lex.run(String.to_list(Plain.print(pairs)), Lex.Lex{Lex.Idle{}, [], Lex.TOpenObj{} <> acc})),
               Lex.Lex{Lex.Idle{}, [], Lex.TCloseObj{} <> List.reverse.go(&2, Lex.Tok, M3.tj(pairs, V.WObj{}),
               Lex.TOpenObj{} <> acc)}, Lex.Lex{Lex.Idle{}, [], List.reverse.go(&2, Lex.Tok, List.append(&2, Lex.Tok,
               M3.tj(pairs, V.WObj{}), [Lex.TCloseObj{}]), Lex.TOpenObj{} <> acc)}, lexp(pairs, V.WObj{}, h,

@@ -18,6 +18,7 @@ import ./lemmas/LexerPunctuation.bend as M6
 import ./lemmas/LexingPrintedText.bend as M7
 import ./lemmas/OwnedParse.bend as M8
 import ./lemmas/ParserReadsTokens.bend as M9
+import ./lemmas/PlainPrint.bend as Plain
 import ./lemmas/PrintFix.bend as M10
 import ./lemmas/PrintedStringsParse.bend as M11
 import ./lemmas/StringPieceLexing.bend as M12
@@ -67,7 +68,10 @@ def obj_lex(ps, val, h_ok, h_sc, h_wf):
     Equal.trans(Lex.Lex, Lex.run(String.to_list(text), in), Lex.run(String.to_list(rest), at), end,
       M12.spell_in(ps, h_ok, ":" ++ rest, open),
       Equal.trans(Lex.Lex, Lex.run(String.to_list(rest), at), Lex.run(String.to_list("}"), M6.pend(val, member)), end,
-        M13.seq(Ezjson.print(val), "}", at, M6.pend(val, member), M7.lexp(val, V.WVal{}, h_wf, member)),
+        M13.seq(Ezjson.print(val), "}", at, M6.pend(val, member), Equal.trans(Lex.Lex,
+          Lex.run(String.to_list(Ezjson.print(val)), at), Lex.run(String.to_list(Plain.print(val)), at), M6.pend(val,
+            member), Equal.cong(String, Lex.Lex, zz => Lex.run(String.to_list(zz), at), Ezjson.print(val),
+              Plain.print(val), Plain.print_plain(val)), M7.lexp(val, V.WVal{}, h_wf, member))),
         Equal.trans(Lex.Lex, Lex.run(String.to_list("}"), M6.pend(val, member)), done, end,
           M6.close(val, '}', Lex.TCloseObj{}, {==}, member),
           Equal.trans(Lex.Lex, done, shut(toks, fixed), end,

@@ -43,6 +43,21 @@ def span.str(src: String, +nn: U32, zero: Bool) -> String:
     case SCon{h, t} False{}:
       SCon{h, span.str(t, U32.sub(nn, 1), U32.is_zero(U32.sub(nn, 1)))}
 
+# the first `nn` chars of `src`, reversed onto `out`
+def span.onto(src: String, +nn: U32, zero: Bool, out: String) -> String:
+  match src zero:
+    case s True{}:
+      out
+    case SNil{} False{}:
+      out
+    case SCon{h, t} False{}:
+      span.onto(t, U32.sub(nn, 1), U32.is_zero(U32.sub(nn, 1)), SCon{h, out})
+
+# the first `nn` chars of `src` as their own string: span.str, with a tail
+# call for each char, so the length of a span is not bounded by the stack
+def span.text(src: String, +nn: U32) -> String:
+  String.reverse.go(span.onto(src, nn, U32.is_zero(nn), ""), "")
+
 # whether the first `nn` chars of `src` equal `key`, stopping at the first miss.
 # A count past the end of `src` covers what there is, as span.str reads it
 def span.eq.go(src: String, same: Bool, zero: Bool, key: String, +nn: U32) -> Bool:
@@ -76,27 +91,29 @@ def reverse(cells: Json, acc: Json) -> Json:
     case _:
       acc
 
-def arr.go(items: List<&2, Json>) -> Json:
+# a list's elements as array cells, reversed onto `acc`
+def arr.go(items: List<&2, Json>, acc: Json) -> Json:
   match items:
     case Nil{}:
-      JNil{}
+      acc
     case Con{h, t}:
-      JCons{h, arr.go(t)}
+      arr.go(t, JCons{h, acc})
 
 # an array from a list
 def arr(items: List<&2, Json>) -> Json:
-  JArr{arr.go(items)}
+  JArr{reverse(arr.go(items, JNil{}), JNil{})}
 
-def obj.go(pairs: List<&1, String & Json>) -> Json:
+# a list's pairs as object cells, reversed onto `acc`
+def obj.go(pairs: List<&1, String & Json>, acc: Json) -> Json:
   match pairs:
     case Nil{}:
-      JNil{}
+      acc
     case Con{(k, v), t}:
-      JPair{k, v, obj.go(t)}
+      obj.go(t, JPair{k, v, acc})
 
 # an object from pairs
 def obj(pairs: List<&1, String & Json>) -> Json:
-  JObj{obj.go(pairs)}
+  JObj{reverse(obj.go(pairs, JNil{}), JNil{})}
 
 # null
 def null() -> Json:
@@ -273,16 +290,16 @@ def num.ok.done(st: Num) -> Bool:
     case other:
       False{}
 
-def num.ok.go(cs: List<&2, Char>, st: Num) -> Bool:
-  match cs:
-    case Nil{}:
+def num.ok.go(txt: String, st: Num) -> Bool:
+  match txt:
+    case SNil{}:
       num.ok.done(st)
-    case Con{c, t}:
+    case SCon{c, t}:
       num.ok.go(t, num.ok.step(st, Char.to_u32(c)))
 
 # whether text is a JSON number
 def num.ok(txt: String) -> Bool:
-  num.ok.go(String.to_list(txt), NStart{})
+  num.ok.go(txt, NStart{})
 
 # a JSON number from its text, or null when that text is not one
 def num(+raw: String) -> Json:
@@ -409,41 +426,41 @@ def has(val: Json, key: String) -> Bool:
     case _:
       False{}
 
-# how many cells a chain of array or object cells holds
-def len.go(cells: Json) -> Nat:
+# how many cells a chain of array or object cells holds, and `acc` more
+def len.go(cells: Json, acc: Nat) -> Nat:
   match cells:
     case JCons{_, tl}:
-      1n+len.go(tl)
+      len.go(tl, 1n+acc)
     case JPair{_, _, rr}:
-      1n+len.go(rr)
+      len.go(rr, 1n+acc)
     case JBind{_, _, _, rr}:
-      1n+len.go(rr)
+      len.go(rr, 1n+acc)
     case _:
-      0n
+      acc
 
 # how many elements an array, or members an object, has; 0 for anything else
 def len(val: Json) -> U32:
   match val:
     case JArr{items}:
-      U32.from_nat(len.go(items))
+      U32.from_nat(len.go(items, 0n))
     case JObj{pairs}:
-      U32.from_nat(len.go(pairs))
+      U32.from_nat(len.go(pairs, 0n))
     case _:
       0
 
-# the elements of a chain of array cells, in order
-def items.go(cells: Json) -> List<&2, Json>:
+# the elements of a chain of array cells, reversed onto `acc`
+def items.go(cells: Json, acc: List<&2, Json>) -> List<&2, Json>:
   match cells:
     case JCons{hd, tl}:
-      hd <> items.go(tl)
+      items.go(tl, hd <> acc)
     case _:
-      []
+      acc
 
 # an array's elements, in order; [] for anything else
 def items(val: Json) -> List<&2, Json>:
   match val:
     case JArr{cells}:
-      items.go(cells)
+      List.reverse(&2, Json, items.go(cells, []))
     case _:
       []
 
@@ -469,7 +486,7 @@ def as_str(val: Json) -> Maybe<&2, String>:
     case JStr{s}:
       Some{s}
     case JSpan{src, +n}:
-      Some{span.str(src, n, U32.is_zero(n))}
+      Some{span.text(src, n)}
     case other:
       None{}
 

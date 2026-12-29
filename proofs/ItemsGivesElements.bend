@@ -9,23 +9,35 @@ import ../laws/LenCountsItems.bend as L2
 import ../laws/defs/ArrayAccess.bend as D1
 import ./lemmas/ArrayLength.bend as M1
 import ./lemmas/LexemeOrder.bend as M2
+import ./lemmas/PlainCells.bend as M4
 import ./lemmas/WordArithmetic.bend as M3
 
-# items.go reads back the cells arr.go builds
+# the plain items read back the plain cells
 law items_go_arr:
   for xs: List<&2, V.Json>
-  {V.items.go(V.arr.go(xs)) == xs : List<&2, V.Json>}
+  {M4.cells_items(M4.arr_cells(xs)) == xs : List<&2, V.Json>}
 
 def items_go_arr(xs):
   match xs:
     case Nil{}:
       {==}
     case hd <> tl:
-      %items_go_arr(tl) : {hd <> V.items.go(V.arr.go(tl)) == hd <> _ : List<&2, V.Json>}
+      %items_go_arr(tl) : {hd <> M4.cells_items(M4.arr_cells(tl)) == hd <> _ : List<&2, V.Json>}
       {==}
 
+# an array's items are what built it
+law items_arr_plain:
+  for +xs: List<&2, V.Json>
+  {Ezjson.items(Ezjson.arr(xs)) == xs : List<&2, V.Json>}
+
+def items_arr_plain(xs):
+  ea = Equal.sym(V.Json, V.arr(xs), V.JArr{M4.arr_cells(xs)}, M4.arr_plain(xs))
+  %ea : {Ezjson.items(_) == xs : List<&2, V.Json>}
+  Equal.trans(List<&2, V.Json>, V.items(V.JArr{M4.arr_cells(xs)}), M4.cells_items(M4.arr_cells(xs)), xs,
+    M4.items_plain(M4.arr_cells(xs)), items_go_arr(xs))
+
 def Laws.items_arr(xs):
-  items_go_arr(xs)
+  items_arr_plain(xs)
 
 # a stop whose early answer is False is True only through its rest
 law stop_rest:
@@ -41,47 +53,61 @@ def stop_rest(cc, _rr, h_st):
     case False{}:
       h_st
 
-# arr.go rebuilds a well-formed chain of array cells from its items
+# the plain cells of its items are a well-formed chain of array cells from its items
 law arr_items_go:
   for +cells: V.Json
   for +h_wf: {V.wf.go(cells, V.WArr{}) == True{} : Bool}
-  {V.arr.go(V.items.go(cells)) == cells : V.Json}
+  {M4.arr_cells(M4.cells_items(cells)) == cells : V.Json}
 
 def arr_items_go(cells, h_wf):
   match cells:
     case V.JNull{}:
-      Empty.absurd({V.arr.go(V.items.go(V.JNull{})) == V.JNull{} : V.Json},
+      Empty.absurd({M4.arr_cells(M4.cells_items(V.JNull{})) == V.JNull{} : V.Json},
         M2.false_true(h_wf))
     case V.JBool{b0}:
-      Empty.absurd({V.arr.go(V.items.go(V.JBool{b0})) == V.JBool{b0} : V.Json},
+      Empty.absurd({M4.arr_cells(M4.cells_items(V.JBool{b0})) == V.JBool{b0} : V.Json},
         M2.false_true(h_wf))
     case V.JNum{r0}:
-      Empty.absurd({V.arr.go(V.items.go(V.JNum{r0})) == V.JNum{r0} : V.Json},
+      Empty.absurd({M4.arr_cells(M4.cells_items(V.JNum{r0})) == V.JNum{r0} : V.Json},
         M2.false_true(h_wf))
     case V.JStr{s0}:
-      Empty.absurd({V.arr.go(V.items.go(V.JStr{s0})) == V.JStr{s0} : V.Json},
+      Empty.absurd({M4.arr_cells(M4.cells_items(V.JStr{s0})) == V.JStr{s0} : V.Json},
         M2.false_true(h_wf))
     case V.JArr{c0}:
-      Empty.absurd({V.arr.go(V.items.go(V.JArr{c0})) == V.JArr{c0} : V.Json},
+      Empty.absurd({M4.arr_cells(M4.cells_items(V.JArr{c0})) == V.JArr{c0} : V.Json},
         M2.false_true(h_wf))
     case V.JObj{p0}:
-      Empty.absurd({V.arr.go(V.items.go(V.JObj{p0})) == V.JObj{p0} : V.Json},
+      Empty.absurd({M4.arr_cells(M4.cells_items(V.JObj{p0})) == V.JObj{p0} : V.Json},
         M2.false_true(h_wf))
     case V.JNil{}:
       {==}
     case V.JCons{hd, tl}:
       rest = stop_rest(Bool.not(V.wf.go(hd, V.WVal{})), V.wf.go(tl, V.WArr{}), h_wf)
-      Equal.cong(V.Json, V.Json, xx => V.JCons{hd, xx}, V.arr.go(V.items.go(tl)), tl,
+      Equal.cong(V.Json, V.Json, xx => V.JCons{hd, xx}, M4.arr_cells(M4.cells_items(tl)), tl,
         arr_items_go(tl, rest))
     case V.JPair{k0, v0, r0}:
-      Empty.absurd({V.arr.go(V.items.go(V.JPair{k0, v0, r0})) == V.JPair{k0, v0, r0} : V.Json},
+      Empty.absurd({M4.arr_cells(M4.cells_items(V.JPair{k0, v0, r0})) == V.JPair{k0, v0, r0} : V.Json},
         M2.false_true(h_wf))
     case V.JSpan{s0, n0}:
-      Empty.absurd({V.arr.go(V.items.go(V.JSpan{s0, n0})) == V.JSpan{s0, n0} : V.Json},
+      Empty.absurd({M4.arr_cells(M4.cells_items(V.JSpan{s0, n0})) == V.JSpan{s0, n0} : V.Json},
         M2.false_true(h_wf))
     case V.JBind{s0, n0, v0, r0}:
-      Empty.absurd({V.arr.go(V.items.go(V.JBind{s0, n0, v0, r0})) == V.JBind{s0, n0, v0, r0} : V.Json},
+      Empty.absurd({M4.arr_cells(M4.cells_items(V.JBind{s0, n0, v0, r0})) == V.JBind{s0, n0, v0, r0} : V.Json},
         M2.false_true(h_wf))
+
+# an array rebuilt from its items
+law items_back_arr:
+  for +cells: V.Json
+  for h_wf: {V.wf.go(cells, V.WArr{}) == True{} : Bool}
+  {Ezjson.arr(Ezjson.items(V.JArr{cells})) == V.JArr{cells} : V.Json}
+
+def items_back_arr(cells, h_wf):
+  ei = Equal.sym(List<&2, V.Json>, V.items(V.JArr{cells}), M4.cells_items(cells), M4.items_plain(cells))
+  %ei : {Ezjson.arr(_) == V.JArr{cells} : V.Json}
+  Equal.trans(V.Json, V.arr(M4.cells_items(cells)), V.JArr{M4.arr_cells(M4.cells_items(cells))}, V.JArr{cells},
+    M4.arr_plain(M4.cells_items(cells)),
+    Equal.cong(V.Json, V.Json, xx => V.JArr{xx}, M4.arr_cells(M4.cells_items(cells)), cells, arr_items_go(cells,
+      h_wf)))
 
 def Laws.items_back(val, h_wf, h_arr):
   match val:
@@ -98,8 +124,7 @@ def Laws.items_back(val, h_wf, h_arr):
       Empty.absurd({Ezjson.arr(Ezjson.items(V.JStr{s0})) == V.JStr{s0} : V.Json},
         M2.false_true(h_arr))
     case V.JArr{cells}:
-      Equal.cong(V.Json, V.Json, xx => V.JArr{xx}, V.arr.go(V.items.go(cells)), cells,
-        arr_items_go(cells, h_wf))
+      items_back_arr(cells, h_wf)
     case V.JObj{p0}:
       Empty.absurd({Ezjson.arr(Ezjson.items(V.JObj{p0})) == V.JObj{p0} : V.Json},
         M2.false_true(h_arr))

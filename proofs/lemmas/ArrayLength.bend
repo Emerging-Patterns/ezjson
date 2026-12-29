@@ -3,6 +3,8 @@ import Base
 import ../../src/value.bend as V
 import ../../laws/LenCountsItems.bend as L1
 import ../../laws/defs/GrammarDerivations.bend as D1
+import ../../main.bend as Ezjson
+import ./PlainCells.bend as M1
 
 # Unit for True, Empty for False: tells them apart
 def true_ty(bb: Bool) -> Type:
@@ -21,22 +23,33 @@ def true_false(e):
   %e : true_ty(_)
   Unit{}
 
-# len.go counts the cells arr.go builds
+# an array has as many cells as elements built it
 law len_arr_go:
   for xs: List<&2, V.Json>
-  {V.len.go(V.arr.go(xs)) == List.length(&2, V.Json, xs) : Nat}
+  {M1.cells_len(M1.arr_cells(xs)) == List.length(&2, V.Json, xs) : Nat}
 
 def len_arr_go(xs):
   match xs:
     case Nil{}:
       {==}
     case hd <> tl:
-      %len_arr_go(tl) : {1n+V.len.go(V.arr.go(tl)) == 1n+_ : Nat}
+      %len_arr_go(tl) : {1n+M1.cells_len(M1.arr_cells(tl)) == 1n+_ : Nat}
       {==}
 
+# the length of an array built from a list
+law len_arr_plain:
+  for +xs: List<&2, V.Json>
+  {Ezjson.len(Ezjson.arr(xs)) == U32.from_nat(List.length(&2, V.Json, xs)) : U32}
+
+def len_arr_plain(xs):
+  ea = Equal.sym(V.Json, V.arr(xs), V.JArr{M1.arr_cells(xs)}, M1.arr_plain(xs))
+  %ea : {Ezjson.len(_) == U32.from_nat(List.length(&2, V.Json, xs)) : U32}
+  Equal.cong(Nat, U32, zz => U32.from_nat(zz), V.len.go(M1.arr_cells(xs), 0n), List.length(&2, V.Json, xs),
+    Equal.trans(Nat, V.len.go(M1.arr_cells(xs), 0n), M1.cells_len(M1.arr_cells(xs)), List.length(&2, V.Json, xs),
+      M1.len_plain(M1.arr_cells(xs)), len_arr_go(xs)))
+
 def L1.len_arr(xs):
-  %len_arr_go(xs) : {U32.from_nat(V.len.go(V.arr.go(xs))) == U32.from_nat(_) : U32}
-  {==}
+  len_arr_plain(xs)
 
 # WP-P1: the parser on a value's tokens
 

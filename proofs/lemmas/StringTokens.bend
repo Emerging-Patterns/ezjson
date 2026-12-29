@@ -7,6 +7,7 @@ import ../../laws/defs/CursorAndNumberRules.bend as D1
 import ./ArrayLength.bend as M1
 import ./CharacterClasses.bend as M2
 import ./LexemeOrder.bend as M3
+import ./PlainPrint.bend as M4
 
 # a string character that is none of `"`, `\` and the controls stays itself
 law str_other:
@@ -105,9 +106,10 @@ def one_tok(tok, txt, eh):
       Equal.cong(String, Maybe<&2, String>, xx => Some{xx}, yy, txt,
         Equal.cong(Lex.Tok, String, xx => tstr_of(xx), Lex.TStr{yy}, Lex.TStr{txt}, eh))
     case Lex.TStrS{+src, +nn}:
-      Equal.cong(String, Maybe<&2, String>, xx => Some{xx}, V.span.str(src, nn, U32.is_zero(nn)), txt,
-        Equal.cong(Lex.Tok, String, xx => tstr_of(xx), Lex.TStr{V.span.str(src, nn, U32.is_zero(nn))}, Lex.TStr{txt},
-          eh))
+      +own = {V.span.str(src, nn, U32.is_zero(nn)) : String}
+      Equal.cong(String, Maybe<&2, String>, xx => Some{xx}, V.span.text(src, nn), txt,
+        Equal.trans(String, V.span.text(src, nn), own, txt, M4.span_text(src, nn),
+          Equal.cong(Lex.Tok, String, xx => tstr_of(xx), Lex.TStr{own}, Lex.TStr{txt}, eh)))
     case Lex.TOpenArr{}:
       Empty.absurd({D1.str_of(Parse.finish(Parse.run([Lex.TOpenArr{}], Parse.P{False{}, None{}, Nil{}}))) ==
         Some{txt} : Maybe<&2, String>}, M3.false_true(Equal.cong(Lex.Tok, Bool, xx => is_tstr(xx), Lex.TOpenArr{},

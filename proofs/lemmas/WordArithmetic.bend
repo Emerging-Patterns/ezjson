@@ -7,6 +7,7 @@ import ../../laws/defs/ArrayAccess.bend as D1
 import ../../laws/defs/CursorAndNumberRules.bend as D2
 import ./ArrayLength.bend as M1
 import ./WellFormedCells.bend as M2
+import ./PlainCells.bend as M3
 
 # one bit of adc_zero_carry, the rest given
 law adc_zero_carry.at:
@@ -108,8 +109,8 @@ law at_step:
   for +idx: U32
   for bz: Bool
   for ez: {U32.is_zero(idx) == bz : Bool}
-  for ih: {V.at.go(V.arr.go(tl), U32.sub(idx, 1)) == D1.nth(tl, U32.to_nat(U32.sub(idx, 1))) : V.Json}
-  {Lazy.stop(V.Json, bz, hd, _u => V.at.go(V.arr.go(tl), U32.sub(idx, 1)))
+  for ih: {V.at.go(M3.arr_cells(tl), U32.sub(idx, 1)) == D1.nth(tl, U32.to_nat(U32.sub(idx, 1))) : V.Json}
+  {Lazy.stop(V.Json, bz, hd, _u => V.at.go(M3.arr_cells(tl), U32.sub(idx, 1)))
     == D1.nth(hd <> tl, U32.to_nat(idx)) : V.Json}
 
 def at_step(hd, tl, idx, bz, ez, ih):
@@ -120,14 +121,14 @@ def at_step(hd, tl, idx, bz, ez, ih):
       {==}
     case False{}:
       en = Equal.sym(Nat, U32.to_nat(idx), 1n+U32.to_nat(U32.sub(idx, 1)), u32_dec(idx, ez))
-      %en : {V.at.go(V.arr.go(tl), U32.sub(idx, 1)) == D1.nth(hd <> tl, _) : V.Json}
+      %en : {V.at.go(M3.arr_cells(tl), U32.sub(idx, 1)) == D1.nth(hd <> tl, _) : V.Json}
       ih
 
-# at.go over the cells arr.go builds is nth at the index
+# at.go over the cells of a list is nth at the index
 law at_go_nth:
   for +xs: List<&2, V.Json>
   for +idx: U32
-  {V.at.go(V.arr.go(xs), idx) == D1.nth(xs, U32.to_nat(idx)) : V.Json}
+  {V.at.go(M3.arr_cells(xs), idx) == D1.nth(xs, U32.to_nat(idx)) : V.Json}
 
 def at_go_nth(xs, idx):
   match xs:
@@ -137,6 +138,8 @@ def at_go_nth(xs, idx):
       at_step(hd, tl, idx, U32.is_zero(idx), {==}, at_go_nth(tl, U32.sub(idx, 1)))
 
 def L1.at_arr(xs, idx):
+  ea = Equal.sym(V.Json, V.arr(xs), V.JArr{M3.arr_cells(xs)}, M3.arr_plain(xs))
+  %ea : {V.at(_, idx) == D1.nth(xs, U32.to_nat(idx)) : V.Json}
   at_go_nth(xs, idx)
 
 # span.str of no characters, whatever the count

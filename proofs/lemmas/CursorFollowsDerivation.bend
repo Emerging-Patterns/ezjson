@@ -1586,11 +1586,11 @@ def kind_eq(ww, nn, num, h_tk):
   %e3 : {Pull.word.kind.go(num, String.eq(ww, "null"), String.eq(ww, "true"), _) == wk(ww, num) : Pull.Atom}
   {==}
 
-# the number scan over a string's characters
+# the number scan as a fold over a string
 law nok_fold:
   for +ws: String
   for +num: V.Num
-  {V.num.ok.go(String.to_list(ws), num) == V.num.ok.done(nfold(ws, num)) : Bool}
+  {V.num.ok.go(ws, num) == V.num.ok.done(nfold(ws, num)) : Bool}
 
 def nok_fold(ws, num):
   match ws:

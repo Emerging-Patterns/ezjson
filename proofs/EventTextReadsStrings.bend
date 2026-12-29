@@ -6,17 +6,19 @@ import ../src/pull.bend as Pull
 import ../laws/EventTextReadsStrings.bend as Laws
 import ../laws/defs/CursorAndNumberRules.bend as D1
 import ./lemmas/ArrayLength.bend as M1
+import ./lemmas/PlainPrint.bend as M3
 import ./lemmas/WordArithmetic.bend as M2
 
 # Some of a span's characters is Some of the first nn characters of its source
 law some_span:
   for +src: String
   for +nn: U32
-  {Some{V.span.str(src, nn, U32.is_zero(nn))} == Some{D1.take(src, U32.to_nat(nn))} : Maybe<&2, String>}
+  {Some{V.span.text(src, nn)} == Some{D1.take(src, U32.to_nat(nn))} : Maybe<&2, String>}
 
 def some_span(src, nn):
-  Equal.cong(String, Maybe<&2, String>, xx => Some{xx}, V.span.str(src, nn, U32.is_zero(nn)),
-    D1.take(src, U32.to_nat(nn)), M2.span_take(src, nn))
+  Equal.cong(String, Maybe<&2, String>, xx => Some{xx}, V.span.text(src, nn), D1.take(src, U32.to_nat(nn)),
+    Equal.trans(String, V.span.text(src, nn), V.span.str(src, nn, U32.is_zero(nn)), D1.take(src, U32.to_nat(nn)),
+      M3.span_text(src, nn), M2.span_take(src, nn)))
 
 def Laws.text_str(_body):
   {==}

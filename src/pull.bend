@@ -1553,10 +1553,10 @@ def text(ev: Ev) -> Maybe<&2, String>:
     case EKey{body}:
       Some{body}
     case EStrS{src, +nn}:
-      Some{V.span.str(src, nn, U32.is_zero(nn))}
+      Some{V.span.text(src, nn)}
     case EKeyS{src, +nn}:
-      Some{V.span.str(src, nn, U32.is_zero(nn))}
+      Some{V.span.text(src, nn)}
     case ENum{src, +nn}:
-      Some{V.span.str(src, nn, U32.is_zero(nn))}
+      Some{V.span.text(src, nn)}
     case other:
       None{}

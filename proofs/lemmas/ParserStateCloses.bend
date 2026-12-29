@@ -731,7 +731,7 @@ def sg_inv(aa, bb, cc, src, nn, bad, root, stk, h):
             case True{}:
               put_inv(stk, root, V.JBool{False{}}, bad, {==}, h)
             case False{}:
-              +raw = V.span.str(src, nn, U32.is_zero(nn))
+              +raw = V.span.text(src, nn)
               sk_inv(V.num.ok(raw), raw, bad, root, stk, {==}, h)
 
 # one token keeps the state well-formed

@@ -12,14 +12,14 @@ import ./WellFormedCells.bend as M4
 # exp's last digits: *DIGIT, then the end
 law st_expd:
   for +cs: List<&2, Char>
-  {V.num.ok.go(cs, V.NExpD{}) == D1.digits_end(cs) : Bool}
+  {M3.nok_cs(cs, V.NExpD{}) == D1.digits_end(cs) : Bool}
 
 # one digit test of an exponent, the rest given
 law expd_at:
   for +tl: List<&2, Char>
   for bd: Bool
-  for ih: {V.num.ok.go(tl, V.NExpD{}) == D1.digits_end(tl) : Bool}
-  {V.num.ok.go(tl, V.num.ok.step.expd.go(bd)) == D1.when(bd, D1.digits_end(tl), False{}) : Bool}
+  for ih: {M3.nok_cs(tl, V.NExpD{}) == D1.digits_end(tl) : Bool}
+  {M3.nok_cs(tl, V.num.ok.step.expd.go(bd)) == D1.when(bd, D1.digits_end(tl), False{}) : Bool}
 
 def expd_at(tl, bd, ih):
   match bd:
@@ -38,7 +38,7 @@ def st_expd(cs):
 # exp after its sign: 1*DIGIT, then the end
 law st_expn:
   for +cs: List<&2, Char>
-  {V.num.ok.go(cs, V.NExpN{}) == D1.digits1_end(cs) : Bool}
+  {M3.nok_cs(cs, V.NExpN{}) == D1.digits1_end(cs) : Bool}
 
 def st_expn(cs):
   match cs:
@@ -52,7 +52,7 @@ law exp_minus_at:
   for +ch: Char
   for +tl: List<&2, Char>
   for bm: Bool
-  {V.num.ok.go(tl, V.num.ok.step.exps.minus.go(Char.to_u32(ch), bm))
+  {M3.nok_cs(tl, V.num.ok.step.exps.minus.go(Char.to_u32(ch), bm))
     == D1.when(bm, D1.digits1_end(tl), D1.when(D2.digit(ch), D1.digits_end(tl), False{})) : Bool}
 
 def exp_minus_at(ch, tl, bm):
@@ -67,7 +67,7 @@ law exp_at:
   for +ch: Char
   for +tl: List<&2, Char>
   for bp: Bool
-  {V.num.ok.go(tl, V.num.ok.step.exps.go(Char.to_u32(ch), bp))
+  {M3.nok_cs(tl, V.num.ok.step.exps.go(Char.to_u32(ch), bp))
     == D1.when(bp, D1.digits1_end(tl),
       D1.when(D1.is_cp(ch, 45), D1.digits1_end(tl),
         D1.when(D2.digit(ch), D1.digits_end(tl), False{}))) : Bool}
@@ -82,7 +82,7 @@ def exp_at(ch, tl, bp):
 # exp after its e
 law st_exp:
   for +cs: List<&2, Char>
-  {V.num.ok.go(cs, V.NExp{}) == D1.exp_body(cs) : Bool}
+  {M3.nok_cs(cs, V.NExp{}) == D1.exp_body(cs) : Bool}
 
 def st_exp(cs):
   match cs:
@@ -95,7 +95,7 @@ def st_exp(cs):
 law mark_at:
   for +tl: List<&2, Char>
   for be: Bool
-  {V.num.ok.go(tl, V.num.ok.step.mark.go(be)) == D1.when(be, D1.exp_body(tl), False{}) : Bool}
+  {M3.nok_cs(tl, V.num.ok.step.mark.go(be)) == D1.when(be, D1.exp_body(tl), False{}) : Bool}
 
 def mark_at(tl, be):
   match be:
@@ -107,15 +107,15 @@ def mark_at(tl, be):
 # frac's digits after the first, then [ exp ], then the end
 law st_frac:
   for +cs: List<&2, Char>
-  {V.num.ok.go(cs, V.NFrac{}) == D1.digits_exp_end(cs) : Bool}
+  {M3.nok_cs(cs, V.NFrac{}) == D1.digits_exp_end(cs) : Bool}
 
 # one character of frac's digits, the rest given
 law frac_at:
   for +ch: Char
   for +tl: List<&2, Char>
   for bd: Bool
-  for ih: {V.num.ok.go(tl, V.NFrac{}) == D1.digits_exp_end(tl) : Bool}
-  {V.num.ok.go(tl, V.num.ok.step.frac.go(Char.to_u32(ch), True{}, bd))
+  for ih: {M3.nok_cs(tl, V.NFrac{}) == D1.digits_exp_end(tl) : Bool}
+  {M3.nok_cs(tl, V.num.ok.step.frac.go(Char.to_u32(ch), True{}, bd))
     == D1.when(bd, D1.digits_exp_end(tl), D1.when(D1.is_e(ch), D1.exp_body(tl), False{})) : Bool}
 
 def frac_at(ch, tl, bd, ih):
@@ -135,14 +135,14 @@ def st_frac(cs):
 # frac after its decimal point
 law st_dot:
   for +cs: List<&2, Char>
-  {V.num.ok.go(cs, V.NDot{}) == D1.frac_body(cs) : Bool}
+  {M3.nok_cs(cs, V.NDot{}) == D1.frac_body(cs) : Bool}
 
 # the first digit of frac
 law dot_at:
   for +ch: Char
   for +tl: List<&2, Char>
   for bd: Bool
-  {V.num.ok.go(tl, V.num.ok.step.frac.go(Char.to_u32(ch), False{}, bd))
+  {M3.nok_cs(tl, V.num.ok.step.frac.go(Char.to_u32(ch), False{}, bd))
     == D1.when(bd, D1.digits_exp_end(tl), False{}) : Bool}
 
 def dot_at(_ch, tl, bd):
@@ -164,7 +164,7 @@ law other_at:
   for +ch: Char
   for +tl: List<&2, Char>
   for bdot: Bool
-  {V.num.ok.go(tl, V.num.ok.step.body.other.go(Char.to_u32(ch), bdot))
+  {M3.nok_cs(tl, V.num.ok.step.body.other.go(Char.to_u32(ch), bdot))
     == D1.when(bdot, D1.frac_body(tl), D1.when(D1.is_e(ch), D1.exp_body(tl), False{})) : Bool}
 
 def other_at(ch, tl, bdot):
@@ -177,14 +177,14 @@ def other_at(ch, tl, bdot):
 # after an int of 0
 law st_zero:
   for +cs: List<&2, Char>
-  {V.num.ok.go(cs, V.NZero{}) == D1.zero_rest(cs) : Bool}
+  {M3.nok_cs(cs, V.NZero{}) == D1.zero_rest(cs) : Bool}
 
 # one character after 0: a digit is not a number
 law zero_at:
   for +ch: Char
   for +tl: List<&2, Char>
   for bd: Bool
-  {V.num.ok.go(tl, V.num.ok.step.body.go(Char.to_u32(ch), False{}, bd))
+  {M3.nok_cs(tl, V.num.ok.step.body.go(Char.to_u32(ch), False{}, bd))
     == D1.when(bd, False{},
       D1.when(D1.is_cp(ch, 46), D1.frac_body(tl), D1.when(D1.is_e(ch), D1.exp_body(tl), False{}))) : Bool}
 
@@ -205,15 +205,15 @@ def st_zero(cs):
 # after digit1-9 and any digits
 law st_dig:
   for +cs: List<&2, Char>
-  {V.num.ok.go(cs, V.NDig{}) == D1.digits_rest(cs) : Bool}
+  {M3.nok_cs(cs, V.NDig{}) == D1.digits_rest(cs) : Bool}
 
 # one character after int's digits, the rest given
 law dig_at:
   for +ch: Char
   for +tl: List<&2, Char>
   for bd: Bool
-  for ih: {V.num.ok.go(tl, V.NDig{}) == D1.digits_rest(tl) : Bool}
-  {V.num.ok.go(tl, V.num.ok.step.body.go(Char.to_u32(ch), True{}, bd))
+  for ih: {M3.nok_cs(tl, V.NDig{}) == D1.digits_rest(tl) : Bool}
+  {M3.nok_cs(tl, V.num.ok.step.body.go(Char.to_u32(ch), True{}, bd))
     == D1.when(bd, D1.digits_rest(tl),
       D1.when(D1.is_cp(ch, 46), D1.frac_body(tl), D1.when(D1.is_e(ch), D1.exp_body(tl), False{}))) : Bool}
 
@@ -235,7 +235,7 @@ def st_dig(cs):
 law lead_at:
   for +tl: List<&2, Char>
   for bl: Bool
-  {V.num.ok.go(tl, V.num.ok.step.lead(bl)) == D1.when(bl, D1.digits_rest(tl), False{}) : Bool}
+  {M3.nok_cs(tl, V.num.ok.step.lead(bl)) == D1.when(bl, D1.digits_rest(tl), False{}) : Bool}
 
 def lead_at(tl, bl):
   match bl:
@@ -249,7 +249,7 @@ law int_at:
   for +ch: Char
   for +tl: List<&2, Char>
   for bz: Bool
-  {V.num.ok.go(tl, V.num.ok.step.int.go(Char.to_u32(ch), bz))
+  {M3.nok_cs(tl, V.num.ok.step.int.go(Char.to_u32(ch), bz))
     == D1.when(bz, D1.zero_rest(tl), D1.when(D1.digit19(ch), D1.digits_rest(tl), False{})) : Bool}
 
 def int_at(ch, tl, bz):
@@ -262,7 +262,7 @@ def int_at(ch, tl, bz):
 # int [ frac ] [ exp ]
 law st_int:
   for +cs: List<&2, Char>
-  {V.num.ok.go(cs, V.NInt{}) == D1.int_end(cs) : Bool}
+  {M3.nok_cs(cs, V.NInt{}) == D1.int_end(cs) : Bool}
 
 def st_int(cs):
   match cs:
@@ -276,7 +276,7 @@ law start_at:
   for +ch: Char
   for +tl: List<&2, Char>
   for bm: Bool
-  {V.num.ok.go(tl, V.num.ok.step.start.go(Char.to_u32(ch), bm))
+  {M3.nok_cs(tl, V.num.ok.step.start.go(Char.to_u32(ch), bm))
     == D1.when(bm, D1.int_end(tl), D1.int_end(ch <> tl)) : Bool}
 
 def start_at(ch, tl, bm):
@@ -289,7 +289,7 @@ def start_at(ch, tl, bm):
 # the whole number
 law st_start:
   for +cs: List<&2, Char>
-  {V.num.ok.go(cs, V.NStart{}) == D1.number(cs) : Bool}
+  {M3.nok_cs(cs, V.NStart{}) == D1.number(cs) : Bool}
 
 def st_start(cs):
   match cs:
@@ -299,7 +299,8 @@ def st_start(cs):
       start_at(ch, tl, D1.is_cp(ch, 45))
 
 def L1.num_grammar(txt):
-  st_start(String.to_list(txt))
+  Equal.trans(Bool, V.num.ok(txt), M3.nok_cs(String.to_list(txt), V.NStart{}), D1.number(String.to_list(txt)),
+    M3.nok_str(txt, V.NStart{}), st_start(String.to_list(txt)))
 
 # a code point 48, `0`, is a digit
 law c48.at:

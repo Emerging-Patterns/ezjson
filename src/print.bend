@@ -55,95 +55,124 @@ def escape.char(+ch: Char) -> String:
   +cp = Char.to_u32(ch)
   escape.scalar(cp, ch, scalar(cp))
 
+# --- the walks ---
+#
+# A text is built backwards: each walk puts what it writes, last char first, in
+# front of the text so far, and the whole text is turned around once at the
+# end. So a long string, array or object is a loop, and only nesting uses the
+# stack.
+
 # the chars of a string with quotes, backslashes, and controls escaped
-def escape(cs: List<&2, Char>) -> String:
-  match cs:
-    case Nil{}:
-      ""
-    case Con{c, t}:
-      escape.char(c) ++ escape(t)
+def escape.onto(txt: String, out: String) -> String:
+  match txt:
+    case SNil{}:
+      out
+    case SCon{+c, t}:
+      escape.onto(t, String.reverse.go(escape.char(c), out))
+
+# escape.onto for the first `nn` chars of `src`
+def escape.span(src: String, +nn: U32, zero: Bool, out: String) -> String:
+  match src zero:
+    case s True{}:
+      out
+    case SNil{} False{}:
+      out
+    case SCon{+c, t} False{}:
+      escape.span(t, U32.sub(nn, 1), U32.is_zero(U32.sub(nn, 1)), String.reverse.go(escape.char(c), out))
 
 # a string in quotes, escaped
-def quote(txt: String) -> String:
-  "\"" ++ escape(String.to_list(txt)) ++ "\""
+def quote.onto(txt: String, out: String) -> String:
+  SCon{'"', escape.onto(txt, SCon{'"', out})}
+
+# quote.onto for the first `nn` chars of `src`
+def quote.span(src: String, +nn: U32, out: String) -> String:
+  SCon{'"', escape.span(src, nn, U32.is_zero(nn), SCon{'"', out})}
+
+# a value as compact JSON
+def print.onto(val: V.Json, out: String) -> String:
+  match val:
+    case V.JNull{}:
+      String.reverse.go("null", out)
+    case V.JBool{True{}}:
+      String.reverse.go("true", out)
+    case V.JBool{False{}}:
+      String.reverse.go("false", out)
+    case V.JNum{raw}:
+      String.reverse.go(raw, out)
+    case V.JStr{s}:
+      quote.onto(s, out)
+    case V.JSpan{src, n}:
+      quote.span(src, n, out)
+    case V.JArr{items}:
+      SCon{']', print.onto(items, SCon{'[', out})}
+    case V.JObj{pairs}:
+      SCon{'}', print.onto(pairs, SCon{'{', out})}
+    case V.JNil{}:
+      out
+    case V.JCons{h, V.JNil{}}:
+      print.onto(h, out)
+    case V.JCons{h, t}:
+      print.onto(t, SCon{',', print.onto(h, out)})
+    case V.JPair{k, v, V.JNil{}}:
+      print.onto(v, SCon{':', quote.onto(k, out)})
+    case V.JPair{k, v, r}:
+      print.onto(r, SCon{',', print.onto(v, SCon{':', quote.onto(k, out)})})
+    case V.JBind{src, n, v, V.JNil{}}:
+      print.onto(v, SCon{':', quote.span(src, n, out)})
+    case V.JBind{src, n, v, r}:
+      print.onto(r, SCon{',', print.onto(v, SCon{':', quote.span(src, n, out)})})
 
 # a value as compact JSON
 def print(val: V.Json) -> String:
-  match val:
-    case V.JNull{}:
-      "null"
-    case V.JBool{True{}}:
-      "true"
-    case V.JBool{False{}}:
-      "false"
-    case V.JNum{raw}:
-      raw
-    case V.JStr{s}:
-      quote(s)
-    case V.JSpan{src, +n}:
-      quote(V.span.str(src, n, U32.is_zero(n)))
-    case V.JArr{items}:
-      "[" ++ print(items) ++ "]"
-    case V.JObj{pairs}:
-      "{" ++ print(pairs) ++ "}"
-    case V.JNil{}:
-      ""
-    case V.JCons{h, V.JNil{}}:
-      print(h)
-    case V.JCons{h, t}:
-      print(h) ++ "," ++ print(t)
-    case V.JPair{k, v, V.JNil{}}:
-      quote(k) ++ ":" ++ print(v)
-    case V.JPair{k, v, r}:
-      quote(k) ++ ":" ++ print(v) ++ "," ++ print(r)
-    case V.JBind{src, +n, v, V.JNil{}}:
-      quote(V.span.str(src, n, U32.is_zero(n))) ++ ":" ++ print(v)
-    case V.JBind{src, +n, v, r}:
-      quote(V.span.str(src, n, U32.is_zero(n))) ++ ":" ++ print(v) ++ "," ++ print(r)
+  String.reverse.go(print.onto(val, ""), "")
+
+# a comma, and the newline and `pad` the next element or member starts with
+def pretty.next(pad: String, out: String) -> String:
+  String.reverse.go(pad, SCon{'\n', SCon{',', out}})
 
 # a value as indented JSON. `pad` is the spaces a value's lines start with,
 # after their newline. For a chain of cells, a newline and `pad` start each
 # element or member, and `close` follows the last one, before the bracket
-def pretty.go(val: V.Json, +pad: String, +close: String) -> String:
+def pretty.onto(val: V.Json, +pad: String, +close: String, out: String) -> String:
   match val:
     case V.JNull{}:
-      "null"
+      String.reverse.go("null", out)
     case V.JBool{True{}}:
-      "true"
+      String.reverse.go("true", out)
     case V.JBool{False{}}:
-      "false"
+      String.reverse.go("false", out)
     case V.JNum{raw}:
-      raw
+      String.reverse.go(raw, out)
     case V.JStr{s}:
-      quote(s)
-    case V.JSpan{src, +n}:
-      quote(V.span.str(src, n, U32.is_zero(n)))
+      quote.onto(s, out)
+    case V.JSpan{src, n}:
+      quote.span(src, n, out)
     case V.JArr{V.JNil{}}:
-      "[]"
+      SCon{']', SCon{'[', out}}
     case V.JArr{items}:
       +inner = "  " ++ pad
-      "[\n" ++ inner ++ pretty.go(items, inner, "\n" ++ pad) ++ "]"
+      SCon{']', pretty.onto(items, inner, "\n" ++ pad, String.reverse.go(inner, SCon{'\n', SCon{'[', out}}))}
     case V.JObj{V.JNil{}}:
-      "{}"
+      SCon{'}', SCon{'{', out}}
     case V.JObj{pairs}:
       +inner = "  " ++ pad
-      "{\n" ++ inner ++ pretty.go(pairs, inner, "\n" ++ pad) ++ "}"
+      SCon{'}', pretty.onto(pairs, inner, "\n" ++ pad, String.reverse.go(inner, SCon{'\n', SCon{'{', out}}))}
     case V.JNil{}:
-      ""
+      out
     case V.JCons{h, V.JNil{}}:
-      pretty.go(h, pad, "") ++ close
+      String.reverse.go(close, pretty.onto(h, pad, "", out))
     case V.JCons{h, t}:
-      pretty.go(h, pad, "") ++ ",\n" ++ pad ++ pretty.go(t, pad, close)
+      pretty.onto(t, pad, close, pretty.next(pad, pretty.onto(h, pad, "", out)))
     case V.JPair{k, v, V.JNil{}}:
-      quote(k) ++ ": " ++ pretty.go(v, pad, "") ++ close
+      String.reverse.go(close, pretty.onto(v, pad, "", SCon{' ', SCon{':', quote.onto(k, out)}}))
     case V.JPair{k, v, r}:
-      quote(k) ++ ": " ++ pretty.go(v, pad, "") ++ ",\n" ++ pad ++ pretty.go(r, pad, close)
-    case V.JBind{src, +n, v, V.JNil{}}:
-      quote(V.span.str(src, n, U32.is_zero(n))) ++ ": " ++ pretty.go(v, pad, "") ++ close
-    case V.JBind{src, +n, v, r}:
-      quote(V.span.str(src, n, U32.is_zero(n))) ++ ": " ++ pretty.go(v, pad, "") ++ ",\n" ++ pad ++
-        pretty.go(r, pad, close)
+      pretty.onto(r, pad, close, pretty.next(pad, pretty.onto(v, pad, "", SCon{' ', SCon{':', quote.onto(k, out)}})))
+    case V.JBind{src, n, v, V.JNil{}}:
+      String.reverse.go(close, pretty.onto(v, pad, "", SCon{' ', SCon{':', quote.span(src, n, out)}}))
+    case V.JBind{src, n, v, r}:
+      pretty.onto(r, pad, close, pretty.next(pad, pretty.onto(v, pad, "", SCon{' ', SCon{':', quote.span(src, n,
+        out)}})))
 
 # a value as JSON indented two spaces a level, one element or member a line
 def pretty(val: V.Json) -> String:
-  pretty.go(val, "", "")
+  String.reverse.go(pretty.onto(val, "", "", ""), "")

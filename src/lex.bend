@@ -339,13 +339,14 @@ type Span is Data:
   GBad{}
 
 # `cut` is the suffix where the open word or string began, so closing it does
-# not walk the text again. Old means a backslash handed the tail to the copier
+# not walk the text again. Between spans it is all that is left to read, so a
+# word starts at the text itself and not at a copy of it. Old means a
+# backslash handed the tail to the copier
 type Scan is Data:
   Go{cut: String, n: U32, mode: Span, toks: List<&2, Tok>}
   Old{st: Lex}
 
 def tokens.hit(
-  +ch: Char,
   tail: String,
   cut: String,
   +size: U32,
@@ -356,29 +357,29 @@ def tokens.hit(
 ) -> Scan:
   match mode cls ctrl:
     case GIdle{} CSpace{} b:
-      Go{cut, size, GIdle{}, toks}
+      Go{tail, 0, GIdle{}, toks}
     case GIdle{} CPunct{p} b:
-      Go{cut, size, GIdle{}, p <> toks}
+      Go{tail, 0, GIdle{}, p <> toks}
     case GIdle{} CQuote{} b:
       Go{tail, 0, GStr{}, toks}
     case GIdle{} CBack{} b:
       Go{cut, size, GBad{}, toks}
     case GIdle{} COther{} b:
-      Go{SCon{ch, tail}, 1, GWord{}, toks}
+      Go{cut, 1, GWord{}, toks}
     case GWord{} COther{} b:
       Go{cut, U32.add(size, 1), GWord{}, toks}
     case GWord{} CPunct{p} b:
-      Go{"", 0, GIdle{}, p <> tokens.push(cut, size, True{}, toks)}
+      Go{tail, 0, GIdle{}, p <> tokens.push(cut, size, True{}, toks)}
     case GWord{} CQuote{} b:
       Go{tail, 0, GStr{}, tokens.push(cut, size, True{}, toks)}
     case GWord{} CBack{} b:
       Go{cut, size, GBad{}, toks}
     case GWord{} k b:
-      Go{"", 0, GIdle{}, tokens.push(cut, size, True{}, toks)}
+      Go{tail, 0, GIdle{}, tokens.push(cut, size, True{}, toks)}
     case GStr{} k True{}:
       Go{cut, size, GBad{}, toks}
     case GStr{} CQuote{} False{}:
-      Go{"", 0, GIdle{}, tokens.push(cut, size, False{}, toks)}
+      Go{tail, 0, GIdle{}, tokens.push(cut, size, False{}, toks)}
     case GStr{} CBack{} False{}:
       Old{feed('\\', Lex{Str{}, tokens.rev(cut, size, U32.is_zero(size), []), toks})}
     case GStr{} k False{}:
@@ -407,7 +408,7 @@ def tokens.feed(+ch: Char, tail: String, st: Scan) -> Scan:
     case Old{lex}:
       Old{feed(ch, lex)}
     case Go{cut, n, mode, toks}:
-      tokens.hit(ch, tail, cut, n, mode, toks, classify(ch), U32.is_lt(Char.to_u32(ch), 32))
+      tokens.hit(tail, cut, n, mode, toks, classify(ch), U32.is_lt(Char.to_u32(ch), 32))
 
 # match only the text, so a literal unrolls. The tail is where the next span starts
 def tokens.go(txt: String, st: Scan) -> List<&2, Tok>:
@@ -418,5 +419,5 @@ def tokens.go(txt: String, st: Scan) -> List<&2, Tok>:
       tokens.go(t, tokens.feed(c, t, st))
 
 # a text as tokens. Clean words and strings are spans of the text
-def tokens(txt: String) -> List<&2, Tok>:
-  tokens.go(txt, Go{"", 0, GIdle{}, []})
+def tokens(+txt: String) -> List<&2, Tok>:
+  tokens.go(txt, Go{txt, 0, GIdle{}, []})

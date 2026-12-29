@@ -450,7 +450,8 @@ def sg_bad(aa, bb, cc, src, nn, root, stk):
             case True{}:
               put_bad(stk, root, V.JBool{False{}})
             case False{}:
-              sk_bad(V.num.ok(V.span.str(src, nn, U32.is_zero(nn))), V.span.str(src, nn, U32.is_zero(nn)), root, stk)
+              +raw = V.span.text(src, nn)
+              sk_bad(V.num.ok(raw), raw, root, stk)
 
 # one token keeps a raised error flag
 law step_bad:
