@@ -1,9 +1,8 @@
 # src/js: a JSON number's text written the way JavaScript writes a number
-# (ECMA-262 Number::toString, which JSON.stringify, RFC 8785 and Go's
-# encoding/json use for a double). The text is split as src/fixed splits it;
-# the zeros around its digits are dropped; where the point then stands picks
-# plain digits or an exponent. The digits are the text's own, never those of
-# a binary float.
+# (ECMA-262 Number::toString, which JSON.stringify and RFC 8785 use for a
+# double). The text is split as src/fixed splits it; the zeros around its
+# digits are dropped; where the point then stands picks plain digits or an
+# exponent. The digits are the text's own, never those of a binary float.
 import Base
 import ./value.bend as V
 import ./fixed.bend as F

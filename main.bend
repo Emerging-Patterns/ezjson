@@ -103,11 +103,12 @@ def num.fixed(raw: String, places: Nat) -> Maybe<&2, String>:
   Fixed.fixed(raw, places)
 
 # a number's text as JavaScript writes the number (ECMA-262's
-# Number::toString, which JSON.stringify, RFC 8785 and Go's encoding/json
-# follow): `1.50` is `1.5`, `1E5` is `100000`, `1e21` is `1e+21`, `0.0000001`
-# is `1e-7` and `-0.0` is `0`. It works on the decimal digits, not through a
-# binary float, so a number of more digits than a double holds keeps them all.
-# None when the text is not a JSON number, or its exponent does not fit a U32
+# Number::toString, which JSON.stringify and RFC 8785 follow; Go's
+# encoding/json does too, but keeps the sign of `-0`): `1.50` is `1.5`, `1E5`
+# is `100000`, `1e21` is `1e+21`, `0.0000001` is `1e-7` and `-0.0` is `0`. It
+# works on the decimal digits, not through a binary float, so a number of more
+# digits than a double holds keeps them all. None when the text is not a JSON
+# number, or its exponent does not fit a U32
 def num.js(raw: String) -> Maybe<&2, String>:
   Js.js(raw)
 
