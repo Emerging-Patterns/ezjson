@@ -2,7 +2,7 @@
 import Base
 import ../../src/value.bend as V
 import ../../src/lex.bend as Lex
-import ../../src/print.bend as Print
+import ./PlainPrint.bend as Plain
 import ../../laws/defs/CursorAndNumberRules.bend as D1
 import ./CharacterClasses.bend as M1
 import ./DenseTokens.bend as M2
@@ -93,13 +93,13 @@ def fin_pend(val):
 law lex_print:
   for +val: V.Json
   for h_wf: {V.wf(val) == True{} : Bool}
-  {Lex.finish(Lex.run(String.to_list(Print.print(val)), Lex.Lex{Lex.Idle{}, [], []})) == M3.tj(val, V.WVal{}) : List<&2,
+  {Lex.finish(Lex.run(String.to_list(Plain.print(val)), Lex.Lex{Lex.Idle{}, [], []})) == M3.tj(val, V.WVal{}) : List<&2,
     Lex.Tok>}
 
 def lex_print(val, h_wf):
-  Equal.trans(List<&2, Lex.Tok>, Lex.finish(Lex.run(String.to_list(Print.print(val)), Lex.Lex{Lex.Idle{}, [], []})),
+  Equal.trans(List<&2, Lex.Tok>, Lex.finish(Lex.run(String.to_list(Plain.print(val)), Lex.Lex{Lex.Idle{}, [], []})),
     Lex.finish(M4.pend(val, [])), M3.tj(val, V.WVal{}),
-    Equal.cong(Lex.Lex, List<&2, Lex.Tok>, xx => Lex.finish(xx), Lex.run(String.to_list(Print.print(val)),
+    Equal.cong(Lex.Lex, List<&2, Lex.Tok>, xx => Lex.finish(xx), Lex.run(String.to_list(Plain.print(val)),
       Lex.Lex{Lex.Idle{}, [], []}),
       M4.pend(val, []), M5.lexp(val, V.WVal{}, h_wf, [])),
     fin_pend(val))
@@ -108,11 +108,11 @@ def lex_print(val, h_wf):
 law tokens_print:
   for +val: V.Json
   for h_wf: {V.wf(val) == True{} : Bool}
-  for h_s: {D1.short(Print.print(val)) == True{} : Bool}
-  {M3.dens(Lex.tokens(Print.print(val))) == M3.tj(val, V.WVal{}) : List<&2, Lex.Tok>}
+  for h_s: {D1.short(Plain.print(val)) == True{} : Bool}
+  {M3.dens(Lex.tokens(Plain.print(val))) == M3.tj(val, V.WVal{}) : List<&2, Lex.Tok>}
 
 def tokens_print(val, h_wf, h_s):
-  +txt = Print.print(val)
+  +txt = Plain.print(val)
   +lx = Lex.finish(Lex.run(String.to_list(txt), Lex.Lex{Lex.Idle{}, [], []}))
   Equal.trans(List<&2, Lex.Tok>, M3.dens(Lex.tokens(txt)), M3.dens(lx), M3.tj(val, V.WVal{}), M1.lexers_agree(txt, h_s),
     Equal.trans(List<&2, Lex.Tok>, M3.dens(lx), M3.dens(M3.tj(val, V.WVal{})), M3.tj(val, V.WVal{}),

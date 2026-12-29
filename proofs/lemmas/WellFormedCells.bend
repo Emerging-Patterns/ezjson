@@ -462,16 +462,53 @@ def pchars(ps: List<&2, D2.Piece>) -> List<&2, Char>:
 def ic(its: List<&2, M2.It>, rws: List<&2, Char>, toks: List<&2, Lex.Tok>) -> Type:
   ({toks == rtoks(its) : List<&2, Lex.Tok>} & ({itsok(its) == True{} : Bool} & {allws(rws) == True{} : Bool}))
 
+# whether the latest of pieces listed last first is something else than a high
+# surrogate's escape alone
+def no_high(ps: List<&2, D2.Piece>) -> Bool:
+  match ps:
+    case D2.PHigh{_, _, _, _} <> _:
+      False{}
+    case _:
+      True{}
+
+# whether a piece may come after the others, listed last first: a low
+# surrogate's escape alone not after a high one's
+def after(pc: D2.Piece, ps: List<&2, D2.Piece>) -> Bool:
+  match pc:
+    case D2.PLow{_, _, _, _}:
+      no_high(ps)
+    case _:
+      True{}
+
+# whether pieces listed last first are well spelled
+def rspell_ok(+ps: List<&2, D2.Piece>) -> Bool:
+  match ps:
+    case Nil{}:
+      True{}
+    case +pc <> +tl:
+      Bool.and(Bool.and(D2.piece.ok(pc), after(pc, tl)), rspell_ok(tl))
+
 # the lexer's state inside a string: ic, and its buffer holds the characters
 # of well spelled pieces
-def sc(
+def sh(
   its: List<&2, M2.It>,
   rws: List<&2, Char>,
   ps: List<&2, D2.Piece>,
   buf: List<&2, Char>,
   toks: List<&2, Lex.Tok>
 ) -> Type:
-  (ic(its, rws, toks) & ({buf == pchars(ps) : List<&2, Char>} & {D2.spell_ok(ps) == True{} : Bool}))
+  (ic(its, rws, toks) & ({buf == pchars(ps) : List<&2, Char>} & {rspell_ok(ps) == True{} : Bool}))
+
+# the same, where a low surrogate's escape alone may come next
+def sc(
+  its: List<&2, M2.It>,
+  rws: List<&2, Char>,
+  +ps: List<&2, D2.Piece>,
+  buf: List<&2, Char>,
+  toks: List<&2, Lex.Tok>
+) -> Type:
+  (ic(its, rws, toks) & ({buf == pchars(ps) : List<&2, Char>} &
+    {Bool.and(no_high(ps), rspell_ok(ps)) == True{} : Bool}))
 
 # what a string mode holds, with `x` left to read: the characters decoded so
 # far, reversed as `bb`. After the opening quote nothing is held; a span holds

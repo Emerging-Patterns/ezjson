@@ -1,8 +1,9 @@
 # For texts shorter than 2^32 - 1 characters: inside a string, `\"`, `\\`,
 # `\/`, `\b`, `\f`, `\n`, `\r`, `\t` decode to their characters; `\uXXXX` of a
 # non-surrogate decodes to that code point; a high then low surrogate escape
-# decodes to one code point; any other escape, and an unpaired surrogate
-# escape, make `parse` `None` (§7, §8.2)
+# decodes to one code point; a surrogate escape with no partner reads as
+# `\ufffd` would, as Go's encoding/json reads it; any other escape makes
+# `parse` `None` (§7, §8.2)
 import Base
 import ../src/value.bend as V
 import ../main.bend as Ezjson
@@ -132,8 +133,8 @@ law esc_u_bad:
   {Ezjson.parse("\"" ++ pre ++ SCon{'\\', SCon{'u', rest}}) == None{} : Maybe<&2, V.Json>}
 
 # LAW: inside a string, a low surrogate escape with no high one before it
-# makes parse None, whatever follows
-law esc_lo_bad:
+# reads as \ufffd would, whatever follows
+law esc_lo_lone:
   for +pre: String
   for +aa: Char
   for +bb: Char
@@ -145,12 +146,12 @@ law esc_lo_bad:
   for h_lo: {D2.lo_sur(D2.hex4(aa, bb, cc, dd)) == True{} : Bool}
   for h_s: {D1.short("\"" ++ pre ++ SCon{'\\', SCon{'u', SCon{aa, SCon{bb, SCon{cc, SCon{dd,
       rest}}}}}}) == True{} : Bool}
-  {Ezjson.parse("\"" ++ pre ++ SCon{'\\', SCon{'u', SCon{aa, SCon{bb, SCon{cc, SCon{dd, rest}}}}}}) == None{} :
-    Maybe<&2, V.Json>}
+  {D1.own_m(Ezjson.parse("\"" ++ pre ++ SCon{'\\', SCon{'u', SCon{aa, SCon{bb, SCon{cc, SCon{dd, rest}}}}}})) ==
+    D1.own_m(Ezjson.parse("\"" ++ pre ++ "\\ufffd" ++ rest)) : Maybe<&2, V.Json>}
 
 # LAW: inside a string, a high surrogate escape not followed by a low
-# surrogate escape makes parse None
-law esc_hi_bad:
+# surrogate escape reads as \ufffd would, whatever follows
+law esc_hi_lone:
   for +pre: String
   for +aa: Char
   for +bb: Char
@@ -163,5 +164,5 @@ law esc_hi_bad:
   for h_n: {lo_next(String.to_list(rest)) == False{} : Bool}
   for h_s: {D1.short("\"" ++ pre ++ SCon{'\\', SCon{'u', SCon{aa, SCon{bb, SCon{cc, SCon{dd,
       rest}}}}}}) == True{} : Bool}
-  {Ezjson.parse("\"" ++ pre ++ SCon{'\\', SCon{'u', SCon{aa, SCon{bb, SCon{cc, SCon{dd, rest}}}}}}) == None{} :
-    Maybe<&2, V.Json>}
+  {D1.own_m(Ezjson.parse("\"" ++ pre ++ SCon{'\\', SCon{'u', SCon{aa, SCon{bb, SCon{cc, SCon{dd, rest}}}}}})) ==
+    D1.own_m(Ezjson.parse("\"" ++ pre ++ "\\ufffd" ++ rest)) : Maybe<&2, V.Json>}

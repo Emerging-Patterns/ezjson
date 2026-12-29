@@ -13,9 +13,11 @@ import ./lemmas/CharacterScan.bend as M3
 import ./lemmas/ErrorToken.bend as M4
 import ./lemmas/LexemeOrder.bend as M5
 import ./lemmas/LexerErrorSticks.bend as M6
+import ./lemmas/LoneSurrogates.bend as M10
 import ./lemmas/OwnedParse.bend as M7
 import ./lemmas/StringPieceLexing.bend as M9
 import ./lemmas/StringTokens.bend as M8
+import ./lemmas/WellFormedCells.bend as M11
 
 # the character after a backslash, when it is no escape at all
 law esc_to_bad:
@@ -118,6 +120,7 @@ def piece_str(
   et: {D2.piece.text(pc) ++ (post ++ "\"") == tail : String},
   +h_p: {D1.raw_ok(String.to_list(pre)) == True{} : Bool},
   +h_c: {D2.piece.ok(pc) == True{} : Bool},
+  +h_k: {M9.settled(pc) == True{} : Bool},
   +h_q: {D1.raw_ok(String.to_list(post)) == True{} : Bool}
 ) -> {Lex.finish(Lex.run(String.to_list("\"" ++ (pre ++ tail)), Lex.Lex{Lex.Idle{}, [],
   []})) == [Lex.TStr{pre ++ SCon{cc, post}}]
@@ -125,7 +128,7 @@ def piece_str(
   %ec : {Lex.finish(Lex.run(String.to_list("\"" ++ (pre ++ tail)), Lex.Lex{Lex.Idle{}, [],
     []})) == [Lex.TStr{pre ++ SCon{_, post}}]
     : List<&2, Lex.Tok>}
-  in_str(pre, D2.piece.text(pc), D2.piece.char(pc), post, tail, et, h_p, +bf => M9.piece_lex(pc, h_c, bf), h_q)
+  in_str(pre, D2.piece.text(pc), D2.piece.char(pc), post, tail, et, h_p, +bf => M9.piece_lex(pc, h_c, h_k, bf), h_q)
 
 # a text the character lexer reads as one string token parses as its string
 def str_parse(
@@ -225,7 +228,7 @@ law esc_u_lex:
 def esc_u_lex(pre, aa, bb, cc, dd, post, h_p, h_h, h_n, h_q):
   piece_str(pre, D2.PU{aa, bb, cc, dd}, Chr{D2.hex4(aa, bb, cc, dd)}, {==}, post, SCon{'\\', SCon{'u', SCon{aa,
     SCon{bb, SCon{cc, SCon{dd, post}}}}}} ++ "\"", {==}, h_p,
-    M3.pu_is(aa, bb, cc, dd, h_h, h_n), h_q)
+    M3.pu_is(aa, bb, cc, dd, h_h, h_n), {==}, h_q)
 
 def Laws.esc_u(pre, aa, bb, cc, dd, post, h_p, h_h, h_n, h_q, h_s):
   str_parse("\"" ++ pre ++ SCon{'\\', SCon{'u', SCon{aa, SCon{bb, SCon{cc, SCon{dd, post}}}}}} ++ "\"",
@@ -259,7 +262,7 @@ def esc_pair_lex(pre, h1, h2, h3, h4, l1, l2, l3, l4, post, h_p, h_h, h_l, h_hi,
   piece_str(pre, D2.PPair{h1, h2, h3, h4, l1, l2, l3, l4}, Chr{D1.pair(D2.hex4(h1, h2, h3, h4), D2.hex4(l1, l2, l3,
     l4))}, {==}, post, SCon{'\\', SCon{'u', SCon{h1, SCon{h2, SCon{h3, SCon{h4, SCon{'\\', SCon{'u', SCon{l1, SCon{l2,
     SCon{l3, SCon{l4, post}}}}}}}}}}}} ++ "\"", {==}, h_p,
-    M3.pp_is(h1, h2, h3, h4, l1, l2, l3, l4, h_h, h_l, h_hi, h_lo), h_q)
+    M3.pp_is(h1, h2, h3, h4, l1, l2, l3, l4, h_h, h_l, h_hi, h_lo), {==}, h_q)
 
 def Laws.esc_pair(pre, h1, h2, h3, h4, l1, l2, l3, l4, post, h_p, h_h, h_l, h_hi, h_lo, h_q, h_s):
   str_parse("\"" ++ pre ++ SCon{'\\', SCon{'u', SCon{h1, SCon{h2, SCon{h3, SCon{h4, SCon{'\\', SCon{'u', SCon{l1,
@@ -277,27 +280,17 @@ def rej_bad(cs):
       Lex.Lex{Lex.Bad{},
     [], []}, M6.bad_run(cs))
 
-# whether a \u code point is a low surrogate
-def is_slo(k: Lex.Sur) -> Bool:
-  match k:
-    case Lex.SOk{}:
-      False{}
-    case Lex.SHi{}:
-      False{}
-    case Lex.SLo{}:
-      True{}
-
 # the low half of lo_key
 law lo_key.lo:
   for g2: Bool
   for l2: Bool
   for h: {Bool.and(g2, l2) == False{} : Bool}
-  {is_slo(Lex.unicode.sur.lo(g2, l2)) == False{} : Bool}
+  {M10.is_slo(Lex.unicode.sur.lo(g2, l2)) == False{} : Bool}
 
 def lo_key.lo(g2, l2, h):
   match g2 l2:
     case True{} True{}:
-      Empty.absurd({is_slo(Lex.unicode.sur.lo(True{}, True{})) == False{} : Bool}, M1.true_false(h))
+      Empty.absurd({M10.is_slo(Lex.unicode.sur.lo(True{}, True{})) == False{} : Bool}, M1.true_false(h))
     case True{} False{}:
       {==}
     case False{} True{}:
@@ -311,7 +304,7 @@ law lo_key.go:
   for l1: Bool
   for +cp: U32
   for h: {Bool.and(Bool.not(Bool.and(g1, l1)), D2.in_lo(cp)) == False{} : Bool}
-  {is_slo(Lex.unicode.sur.hi(cp, g1, l1)) == False{} : Bool}
+  {M10.is_slo(Lex.unicode.sur.hi(cp, g1, l1)) == False{} : Bool}
 
 def lo_key.go(g1, l1, cp, h):
   match g1 l1:
@@ -328,29 +321,10 @@ def lo_key.go(g1, l1, cp, h):
 law lo_key:
   for +cp: U32
   for h: {D2.lo_sur(cp) == False{} : Bool}
-  {is_slo(Lex.unicode.sur(cp)) == False{} : Bool}
+  {M10.is_slo(Lex.unicode.sur(cp)) == False{} : Bool}
 
 def lo_key(cp, h):
   lo_key.go(U32.is_ge(cp, 55296), U32.is_le(cp, 56319), cp, h)
-
-# a second \u escape after a high surrogate that is no low surrogate
-law low_end_bad:
-  for k: Lex.Sur
-  for +lo: U32
-  for +hi: U32
-  for +bf: List<&2, Char>
-  for h: {is_slo(k) == False{} : Bool}
-  {Lex.unicode.low.end.go(lo, hi, bf, [], k) == Lex.Lex{Lex.Bad{}, [], []} : Lex.Lex}
-
-def low_end_bad(k, lo, hi, bf, h):
-  match k:
-    case Lex.SOk{}:
-      {==}
-    case Lex.SHi{}:
-      {==}
-    case Lex.SLo{}:
-      Empty.absurd({Lex.unicode.low.end.go(lo, hi, bf, [], Lex.SLo{}) == Lex.Lex{Lex.Bad{}, [], []} : Lex.Lex},
-        M1.true_false(h))
 
 # a \u escape's last digit, when there is a character for it
 law uni_rej.z:
@@ -417,8 +391,22 @@ def uni_rej(cs, left, acc, bf, h):
         case 1n+(+p):
           uni_rej.s(D2.hexd(hd), p, acc, hd, tl, bf, {==}, h, xx => uni_rej(tl, p, D2.hex.acc(acc, hd), bf, xx))
 
-# a low surrogate escape's last digit, when there is a character for it
-law lo_rej.z:
+# two lexer states that end with the same tokens
+def ends(xx: Lex.Lex, yy: Lex.Lex) -> Type:
+  {Lex.finish(xx) == Lex.finish(yy) : List<&2, Lex.Tok>}
+
+# two equal states do
+def ends_same(
+  +xx: Lex.Lex,
+  +yy: Lex.Lex,
+  +cs: List<&2, Char>,
+  h: {xx == yy : Lex.Lex}
+) -> ends(Lex.run(cs, xx), Lex.run(cs, yy)):
+  Equal.cong(Lex.Lex, List<&2, Lex.Tok>, zz => Lex.finish(Lex.run(cs, zz)), xx, yy, h)
+
+# after a high surrogate's escape and \u, the last digit of a code point that
+# is no low surrogate, or a character that is no digit
+law lo_lone.z:
   for ok: Bool
   for +acc: U32
   for +hi: U32
@@ -427,27 +415,26 @@ law lo_rej.z:
   for +bf: List<&2, Char>
   for e: {D2.hexd(hd) == ok : Bool}
   for h: {Bool.and(ok, D2.lo_sur(D2.hex.acc(acc, hd))) == False{} : Bool}
-  M4.rj(Lex.run(hd <> tl, Lex.Lex{Lex.Lo{0n, acc, hi}, bf, []}))
+  ends(Lex.run(hd <> tl, Lex.Lex{Lex.Lo{0n, acc, hi}, bf, []}), Lex.run(hd <> tl, Lex.Lex{Lex.Uni{0n, acc},
+    D2.lone() <> bf, []}))
 
-def lo_rej.z(ok, acc, hi, hd, tl, bf, e, h):
+def lo_lone.z(ok, acc, hi, hd, tl, bf, e, h):
   match ok:
     case True{}:
       es = Equal.sym(Bool, D2.hexd(hd), True{}, e)
-      %es : M4.rj(Lex.run(tl, Lex.unicode.low.go(0n, acc, hi, hd, bf, [], _)))
-      Equal.trans(Bool, M4.has_bad(Lex.finish(Lex.run(tl, Lex.unicode.low.end.go(D2.hex.acc(acc, hd), hi, bf, [],
-        Lex.unicode.sur(D2.hex.acc(acc, hd)))))), M4.has_bad(Lex.finish(Lex.run(tl, Lex.Lex{Lex.Bad{}, [], []}))),
-        True{}, Equal.cong(Lex.Lex, Bool, zz => M4.has_bad(Lex.finish(Lex.run(tl, zz))),
-        Lex.unicode.low.end.go(D2.hex.acc(acc, hd), hi, bf, [], Lex.unicode.sur(D2.hex.acc(acc, hd))),
-        Lex.Lex{Lex.Bad{}, [], []}, low_end_bad(Lex.unicode.sur(D2.hex.acc(acc, hd)), D2.hex.acc(acc, hd), hi, bf,
-        lo_key(D2.hex.acc(acc, hd), h))), rej_bad(tl))
+      %es : ends(Lex.run(tl, Lex.unicode.low.go(0n, acc, hi, hd, bf, [], _)), Lex.run(tl, Lex.unicode.go(0n, acc, hd,
+        D2.lone() <> bf, [], _)))
+      +cp = {D2.hex.acc(acc, hd) : U32}
+      ends_same(Lex.unicode.low.end(cp, hi, bf, []), Lex.unicode.end(cp, D2.lone() <> bf, []), tl,
+        M10.low_other(Lex.unicode.sur(cp), cp, hi, bf, [], lo_key(cp, h)))
     case False{}:
       es = Equal.sym(Bool, D2.hexd(hd), False{}, e)
-      %es : M4.rj(Lex.run(tl, Lex.unicode.low.go(0n, acc, hi, hd, bf, [], _)))
-      rej_bad(tl)
+      %es : ends(Lex.run(tl, Lex.unicode.low.go(0n, acc, hi, hd, bf, [], _)), Lex.run(tl, Lex.unicode.go(0n, acc, hd,
+        D2.lone() <> bf, [], _)))
+      {==}
 
-# a low surrogate escape's digit before its last, when there is a character
-# for it
-law lo_rej.s:
+# a digit before the last, or a character that is no digit
+law lo_lone.s:
   for ok: Bool
   for +p: Nat
   for +acc: U32
@@ -457,117 +444,124 @@ law lo_rej.s:
   for +bf: List<&2, Char>
   for e: {D2.hexd(hd) == ok : Bool}
   for h: {Bool.and(ok, Laws.lo_tail(tl, p, D2.hex.acc(acc, hd))) == False{} : Bool}
-  for ih: {Laws.lo_tail(tl, p, D2.hex.acc(acc, hd)) == False{} : Bool} -> M4.rj(Lex.run(tl, Lex.Lex{Lex.Lo{p,
-    D2.hex.acc(acc, hd), hi}, bf, []}))
-  M4.rj(Lex.run(hd <> tl, Lex.Lex{Lex.Lo{1n+p, acc, hi}, bf, []}))
+  for ih: {Laws.lo_tail(tl, p, D2.hex.acc(acc, hd)) == False{} : Bool} -> ends(Lex.run(tl, Lex.Lex{Lex.Lo{p,
+    D2.hex.acc(acc, hd), hi}, bf, []}), Lex.run(tl, Lex.Lex{Lex.Uni{p, D2.hex.acc(acc, hd)}, D2.lone() <> bf, []}))
+  ends(Lex.run(hd <> tl, Lex.Lex{Lex.Lo{1n+p, acc, hi}, bf, []}), Lex.run(hd <> tl, Lex.Lex{Lex.Uni{1n+p, acc},
+    D2.lone() <> bf, []}))
 
-def lo_rej.s(ok, p, acc, hi, hd, tl, bf, e, h, ih):
+def lo_lone.s(ok, p, acc, hi, hd, tl, bf, e, h, ih):
   match ok:
     case True{}:
       es = Equal.sym(Bool, D2.hexd(hd), True{}, e)
-      %es : M4.rj(Lex.run(tl, Lex.unicode.low.go(1n+p, acc, hi, hd, bf, [], _)))
+      %es : ends(Lex.run(tl, Lex.unicode.low.go(1n+p, acc, hi, hd, bf, [], _)), Lex.run(tl, Lex.unicode.go(1n+p, acc,
+        hd, D2.lone() <> bf, [], _)))
       ih(h)
     case False{}:
       es = Equal.sym(Bool, D2.hexd(hd), False{}, e)
-      %es : M4.rj(Lex.run(tl, Lex.unicode.low.go(1n+p, acc, hi, hd, bf, [], _)))
-      rej_bad(tl)
+      %es : ends(Lex.run(tl, Lex.unicode.low.go(1n+p, acc, hi, hd, bf, [], _)), Lex.run(tl, Lex.unicode.go(1n+p, acc,
+        hd, D2.lone() <> bf, [], _)))
+      {==}
 
-# a second \u escape after a high surrogate that is no low surrogate's is
-# rejected
-law lo_rej:
+# what follows a high surrogate's escape and \u, when it does not spell a low
+# surrogate, ends as after U+FFFD and \u
+law lo_lone:
   for cs: List<&2, Char>
   for left: Nat
   for +acc: U32
   for +hi: U32
   for +bf: List<&2, Char>
   for h: {Laws.lo_tail(cs, left, acc) == False{} : Bool}
-  M4.rj(Lex.run(cs, Lex.Lex{Lex.Lo{left, acc, hi}, bf, []}))
+  ends(Lex.run(cs, Lex.Lex{Lex.Lo{left, acc, hi}, bf, []}), Lex.run(cs, Lex.Lex{Lex.Uni{left, acc}, D2.lone() <> bf,
+    []}))
 
-def lo_rej(cs, left, acc, hi, bf, h):
+def lo_lone(cs, left, acc, hi, bf, h):
   match cs:
     case Nil{}:
       {==}
     case +hd <> +tl:
       match left:
         case 0n:
-          lo_rej.z(D2.hexd(hd), acc, hi, hd, tl, bf, {==}, h)
+          lo_lone.z(D2.hexd(hd), acc, hi, hd, tl, bf, {==}, h)
         case 1n+(+p):
-          lo_rej.s(D2.hexd(hd), p, acc, hi, hd, tl, bf, {==}, h, xx => lo_rej(tl, p, D2.hex.acc(acc, hd), hi, bf,
+          lo_lone.s(D2.hexd(hd), p, acc, hi, hd, tl, bf, {==}, h, xx => lo_lone(tl, p, D2.hex.acc(acc, hd), hi, bf,
             xx))
 
-# the character after a high surrogate escape's backslash
-law hiesc_rej.a:
+# the character after a high surrogate's escape and a backslash
+law hiesc_lone.at:
   for ok: Bool
-  for +hd: Char
+  for +uu: U32
   for +tl: List<&2, Char>
   for +hi: U32
   for +bf: List<&2, Char>
-  for e: {D1.is_cp(hd, 117) == ok : Bool}
+  for +e: {U32.is_eq(uu, 117) == ok : Bool}
   for h: {Bool.and(ok, Laws.lo_tail(tl, 3n, 0)) == False{} : Bool}
-  M4.rj(Lex.run(hd <> tl, Lex.Lex{Lex.HiEsc{hi}, bf, []}))
+  ends(Lex.run(Chr{uu} <> tl, Lex.Lex{Lex.HiEsc{hi}, bf, []}), Lex.run(Chr{uu} <> tl, Lex.Lex{Lex.Esc{},
+    D2.lone() <> bf, []}))
 
-def hiesc_rej.a(ok, hd, tl, hi, bf, e, h):
+def hiesc_lone.at(ok, uu, tl, hi, bf, e, h):
   match ok:
     case True{}:
-      es = Equal.sym(Bool, D1.is_cp(hd, 117), True{}, e)
-      %es : M4.rj(Lex.run(tl, Lex.step.hiesc.go(hi, bf, [], _)))
-      lo_rej(tl, 3n, 0, hi, bf, h)
+      es = Equal.sym(Bool, U32.is_eq(uu, 117), True{}, e)
+      %es : ends(Lex.run(tl, Lex.step.hiesc.go(Chr{uu}, hi, bf, [], _)), Lex.run(tl, Lex.escape.go(Chr{uu},
+        D2.lone() <> bf, [], _)))
+      lo_lone(tl, 3n, 0, hi, bf, h)
     case False{}:
-      es = Equal.sym(Bool, D1.is_cp(hd, 117), False{}, e)
-      %es : M4.rj(Lex.run(tl, Lex.step.hiesc.go(hi, bf, [], _)))
-      rej_bad(tl)
+      ends_same(Lex.feed(Chr{uu}, Lex.Lex{Lex.HiEsc{hi}, bf, []}), Lex.feed(Chr{uu}, Lex.Lex{Lex.Esc{},
+        D2.lone() <> bf, []}), tl, M10.hi_esc(uu, e, hi, bf, []))
 
-# after a high surrogate escape's backslash, no u and low surrogate
-law hiesc_rej:
+# what follows a high surrogate's escape and a backslash
+law hiesc_lone:
   for cs: List<&2, Char>
   for +hi: U32
   for +bf: List<&2, Char>
   for h: {Laws.lo_next.u(cs) == False{} : Bool}
-  M4.rj(Lex.run(cs, Lex.Lex{Lex.HiEsc{hi}, bf, []}))
+  ends(Lex.run(cs, Lex.Lex{Lex.HiEsc{hi}, bf, []}), Lex.run(cs, Lex.Lex{Lex.Esc{}, D2.lone() <> bf, []}))
 
-def hiesc_rej(cs, hi, bf, h):
+def hiesc_lone(cs, hi, bf, h):
   match cs:
     case Nil{}:
       {==}
-    case +hd <> +tl:
-      hiesc_rej.a(D1.is_cp(hd, 117), hd, tl, hi, bf, {==}, h)
+    case Chr{+uu} <> +tl:
+      hiesc_lone.at(U32.is_eq(uu, 117), uu, tl, hi, bf, {==}, h)
 
-# the character after a high surrogate escape
-law hi_rej.a:
+# the character after a high surrogate's escape
+law hi_lone.at:
   for ok: Bool
-  for +hd: Char
+  for +uu: U32
   for +tl: List<&2, Char>
   for +hi: U32
   for +bf: List<&2, Char>
-  for e: {D1.is_cp(hd, 92) == ok : Bool}
+  for +e: {U32.is_eq(uu, 92) == ok : Bool}
   for h: {Bool.and(ok, Laws.lo_next.u(tl)) == False{} : Bool}
-  M4.rj(Lex.run(hd <> tl, Lex.Lex{Lex.Hi{hi}, bf, []}))
+  ends(Lex.run(Chr{uu} <> tl, Lex.Lex{Lex.Hi{hi}, bf, []}), Lex.run(Chr{uu} <> tl, Lex.Lex{Lex.Str{},
+    D2.lone() <> bf, []}))
 
-def hi_rej.a(ok, hd, tl, hi, bf, e, h):
+def hi_lone.at(ok, uu, tl, hi, bf, e, h):
   match ok:
     case True{}:
-      es = Equal.sym(Bool, D1.is_cp(hd, 92), True{}, e)
-      %es : M4.rj(Lex.run(tl, Lex.step.hi.go(hi, bf, [], _)))
-      hiesc_rej(tl, hi, bf, h)
+      es = Equal.sym(U32, uu, 92, M11.ueq(uu, 92, e))
+      %es : ends(Lex.run(Chr{_} <> tl, Lex.Lex{Lex.Hi{hi}, bf, []}), Lex.run(Chr{_} <> tl, Lex.Lex{Lex.Str{},
+        D2.lone() <> bf, []}))
+      hiesc_lone(tl, hi, bf, h)
     case False{}:
-      es = Equal.sym(Bool, D1.is_cp(hd, 92), False{}, e)
-      %es : M4.rj(Lex.run(tl, Lex.step.hi.go(hi, bf, [], _)))
-      rej_bad(tl)
+      ends_same(Lex.feed(Chr{uu}, Lex.Lex{Lex.Hi{hi}, bf, []}), Lex.feed(Chr{uu}, Lex.Lex{Lex.Str{},
+        D2.lone() <> bf, []}), tl, M10.hi_char(uu, e, hi, bf, []))
 
-# a high surrogate escape with no low surrogate escape after it is rejected
-law hi_rej:
+# what follows a high surrogate's escape, when it is no low one's, ends as
+# after U+FFFD
+law hi_lone:
   for cs: List<&2, Char>
   for +hi: U32
   for +bf: List<&2, Char>
   for h: {Laws.lo_next(cs) == False{} : Bool}
-  M4.rj(Lex.run(cs, Lex.Lex{Lex.Hi{hi}, bf, []}))
+  ends(Lex.run(cs, Lex.Lex{Lex.Hi{hi}, bf, []}), Lex.run(cs, Lex.Lex{Lex.Str{}, D2.lone() <> bf, []}))
 
-def hi_rej(cs, hi, bf, h):
+def hi_lone(cs, hi, bf, h):
   match cs:
     case Nil{}:
       {==}
-    case +hd <> +tl:
-      hi_rej.a(D1.is_cp(hd, 92), hd, tl, hi, bf, {==}, h)
+    case Chr{+uu} <> +tl:
+      hi_lone.at(U32.is_eq(uu, 92), uu, tl, hi, bf, {==}, h)
 
 # a string's opening quote, raw characters and \u
 law pre_u:
@@ -600,8 +594,58 @@ def Laws.esc_u_bad(pre, rest, h_p, h_x, h_s):
 def rchars(ss: String) -> List<&2, Char>:
   List.reverse.go(&2, Char, String.to_list(ss), [])
 
-# a \u escape after which the lexer rejects the rest does not parse
-def digits_bad(
+# a \u escape is as long as \ufffd, so a text stays as short with either
+law short_as:
+  for +pre: String
+  for +aa: Char
+  for +bb: Char
+  for +cc: Char
+  for +dd: Char
+  for +rest: String
+  for +nn: U32
+  {D1.bounded(pre ++ SCon{'\\', SCon{'u', SCon{aa, SCon{bb, SCon{cc, SCon{dd, rest}}}}}}, nn) ==
+    D1.bounded(pre ++ "\\ufffd" ++ rest, nn) : Bool}
+
+def short_as(pre, aa, bb, cc, dd, rest, nn):
+  match pre:
+    case SNil{}:
+      {==}
+    case SCon{_, +tl}:
+      Equal.cong(Bool, Bool, zz => Bool.and(Bool.not(U32.is_zero(nn)), zz), D1.bounded(tl ++ SCon{'\\', SCon{'u',
+        SCon{aa, SCon{bb, SCon{cc, SCon{dd, rest}}}}}}, U32.sub(nn, 1)), D1.bounded(tl ++ "\\ufffd" ++ rest,
+        U32.sub(nn, 1)), short_as(tl, aa, bb, cc, dd, rest, U32.sub(nn, 1)))
+
+# a parse, its spans read out, is the parser on the character lexer's tokens
+def parse_as(+toks: List<&2, Lex.Tok>) -> Maybe<&2, V.Json>:
+  Parse.finish(Parse.run(M5.dens(toks), Parse.P{False{}, None{}, Nil{}}))
+
+# parse by the character lexer
+law parse_lex:
+  for +txt: String
+  for h_s: {D1.short(txt) == True{} : Bool}
+  {D1.own_m(Ezjson.parse(txt)) == parse_as(Lex.finish(Lex.run(String.to_list(txt), Lex.Lex{Lex.Idle{}, [],
+    []}))) : Maybe<&2, V.Json>}
+
+def parse_lex(txt, h_s):
+  +from = {Parse.P{False{}, None{}, Nil{}} : Parse.P}
+  +toks = {Lex.finish(Lex.run(String.to_list(txt), Lex.Lex{Lex.Idle{}, [], []})) : List<&2, Lex.Tok>}
+  Equal.trans(Maybe<&2, V.Json>, D1.own_m(Ezjson.parse(txt)), Parse.finish(M7.ownp(Parse.run(Lex.tokens(txt), from))),
+    parse_as(toks), M7.fin_own(Parse.run(Lex.tokens(txt), from)),
+    Equal.trans(Maybe<&2, V.Json>, Parse.finish(M7.ownp(Parse.run(Lex.tokens(txt), from))),
+      Parse.finish(Parse.run(M5.dens(Lex.tokens(txt)), from)), parse_as(toks),
+      Equal.cong(Parse.P, Maybe<&2, V.Json>, zz => Parse.finish(zz), M7.ownp(Parse.run(Lex.tokens(txt), from)),
+        Parse.run(M5.dens(Lex.tokens(txt)), from), M7.run_own(Lex.tokens(txt), from)),
+      Equal.cong(List<&2, Lex.Tok>, Maybe<&2, V.Json>, zz => Parse.finish(Parse.run(zz, from)),
+        M5.dens(Lex.tokens(txt)), M5.dens(toks), M2.lexers_agree(txt, h_s))))
+
+# the character lexer's tokens for a string that starts with raw characters
+# and a \u escape
+def esc_toks(+pre: String, +aa: Char, +bb: Char, +cc: Char, +dd: Char, +rest: String) -> List<&2, Lex.Tok>:
+  Lex.finish(Lex.run(String.to_list("\"" ++ pre ++ SCon{'\\', SCon{'u', SCon{aa, SCon{bb, SCon{cc, SCon{dd,
+    rest}}}}}}), Lex.Lex{Lex.Idle{}, [], []}))
+
+# they are what follows the escape's end, by the kind of code point it spells
+def esc_run(
   +pre: String,
   +aa: Char,
   +bb: Char,
@@ -611,27 +655,60 @@ def digits_bad(
   +h_p: {D1.raw_ok(String.to_list(pre)) == True{} : Bool},
   +h_h: {M3.quad(aa, bb, cc, dd) == True{} : Bool},
   +key: Lex.Sur,
-  ek: {Lex.unicode.sur(D2.hex4(aa, bb, cc, dd)) == key : Lex.Sur},
-  hb: M4.rj(Lex.run(String.to_list(rest), Lex.unicode.end.go(D2.hex4(aa, bb, cc, dd), rchars(pre), [], key))),
-  h_s: {D1.short("\"" ++ pre ++ SCon{'\\', SCon{'u', SCon{aa, SCon{bb, SCon{cc, SCon{dd, rest}}}}}}) == True{} : Bool}
-) -> {Ezjson.parse("\"" ++ pre ++ SCon{'\\', SCon{'u', SCon{aa, SCon{bb, SCon{cc, SCon{dd,
-  rest}}}}}}) == None{} : Maybe<&2, V.Json>}:
+  ek: {Lex.unicode.sur(D2.hex4(aa, bb, cc, dd)) == key : Lex.Sur}
+) -> {esc_toks(pre, aa, bb, cc, dd, rest) == Lex.finish(Lex.run(String.to_list(rest),
+  Lex.unicode.end.go(D2.hex4(aa, bb, cc, dd), rchars(pre), [], key))) : List<&2, Lex.Tok>}:
   +digits = {SCon{aa, SCon{bb, SCon{cc, SCon{dd, rest}}}} : String}
-  +txt = {"\"" ++ pre ++ SCon{'\\', SCon{'u', SCon{aa, SCon{bb, SCon{cc, SCon{dd, rest}}}}}} : String}
-  +b1 = {List.reverse.go(&2, Char, String.to_list(pre), []) : List<&2, Char>}
+  +txt = {"\"" ++ pre ++ SCon{'\\', SCon{'u', digits}} : String}
   +from = {Lex.Lex{Lex.Idle{}, [], []} : Lex.Lex}
-  +in = {Lex.run(String.to_list(digits), Lex.Lex{Lex.Uni{3n, 0}, b1, []}) : Lex.Lex}
-  +end = {Lex.run(String.to_list(rest), Lex.unicode.end.go(D2.hex4(aa, bb, cc, dd), b1, [], key)) : Lex.Lex}
-  er = Equal.trans(Lex.Lex, Lex.run(String.to_list(txt), from), in, end, pre_u(pre, digits, h_p),
-    M9.uni_run(aa, bb, cc, dd, h_h, key, ek, rest, b1))
-  M4.lex_none(txt, h_s, Equal.trans(Bool, M4.has_bad(Lex.finish(Lex.run(String.to_list(txt), from))),
-    M4.has_bad(Lex.finish(end)), True{},
-    Equal.cong(Lex.Lex, Bool, zz => M4.has_bad(Lex.finish(zz)), Lex.run(String.to_list(txt), from), end, er), hb))
+  +in = {Lex.run(String.to_list(digits), Lex.Lex{Lex.Uni{3n, 0}, rchars(pre), []}) : Lex.Lex}
+  +end = {Lex.run(String.to_list(rest), Lex.unicode.end.go(D2.hex4(aa, bb, cc, dd), rchars(pre), [], key)) : Lex.Lex}
+  Equal.cong(Lex.Lex, List<&2, Lex.Tok>, zz => Lex.finish(zz), Lex.run(String.to_list(txt), from), end,
+    Equal.trans(Lex.Lex, Lex.run(String.to_list(txt), from), in, end, pre_u(pre, digits, h_p),
+      M9.uni_run(aa, bb, cc, dd, h_h, key, ek, rest, rchars(pre))))
 
-def Laws.esc_lo_bad(pre, aa, bb, cc, dd, rest, h_p, h_h, h_lo, h_s):
-  digits_bad(pre, aa, bb, cc, dd, rest, h_p, h_h, Lex.SLo{}, M3.sur_lo(D2.hex4(aa, bb, cc, dd), h_lo),
-    rej_bad(String.to_list(rest)), h_s)
+# a \u escape after which the lexer ends as after U+FFFD parses as \ufffd does
+law lone_parse:
+  for +pre: String
+  for +aa: Char
+  for +bb: Char
+  for +cc: Char
+  for +dd: Char
+  for +rest: String
+  for +h_p: {D1.raw_ok(String.to_list(pre)) == True{} : Bool}
+  for +h_h: {M3.quad(aa, bb, cc, dd) == True{} : Bool}
+  for +key: Lex.Sur
+  for ek: {Lex.unicode.sur(D2.hex4(aa, bb, cc, dd)) == key : Lex.Sur}
+  for hb: ends(Lex.run(String.to_list(rest), Lex.unicode.end.go(D2.hex4(aa, bb, cc, dd), rchars(pre), [], key)),
+      Lex.run(String.to_list(rest), Lex.Lex{Lex.Str{}, D2.lone() <> rchars(pre), []}))
+  for +h_s: {D1.short("\"" ++ pre ++ SCon{'\\', SCon{'u', SCon{aa, SCon{bb, SCon{cc, SCon{dd,
+    rest}}}}}}) == True{} : Bool}
+  {D1.own_m(Ezjson.parse("\"" ++ pre ++ SCon{'\\', SCon{'u', SCon{aa, SCon{bb, SCon{cc, SCon{dd, rest}}}}}})) ==
+    D1.own_m(Ezjson.parse("\"" ++ pre ++ "\\ufffd" ++ rest)) : Maybe<&2, V.Json>}
 
-def Laws.esc_hi_bad(pre, aa, bb, cc, dd, rest, h_p, h_h, h_hi, h_n, h_s):
-  digits_bad(pre, aa, bb, cc, dd, rest, h_p, h_h, Lex.SHi{}, M3.sur_hi(D2.hex4(aa, bb, cc, dd), h_hi),
-    hi_rej(String.to_list(rest), D2.hex4(aa, bb, cc, dd), List.reverse.go(&2, Char, String.to_list(pre), []), h_n), h_s)
+def lone_parse(pre, aa, bb, cc, dd, rest, h_p, h_h, key, ek, hb, h_s):
+  +t1 = {"\"" ++ pre ++ SCon{'\\', SCon{'u', SCon{aa, SCon{bb, SCon{cc, SCon{dd, rest}}}}}} : String}
+  +t2 = {"\"" ++ pre ++ "\\ufffd" ++ rest : String}
+  +k1 = {esc_toks(pre, aa, bb, cc, dd, rest) : List<&2, Lex.Tok>}
+  +k2 = {esc_toks(pre, 'f', 'f', 'f', 'd', rest) : List<&2, Lex.Tok>}
+  +e1 = {Lex.finish(Lex.run(String.to_list(rest), Lex.unicode.end.go(D2.hex4(aa, bb, cc, dd), rchars(pre), [],
+    key))) : List<&2, Lex.Tok>}
+  +e2 = {Lex.finish(Lex.run(String.to_list(rest), Lex.Lex{Lex.Str{}, D2.lone() <> rchars(pre), []}))
+    : List<&2, Lex.Tok>}
+  h2 = Equal.trans(Bool, D1.short(t2), D1.short(t1), True{}, Equal.sym(Bool, D1.short(t1), D1.short(t2),
+    short_as("\"" ++ pre, aa, bb, cc, dd, rest, 4294967295)), h_s)
+  Equal.trans(Maybe<&2, V.Json>, D1.own_m(Ezjson.parse(t1)), parse_as(k1), D1.own_m(Ezjson.parse(t2)),
+    parse_lex(t1, h_s),
+    Equal.trans(Maybe<&2, V.Json>, parse_as(k1), parse_as(k2), D1.own_m(Ezjson.parse(t2)),
+      Equal.cong(List<&2, Lex.Tok>, Maybe<&2, V.Json>, zz => parse_as(zz), k1, k2,
+        Equal.trans(List<&2, Lex.Tok>, k1, e1, k2, esc_run(pre, aa, bb, cc, dd, rest, h_p, h_h, key, ek),
+          Equal.trans(List<&2, Lex.Tok>, e1, e2, k2, hb, Equal.sym(List<&2, Lex.Tok>, k2, e2,
+            esc_run(pre, 'f', 'f', 'f', 'd', rest, h_p, {==}, Lex.SOk{}, {==}))))),
+      Equal.sym(Maybe<&2, V.Json>, D1.own_m(Ezjson.parse(t2)), parse_as(k2), parse_lex(t2, h2))))
+
+def Laws.esc_lo_lone(pre, aa, bb, cc, dd, rest, h_p, h_h, h_lo, h_s):
+  lone_parse(pre, aa, bb, cc, dd, rest, h_p, h_h, Lex.SLo{}, M3.sur_lo(D2.hex4(aa, bb, cc, dd), h_lo), {==}, h_s)
+
+def Laws.esc_hi_lone(pre, aa, bb, cc, dd, rest, h_p, h_h, h_hi, h_n, h_s):
+  lone_parse(pre, aa, bb, cc, dd, rest, h_p, h_h, Lex.SHi{}, M3.sur_hi(D2.hex4(aa, bb, cc, dd), h_hi),
+    hi_lone(String.to_list(rest), D2.hex4(aa, bb, cc, dd), rchars(pre), h_n), h_s)

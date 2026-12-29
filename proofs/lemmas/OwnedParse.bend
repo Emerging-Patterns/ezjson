@@ -8,6 +8,7 @@ import ./ArrayLength.bend as M1
 import ./CharacterClasses.bend as M2
 import ./LexemeOrder.bend as M3
 import ./WellFormedCells.bend as M4
+import ./PlainPrint.bend as M5
 
 # a key with its span read out
 def ownk(key: Parse.Key) -> Parse.Key:
@@ -683,6 +684,10 @@ def span_word.go(b1, b2, b3, src, nn, bad, root, stk, e1, e2, e3):
                 Equal.sym(V.Json, Parse.word(V.span.str(src, nn, U32.is_zero(nn))), V.JBool{False{}}, word_is(False{},
                   False{}, True{}, V.span.str(src, nn, U32.is_zero(nn)), e1, e2, e3)))
             case False{}:
+              +raw = {V.span.str(src, nn, U32.is_zero(nn)) : String}
+              et = Equal.sym(String, V.span.text(src, nn), raw, M5.span_text(src, nn))
+              %et : {Parse.step.span.open(Parse.P{bad, root, stk}, Parse.step.span.use(_)) == Parse.step.word.go(raw,
+                Parse.P{bad, root, stk}, V.num.ok(raw)) : Parse.P}
               sk_word(V.num.ok(V.span.str(src, nn, U32.is_zero(nn))), V.span.str(src, nn, U32.is_zero(nn)), bad, root,
                 stk,
                 word_is(False{}, False{}, False{}, V.span.str(src, nn, U32.is_zero(nn)), e1, e2, e3))

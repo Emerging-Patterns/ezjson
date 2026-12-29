@@ -115,13 +115,15 @@ of a non-surrogate decode to that code point (`esc_u`), and a high then low
 surrogate escape to the code point UTF-16 pairs them to (`esc_pair`). The
 escape table, hex digits and the pair rule are written in LAWS.bend from
 RFC 8259 §7 (`unesc`, `hexd`, `hex4`, `pair`). A `\u` not followed by four
-hex digits (`esc_u_bad`), a low surrogate escape with no high one before it
-(`esc_lo_bad`), and a high surrogate escape not followed by a low one
-(`esc_hi_bad`) reject the text. Each leaves the lexer rejecting or inside an
-escape when the text ends, so its tokens hold the error token (`uni_rej`,
-`lo_rej`, `hi_rej`, `lex_none`).
+hex digits (`esc_u_bad`) rejects the text: it leaves the lexer rejecting or
+inside an escape when the text ends, so its tokens hold the error token
+(`uni_rej`, `lex_none`). A low surrogate escape with no high one before it
+(`esc_lo_lone`), and a high surrogate escape not followed by a low one
+(`esc_hi_lone`), read as `\ufffd` in the same place does: the lexer ends
+with the same tokens on both texts.
 JSON-STR-4: a member name is spelled as any list of pieces, each a raw
-character, a two-character escape, a `\u` escape, or a surrogate pair
+character, a two-character escape, a `\u` escape, a surrogate pair, or the
+`\u` escape of a surrogate alone
 (`Piece`, `spell`, `spelled` in LAWS.bend). `get` on the parsed one-member
 object finds the member exactly when the key equals the characters the
 pieces stand for (`get_decoded`). The name's characters are taken to be

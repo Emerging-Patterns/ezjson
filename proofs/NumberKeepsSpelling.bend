@@ -3,13 +3,13 @@ import Base
 import ../src/value.bend as V
 import ../main.bend as Ezjson
 import ../laws/NumberKeepsSpelling.bend as Laws
-import ../laws/PrintRoundTrips.bend as L1
 import ../laws/ReadersRefuseOtherKinds.bend as L2
 import ../laws/defs/CursorAndNumberRules.bend as D1
 import ./lemmas/ArrayLength.bend as M1
 import ./lemmas/LexemeOrder.bend as M2
 import ./lemmas/OwnedParse.bend as M3
 import ./lemmas/ParserReadsTokens.bend as M4
+import ./lemmas/PlainPrint.bend as Plain
 import ./lemmas/PrintFix.bend as M5
 
 # a value whose owned form is a number is that number
@@ -76,7 +76,7 @@ def own_m_num(mb, raw, e):
         Equal.cong(Maybe<&2, V.Json>, V.Json, zz => M4.unsome(zz), Some{D1.own(jj)}, Some{V.JNum{raw}}, e)))
 
 def Laws.parse_num(raw, h_ok, h_s):
-  own_m_num(Ezjson.parse(raw), raw, L1.print_parse(V.JNum{raw}, h_ok, h_s))
+  own_m_num(Ezjson.parse(raw), raw, M5.print_parse_plain(V.JNum{raw}, h_ok, h_s))
 
-def Laws.print_num(_raw):
-  {==}
+def Laws.print_num(raw):
+  Plain.print_plain(V.JNum{raw})

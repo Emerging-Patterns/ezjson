@@ -4,6 +4,7 @@ import ../src/value.bend as V
 import ../main.bend as Ezjson
 import ../src/lazy.bend as Lazy
 import ../src/print.bend as Print
+import ./lemmas/PlainPrint.bend as Plain
 import ../laws/NumOkIsNumberRule.bend as L1
 import ../laws/ParsesExactlyJsonTexts.bend as L2
 import ../laws/PrettyRoundTrips.bend as Laws
@@ -176,7 +177,7 @@ def pq.pc_text(ch):
 # a string's pieces are written as print escapes the string
 law pq.pcs_text:
   for +txt: String
-  {D2.spell(pq.pcs(txt)) == Print.escape(String.to_list(txt)) : String}
+  {D2.spell(pq.pcs(txt)) == Plain.escape(String.to_list(txt)) : String}
 
 def pq.pcs_text(txt):
   match txt:
@@ -184,11 +185,11 @@ def pq.pcs_text(txt):
       {==}
     case SCon{+hd, +tl}:
       Equal.trans(String, D2.piece.text(pq.pc(hd)) ++ D2.spell(pq.pcs(tl)),
-        Print.escape.char(hd) ++ D2.spell(pq.pcs(tl)), Print.escape.char(hd) ++ Print.escape(String.to_list(tl)),
+        Print.escape.char(hd) ++ D2.spell(pq.pcs(tl)), Print.escape.char(hd) ++ Plain.escape(String.to_list(tl)),
         Equal.cong(String, String, zz => zz ++ D2.spell(pq.pcs(tl)), D2.piece.text(pq.pc(hd)),
           Print.escape.char(hd), pq.pc_text(hd)),
         Equal.cong(String, String, zz => Print.escape.char(hd) ++ zz, D2.spell(pq.pcs(tl)),
-          Print.escape(String.to_list(tl)), pq.pcs_text(tl)))
+          Plain.escape(String.to_list(tl)), pq.pcs_text(tl)))
 
 # a \u00XX piece of two hex digits that spell no surrogate is well spelled
 def pq.ctl_ok.go(
@@ -458,6 +459,81 @@ def pq.pcs_spelled(txt):
         Equal.cong(String, String, zz => SCon{D1.fix_char(hd), zz}, D2.spelled(pq.pcs(tl)), D1.fix_str(tl),
           pq.pcs_spelled(tl)))
 
+# a scalar value's piece may stand before any other
+law pq.pl_apart:
+  for +uu: U32
+  for b34: Bool
+  for b92: Bool
+  for b8: Bool
+  for b12: Bool
+  for b10: Bool
+  for b13: Bool
+  for b9: Bool
+  for bc: Bool
+  for +ps: List<&2, D2.Piece>
+  {D2.apart(pq.pl(uu, b34, b92, b8, b12, b10, b13, b9, bc), ps) == True{} : Bool}
+
+def pq.pl_apart(_uu, b34, b92, b8, b12, b10, b13, b9, bc, _ps):
+  match b34:
+    case True{}:
+      {==}
+    case False{}:
+      match b92:
+        case True{}:
+          {==}
+        case False{}:
+          match b8:
+            case True{}:
+              {==}
+            case False{}:
+              match b12:
+                case True{}:
+                  {==}
+                case False{}:
+                  match b10:
+                    case True{}:
+                      {==}
+                    case False{}:
+                      match b13:
+                        case True{}:
+                          {==}
+                        case False{}:
+                          match b9:
+                            case True{}:
+                              {==}
+                            case False{}:
+                              match bc:
+                                case True{}:
+                                  {==}
+                                case False{}:
+                                  {==}
+
+# a code point's piece may stand before any other
+law pq.sc_apart:
+  for +uu: U32
+  for ns: Bool
+  for +ps: List<&2, D2.Piece>
+  {D2.apart(pq.sc(uu, ns), ps) == True{} : Bool}
+
+def pq.sc_apart(uu, ns, ps):
+  match ns:
+    case True{}:
+      {==}
+    case False{}:
+      pq.pl_apart(uu, U32.is_eq(uu, 34), U32.is_eq(uu, 92), U32.is_eq(uu, 8), U32.is_eq(uu, 12), U32.is_eq(uu, 10),
+        U32.is_eq(uu, 13), U32.is_eq(uu, 9), U32.is_lt(uu, 32), ps)
+
+# a character's piece may stand before any other
+law pq.pc_apart:
+  for +ch: Char
+  for +ps: List<&2, D2.Piece>
+  {D2.apart(pq.pc(ch), ps) == True{} : Bool}
+
+def pq.pc_apart(ch, ps):
+  match ch:
+    case Chr{+uu}:
+      pq.sc_apart(uu, D1.non_scalar(uu), ps)
+
 # a string's pieces are well spelled
 law pq.pcs_ok:
   for +txt: String
@@ -470,7 +546,9 @@ def pq.pcs_ok(txt):
     case SCon{+hd, +tl}:
       eh = Equal.sym(Bool, D2.piece.ok(pq.pc(hd)), True{}, pq.pc_ok(hd))
       et = Equal.sym(Bool, D2.spell_ok(pq.pcs(tl)), True{}, pq.pcs_ok(tl))
-      %eh : {Bool.and(_, D2.spell_ok(pq.pcs(tl))) == True{} : Bool}
+      ea = Equal.sym(Bool, D2.apart(pq.pc(hd), pq.pcs(tl)), True{}, pq.pc_apart(hd, pq.pcs(tl)))
+      %eh : {Bool.and(Bool.and(_, D2.apart(pq.pc(hd), pq.pcs(tl))), D2.spell_ok(pq.pcs(tl))) == True{} : Bool}
+      %ea : {Bool.and(Bool.and(True{}, _), D2.spell_ok(pq.pcs(tl))) == True{} : Bool}
       %et : {Bool.and(True{}, _) == True{} : Bool}
       {==}
 
@@ -552,31 +630,31 @@ def pq.tx(val: V.Json, +ind: String, +close: String, sh: V.Shape, tail: String) 
 
 # the claim pq.tl makes of one value or chain
 def pq.goal(val: V.Json, ind: String, close: String, sh: V.Shape, tail: String) -> Type:
-  {Print.pretty.go(val, ind, close) ++ tail == pq.tx(val, ind, close, sh, tail) : String}
+  {Plain.pretty.go(val, ind, close) ++ tail == pq.tx(val, ind, close, sh, tail) : String}
 
 # print's escaped string in front of a quotation mark is the string's pieces
 law pq.q:
   for +txt: String
   for +tail: String
-  {Print.escape(String.to_list(txt)) ++ SCon{'"', tail} == M1.sp(pq.pcs(txt), SCon{'"', tail}) : String}
+  {Plain.escape(String.to_list(txt)) ++ SCon{'"', tail} == M1.sp(pq.pcs(txt), SCon{'"', tail}) : String}
 
 def pq.q(txt, tail):
-  Equal.trans(String, Print.escape(String.to_list(txt)) ++ SCon{'"', tail}, D2.spell(pq.pcs(txt)) ++ SCon{'"', tail},
+  Equal.trans(String, Plain.escape(String.to_list(txt)) ++ SCon{'"', tail}, D2.spell(pq.pcs(txt)) ++ SCon{'"', tail},
     M1.sp(pq.pcs(txt), SCon{'"', tail}),
-    Equal.cong(String, String, zz => zz ++ SCon{'"', tail}, Print.escape(String.to_list(txt)), D2.spell(pq.pcs(txt)),
-      Equal.sym(String, D2.spell(pq.pcs(txt)), Print.escape(String.to_list(txt)), pq.pcs_text(txt))),
+    Equal.cong(String, String, zz => zz ++ SCon{'"', tail}, Plain.escape(String.to_list(txt)), D2.spell(pq.pcs(txt)),
+      Equal.sym(String, D2.spell(pq.pcs(txt)), Plain.escape(String.to_list(txt)), pq.pcs_text(txt))),
     M3.sp_eq(pq.pcs(txt), SCon{'"', tail}))
 
 # a quoted string in front of a tail
 law pq.qt:
   for +txt: String
   for +tail: String
-  {Print.quote(txt) ++ tail == SCon{'"', M1.sp(pq.pcs(txt), SCon{'"', tail})} : String}
+  {Plain.quote(txt) ++ tail == SCon{'"', M1.sp(pq.pcs(txt), SCon{'"', tail})} : String}
 
 def pq.qt(txt, tail):
-  Equal.cong(String, String, zz => SCon{'"', zz}, (Print.escape(String.to_list(txt)) ++ "\"") ++ tail,
+  Equal.cong(String, String, zz => SCon{'"', zz}, (Plain.escape(String.to_list(txt)) ++ "\"") ++ tail,
     M1.sp(pq.pcs(txt), SCon{'"', tail}),
-    M3.app3(Print.escape(String.to_list(txt)), "\"", tail, SCon{'"', tail}, M1.sp(pq.pcs(txt), SCon{'"', tail}), {==},
+    M3.app3(Plain.escape(String.to_list(txt)), "\"", tail, SCon{'"', tail}, M1.sp(pq.pcs(txt), SCon{'"', tail}), {==},
       pq.q(txt, tail)))
 
 # a member's name, then the rest, in front of a tail
@@ -586,14 +664,14 @@ law pq.mem:
   for +tail: String
   for +qq: String
   for em: {mm ++ tail == qq : String}
-  {(Print.quote(txt) ++ mm) ++ tail == SCon{'"', M1.sp(pq.pcs(txt), SCon{'"', qq})} : String}
+  {(Plain.quote(txt) ++ mm) ++ tail == SCon{'"', M1.sp(pq.pcs(txt), SCon{'"', qq})} : String}
 
 def pq.mem(txt, mm, tail, qq, em):
-  Equal.trans(String, (Print.quote(txt) ++ mm) ++ tail, Print.quote(txt) ++ (mm ++ tail),
-    SCon{'"', M1.sp(pq.pcs(txt), SCon{'"', qq})}, M2.sassoc(Print.quote(txt), mm, tail),
-    Equal.trans(String, Print.quote(txt) ++ (mm ++ tail), Print.quote(txt) ++ qq,
+  Equal.trans(String, (Plain.quote(txt) ++ mm) ++ tail, Plain.quote(txt) ++ (mm ++ tail),
+    SCon{'"', M1.sp(pq.pcs(txt), SCon{'"', qq})}, M2.sassoc(Plain.quote(txt), mm, tail),
+    Equal.trans(String, Plain.quote(txt) ++ (mm ++ tail), Plain.quote(txt) ++ qq,
       SCon{'"', M1.sp(pq.pcs(txt), SCon{'"', qq})},
-      Equal.cong(String, String, zz => Print.quote(txt) ++ zz, mm ++ tail, qq, em), pq.qt(txt, qq)))
+      Equal.cong(String, String, zz => Plain.quote(txt) ++ zz, mm ++ tail, qq, em), pq.qt(txt, qq)))
 
 # an element or member that is not the last: its text, a comma, `ind` and the
 # rest, in front of a tail
@@ -678,7 +756,7 @@ law pq.tl:
   for sh: V.Shape
   for +tail: String
   for +h: {V.wf.go(val, sh) == True{} : Bool}
-  {Print.pretty.go(val, ind, close) ++ tail == pq.tx(val, ind, close, sh, tail) : String}
+  {Plain.pretty.go(val, ind, close) ++ tail == pq.tx(val, ind, close, sh, tail) : String}
 
 def pq.tl(val, ind, close, sh, tail, h):
   match val sh:
@@ -732,10 +810,10 @@ def pq.tl(val, ind, close, sh, tail, h):
       {==}
     case V.JArr{V.JCons{+hh, +tt}} V.WVal{}:
       +inner = "  " ++ ind
-      Equal.cong(String, String, zz => SCon{'[', SCon{'\n', zz}}, (inner ++ (Print.pretty.go(V.JCons{hh, tt}, inner,
+      Equal.cong(String, String, zz => SCon{'[', SCon{'\n', zz}}, (inner ++ (Plain.pretty.go(V.JCons{hh, tt}, inner,
         "\n" ++ ind) ++ "]")) ++ tail,
         inner ++ pq.ct(V.JCons{hh, tt}, inner, "\n" ++ ind, SCon{']', tail}),
-        pq.wrap(inner, Print.pretty.go(V.JCons{hh, tt}, inner, "\n" ++ ind), ']', tail, pq.ct(V.JCons{hh, tt}, inner,
+        pq.wrap(inner, Plain.pretty.go(V.JCons{hh, tt}, inner, "\n" ++ ind), ']', tail, pq.ct(V.JCons{hh, tt}, inner,
           "\n" ++ ind, SCon{']', tail}),
           pq.tl(V.JCons{hh, tt}, inner, "\n" ++ ind, V.WArr{}, SCon{']', tail}, h)))
     case V.JArr{V.JPair{k, v, r}} V.WVal{}:
@@ -766,18 +844,18 @@ def pq.tl(val, ind, close, sh, tail, h):
       Empty.absurd(pq.goal(V.JObj{V.JCons{hh, tt}}, ind, close, V.WVal{}, tail), M4.false_true(h))
     case V.JObj{V.JPair{+k, +v, +r}} V.WVal{}:
       +inner = "  " ++ ind
-      Equal.cong(String, String, zz => SCon{'{', SCon{'\n', zz}}, (inner ++ (Print.pretty.go(V.JPair{k, v, r}, inner,
+      Equal.cong(String, String, zz => SCon{'{', SCon{'\n', zz}}, (inner ++ (Plain.pretty.go(V.JPair{k, v, r}, inner,
         "\n" ++ ind) ++ "}")) ++ tail,
         inner ++ pq.ct(V.JPair{k, v, r}, inner, "\n" ++ ind, SCon{'}', tail}),
-        pq.wrap(inner, Print.pretty.go(V.JPair{k, v, r}, inner, "\n" ++ ind), '}', tail, pq.ct(V.JPair{k, v, r}, inner,
+        pq.wrap(inner, Plain.pretty.go(V.JPair{k, v, r}, inner, "\n" ++ ind), '}', tail, pq.ct(V.JPair{k, v, r}, inner,
           "\n" ++ ind, SCon{'}', tail}),
           pq.tl(V.JPair{k, v, r}, inner, "\n" ++ ind, V.WObj{}, SCon{'}', tail}, h)))
     case V.JObj{V.JBind{+src, +n, +v, +r}} V.WVal{}:
       +inner = "  " ++ ind
-      Equal.cong(String, String, zz => SCon{'{', SCon{'\n', zz}}, (inner ++ (Print.pretty.go(V.JBind{src, n, v, r},
+      Equal.cong(String, String, zz => SCon{'{', SCon{'\n', zz}}, (inner ++ (Plain.pretty.go(V.JBind{src, n, v, r},
         inner, "\n" ++ ind) ++ "}")) ++ tail,
         inner ++ pq.ct(V.JBind{src, n, v, r}, inner, "\n" ++ ind, SCon{'}', tail}),
-        pq.wrap(inner, Print.pretty.go(V.JBind{src, n, v, r}, inner, "\n" ++ ind), '}', tail, pq.ct(V.JBind{src, n, v,
+        pq.wrap(inner, Plain.pretty.go(V.JBind{src, n, v, r}, inner, "\n" ++ ind), '}', tail, pq.ct(V.JBind{src, n, v,
           r}, inner, "\n" ++ ind, SCon{'}', tail}),
           pq.tl(V.JBind{src, n, v, r}, inner, "\n" ++ ind, V.WObj{}, SCon{'}', tail}, h)))
     case V.JObj{pairs} V.WArr{}:
@@ -815,13 +893,13 @@ def pq.tl(val, ind, close, sh, tail, h):
       Empty.absurd(pq.goal(V.JCons{hh, V.JObj{pairs2}}, ind, close, V.WArr{}, tail), M4.false_true(et))
     case V.JCons{+hh, V.JNil{}} V.WArr{}:
       eh = pq.left(V.wf.go(hh, V.WVal{}), V.wf.go(V.JNil{}, V.WArr{}), h)
-      pq.last(Print.pretty.go(hh, ind, ""), close, tail, M3.gt(pq.g(hh, ind, ""), close ++ tail),
+      pq.last(Plain.pretty.go(hh, ind, ""), close, tail, M3.gt(pq.g(hh, ind, ""), close ++ tail),
         pq.tl(hh, ind, "", V.WVal{}, close ++ tail, eh))
     case V.JCons{+hh, V.JCons{+h2, +t2}} V.WArr{}:
       eh = pq.left(V.wf.go(hh, V.WVal{}), V.wf.go(V.JCons{h2, t2}, V.WArr{}), h)
       et = pq.right(V.wf.go(hh, V.WVal{}), V.wf.go(V.JCons{h2, t2}, V.WArr{}), h)
       +cc = pq.ct(V.JCons{h2, t2}, ind, close, tail)
-      pq.cell(Print.pretty.go(hh, ind, ""), "\n" ++ ind, Print.pretty.go(V.JCons{h2, t2}, ind, close), tail, cc,
+      pq.cell(Plain.pretty.go(hh, ind, ""), "\n" ++ ind, Plain.pretty.go(V.JCons{h2, t2}, ind, close), tail, cc,
         M3.gt(pq.g(hh, ind, ""), SCon{',', "\n" ++ ind ++ cc}), pq.tl(V.JCons{h2, t2}, ind, close, V.WArr{}, tail, et),
         pq.tl(hh, ind, "", V.WVal{}, SCon{',', "\n" ++ ind ++ cc}, eh))
     case V.JCons{+hh, V.JPair{k2, v2, r2}} V.WArr{}:
@@ -860,9 +938,9 @@ def pq.tl(val, ind, close, sh, tail, h):
     case V.JPair{+k, +v, V.JNil{}} V.WObj{}:
       ev = pq.left(V.wf.go(v, V.WVal{}), V.wf.go(V.JNil{}, V.WObj{}), h)
       +gv = M3.gt(pq.g(v, ind, ""), close ++ tail)
-      pq.mem(k, ": " ++ (Print.pretty.go(v, ind, "") ++ close), tail, SCon{':', SCon{' ', gv}},
-        Equal.cong(String, String, zz => SCon{':', SCon{' ', zz}}, (Print.pretty.go(v, ind, "") ++ close) ++ tail,
-          gv, pq.last(Print.pretty.go(v, ind, ""), close, tail, gv, pq.tl(v, ind, "", V.WVal{}, close ++ tail, ev))))
+      pq.mem(k, ": " ++ (Plain.pretty.go(v, ind, "") ++ close), tail, SCon{':', SCon{' ', gv}},
+        Equal.cong(String, String, zz => SCon{':', SCon{' ', zz}}, (Plain.pretty.go(v, ind, "") ++ close) ++ tail,
+          gv, pq.last(Plain.pretty.go(v, ind, ""), close, tail, gv, pq.tl(v, ind, "", V.WVal{}, close ++ tail, ev))))
     case V.JPair{+k, +v, V.JCons{hh2, tt2}} V.WObj{}:
       er = pq.right(V.wf.go(v, V.WVal{}), V.wf.go(V.JCons{hh2, tt2}, V.WObj{}), h)
       Empty.absurd(pq.goal(V.JPair{k, v, V.JCons{hh2, tt2}}, ind, close, V.WObj{}, tail), M4.false_true(er))
@@ -871,10 +949,10 @@ def pq.tl(val, ind, close, sh, tail, h):
       er = pq.right(V.wf.go(v, V.WVal{}), V.wf.go(V.JPair{k2, v2, r2}, V.WObj{}), h)
       +cc = pq.ct(V.JPair{k2, v2, r2}, ind, close, tail)
       +gv = M3.gt(pq.g(v, ind, ""), SCon{',', "\n" ++ ind ++ cc})
-      +rest = Print.pretty.go(v, ind, "") ++ (",\n" ++ ind ++ Print.pretty.go(V.JPair{k2, v2, r2}, ind, close))
+      +rest = Plain.pretty.go(v, ind, "") ++ (",\n" ++ ind ++ Plain.pretty.go(V.JPair{k2, v2, r2}, ind, close))
       pq.mem(k, ": " ++ rest, tail, SCon{':', SCon{' ', gv}},
         Equal.cong(String, String, zz => SCon{':', SCon{' ', zz}}, rest ++ tail, gv,
-          pq.cell(Print.pretty.go(v, ind, ""), "\n" ++ ind, Print.pretty.go(V.JPair{k2, v2, r2}, ind, close), tail, cc,
+          pq.cell(Plain.pretty.go(v, ind, ""), "\n" ++ ind, Plain.pretty.go(V.JPair{k2, v2, r2}, ind, close), tail, cc,
             gv,
             pq.tl(V.JPair{k2, v2, r2}, ind, close, V.WObj{}, tail, er), pq.tl(v, ind, "", V.WVal{}, SCon{',',
               "\n" ++ ind ++ cc}, ev))))
@@ -883,10 +961,10 @@ def pq.tl(val, ind, close, sh, tail, h):
       er = pq.right(V.wf.go(v, V.WVal{}), V.wf.go(V.JBind{src2, n2, v2, r2}, V.WObj{}), h)
       +cc = pq.ct(V.JBind{src2, n2, v2, r2}, ind, close, tail)
       +gv = M3.gt(pq.g(v, ind, ""), SCon{',', "\n" ++ ind ++ cc})
-      +rest = Print.pretty.go(v, ind, "") ++ (",\n" ++ ind ++ Print.pretty.go(V.JBind{src2, n2, v2, r2}, ind, close))
+      +rest = Plain.pretty.go(v, ind, "") ++ (",\n" ++ ind ++ Plain.pretty.go(V.JBind{src2, n2, v2, r2}, ind, close))
       pq.mem(k, ": " ++ rest, tail, SCon{':', SCon{' ', gv}},
         Equal.cong(String, String, zz => SCon{':', SCon{' ', zz}}, rest ++ tail, gv,
-          pq.cell(Print.pretty.go(v, ind, ""), "\n" ++ ind, Print.pretty.go(V.JBind{src2, n2, v2, r2}, ind, close),
+          pq.cell(Plain.pretty.go(v, ind, ""), "\n" ++ ind, Plain.pretty.go(V.JBind{src2, n2, v2, r2}, ind, close),
             tail, cc, gv,
             pq.tl(V.JBind{src2, n2, v2, r2}, ind, close, V.WObj{}, tail, er), pq.tl(v, ind, "", V.WVal{}, SCon{',',
               "\n" ++ ind ++ cc}, ev))))
@@ -918,10 +996,10 @@ def pq.tl(val, ind, close, sh, tail, h):
     case V.JBind{+src, +n, +v, V.JNil{}} V.WObj{}:
       ev = pq.left(V.wf.go(v, V.WVal{}), V.wf.go(V.JNil{}, V.WObj{}), h)
       +gv = M3.gt(pq.g(v, ind, ""), close ++ tail)
-      pq.mem(V.span.str(src, n, U32.is_zero(n)), ": " ++ (Print.pretty.go(v, ind, "") ++ close), tail, SCon{':',
+      pq.mem(V.span.str(src, n, U32.is_zero(n)), ": " ++ (Plain.pretty.go(v, ind, "") ++ close), tail, SCon{':',
         SCon{' ', gv}},
-        Equal.cong(String, String, zz => SCon{':', SCon{' ', zz}}, (Print.pretty.go(v, ind, "") ++ close) ++ tail,
-          gv, pq.last(Print.pretty.go(v, ind, ""), close, tail, gv, pq.tl(v, ind, "", V.WVal{}, close ++ tail, ev))))
+        Equal.cong(String, String, zz => SCon{':', SCon{' ', zz}}, (Plain.pretty.go(v, ind, "") ++ close) ++ tail,
+          gv, pq.last(Plain.pretty.go(v, ind, ""), close, tail, gv, pq.tl(v, ind, "", V.WVal{}, close ++ tail, ev))))
     case V.JBind{+src, +n, +v, V.JCons{hh2, tt2}} V.WObj{}:
       er = pq.right(V.wf.go(v, V.WVal{}), V.wf.go(V.JCons{hh2, tt2}, V.WObj{}), h)
       Empty.absurd(pq.goal(V.JBind{src, n, v, V.JCons{hh2, tt2}}, ind, close, V.WObj{}, tail), M4.false_true(er))
@@ -930,10 +1008,10 @@ def pq.tl(val, ind, close, sh, tail, h):
       er = pq.right(V.wf.go(v, V.WVal{}), V.wf.go(V.JPair{k2, v2, r2}, V.WObj{}), h)
       +cc = pq.ct(V.JPair{k2, v2, r2}, ind, close, tail)
       +gv = M3.gt(pq.g(v, ind, ""), SCon{',', "\n" ++ ind ++ cc})
-      +rest = Print.pretty.go(v, ind, "") ++ (",\n" ++ ind ++ Print.pretty.go(V.JPair{k2, v2, r2}, ind, close))
+      +rest = Plain.pretty.go(v, ind, "") ++ (",\n" ++ ind ++ Plain.pretty.go(V.JPair{k2, v2, r2}, ind, close))
       pq.mem(V.span.str(src, n, U32.is_zero(n)), ": " ++ rest, tail, SCon{':', SCon{' ', gv}},
         Equal.cong(String, String, zz => SCon{':', SCon{' ', zz}}, rest ++ tail, gv,
-          pq.cell(Print.pretty.go(v, ind, ""), "\n" ++ ind, Print.pretty.go(V.JPair{k2, v2, r2}, ind, close), tail, cc,
+          pq.cell(Plain.pretty.go(v, ind, ""), "\n" ++ ind, Plain.pretty.go(V.JPair{k2, v2, r2}, ind, close), tail, cc,
             gv,
             pq.tl(V.JPair{k2, v2, r2}, ind, close, V.WObj{}, tail, er), pq.tl(v, ind, "", V.WVal{}, SCon{',',
               "\n" ++ ind ++ cc}, ev))))
@@ -942,10 +1020,10 @@ def pq.tl(val, ind, close, sh, tail, h):
       er = pq.right(V.wf.go(v, V.WVal{}), V.wf.go(V.JBind{src2, n2, v2, r2}, V.WObj{}), h)
       +cc = pq.ct(V.JBind{src2, n2, v2, r2}, ind, close, tail)
       +gv = M3.gt(pq.g(v, ind, ""), SCon{',', "\n" ++ ind ++ cc})
-      +rest = Print.pretty.go(v, ind, "") ++ (",\n" ++ ind ++ Print.pretty.go(V.JBind{src2, n2, v2, r2}, ind, close))
+      +rest = Plain.pretty.go(v, ind, "") ++ (",\n" ++ ind ++ Plain.pretty.go(V.JBind{src2, n2, v2, r2}, ind, close))
       pq.mem(V.span.str(src, n, U32.is_zero(n)), ": " ++ rest, tail, SCon{':', SCon{' ', gv}},
         Equal.cong(String, String, zz => SCon{':', SCon{' ', zz}}, rest ++ tail, gv,
-          pq.cell(Print.pretty.go(v, ind, ""), "\n" ++ ind, Print.pretty.go(V.JBind{src2, n2, v2, r2}, ind, close),
+          pq.cell(Plain.pretty.go(v, ind, ""), "\n" ++ ind, Plain.pretty.go(V.JBind{src2, n2, v2, r2}, ind, close),
             tail, cc, gv,
             pq.tl(V.JBind{src2, n2, v2, r2}, ind, close, V.WObj{}, tail, er), pq.tl(v, ind, "", V.WVal{}, SCon{',',
               "\n" ++ ind ++ cc}, ev))))
@@ -1501,10 +1579,12 @@ law pq.text:
 
 def pq.text(val, h_wf):
   +gg = pq.g(val, "", "")
-  Equal.trans(String, D2.g.text(gg) ++ "", M3.gt(gg, ""), Ezjson.pretty(val), M3.gt_eq(gg, ""),
-    Equal.trans(String, M3.gt(gg, ""), Ezjson.pretty(val) ++ "", Ezjson.pretty(val),
-      Equal.sym(String, Ezjson.pretty(val) ++ "", M3.gt(gg, ""), pq.tl(val, "", "", V.WVal{}, "", h_wf)),
-      M4.append_nil(Ezjson.pretty(val))))
+  +txt = Plain.pretty(val)
+  Equal.trans(String, D2.g.text(gg) ++ "", txt, Ezjson.pretty(val),
+    Equal.trans(String, D2.g.text(gg) ++ "", M3.gt(gg, ""), txt, M3.gt_eq(gg, ""),
+      Equal.trans(String, M3.gt(gg, ""), txt ++ "", txt,
+        Equal.sym(String, txt ++ "", M3.gt(gg, ""), pq.tl(val, "", "", V.WVal{}, "", h_wf)), M4.append_nil(txt))),
+    Equal.sym(String, Ezjson.pretty(val), txt, Plain.pretty_plain(val)))
 
 def Laws.pretty_parse(val, h_wf, h_s):
   +gg = pq.g(val, "", "")

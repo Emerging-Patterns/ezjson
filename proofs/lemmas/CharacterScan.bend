@@ -1152,6 +1152,26 @@ def pu_ok(
 ) -> {Bool.and(quad(aa, bb, cc, dd), D2.non_sur(D2.hex4(aa, bb, cc, dd))) == True{} : Bool}:
   h
 
+# what the check of a high surrogate's escape alone says
+def ph_ok(
+  +aa: Char,
+  +bb: Char,
+  +cc: Char,
+  +dd: Char,
+  h: {D2.piece.ok(D2.PHigh{aa, bb, cc, dd}) == True{} : Bool}
+) -> {Bool.and(quad(aa, bb, cc, dd), D2.in_hi(D2.hex4(aa, bb, cc, dd))) == True{} : Bool}:
+  h
+
+# what the check of a low surrogate's escape alone says
+def pl_ok(
+  +aa: Char,
+  +bb: Char,
+  +cc: Char,
+  +dd: Char,
+  h: {D2.piece.ok(D2.PLow{aa, bb, cc, dd}) == True{} : Bool}
+) -> {Bool.and(quad(aa, bb, cc, dd), D2.lo_sur(D2.hex4(aa, bb, cc, dd))) == True{} : Bool}:
+  h
+
 # whether two code points are a high and a low surrogate
 def surs(+hi: U32, +lo: U32) -> Bool:
   Bool.and(D2.in_hi(hi), D2.lo_sur(lo))
@@ -1199,6 +1219,28 @@ def pu_is(
   h_n: {D2.non_sur(D2.hex4(aa, bb, cc, dd)) == True{} : Bool}
 ) -> {D2.piece.ok(D2.PU{aa, bb, cc, dd}) == True{} : Bool}:
   M3.and2(quad(aa, bb, cc, dd), D2.non_sur(D2.hex4(aa, bb, cc, dd)), h_q, h_n)
+
+# four hex digits that spell a high surrogate are a well spelled escape of one
+def ph_is(
+  +aa: Char,
+  +bb: Char,
+  +cc: Char,
+  +dd: Char,
+  h_q: {quad(aa, bb, cc, dd) == True{} : Bool},
+  h_n: {D2.in_hi(D2.hex4(aa, bb, cc, dd)) == True{} : Bool}
+) -> {D2.piece.ok(D2.PHigh{aa, bb, cc, dd}) == True{} : Bool}:
+  M3.and2(quad(aa, bb, cc, dd), D2.in_hi(D2.hex4(aa, bb, cc, dd)), h_q, h_n)
+
+# four hex digits that spell a low surrogate are a well spelled escape of one
+def pl_is(
+  +aa: Char,
+  +bb: Char,
+  +cc: Char,
+  +dd: Char,
+  h_q: {quad(aa, bb, cc, dd) == True{} : Bool},
+  h_n: {D2.lo_sur(D2.hex4(aa, bb, cc, dd)) == True{} : Bool}
+) -> {D2.piece.ok(D2.PLow{aa, bb, cc, dd}) == True{} : Bool}:
+  M3.and2(quad(aa, bb, cc, dd), D2.lo_sur(D2.hex4(aa, bb, cc, dd)), h_q, h_n)
 
 # two times four that spell a high and a low surrogate are a well spelled pair
 def pp_is(
@@ -1256,6 +1298,32 @@ def text_in(
   %et : {sc.run(_, SIn{dd}) == SIn{dd} : Sc}
   Equal.trans(Sc, sc.run(SCon{'\\', SCon{'u', rest}}, SIn{dd}), sc.run(rest, SIn{dd}), SIn{dd}, esc_u_in(rest, dd), er)
 
+# the first of well spelled pieces is well spelled
+def sp_head(
+  +pc: D2.Piece,
+  +tl: List<&2, D2.Piece>,
+  h: {D2.spell_ok(pc <> tl) == True{} : Bool}
+) -> {D2.piece.ok(pc) == True{} : Bool}:
+  M3.and_left(D2.piece.ok(pc), D2.apart(pc, tl),
+    M3.and_left(Bool.and(D2.piece.ok(pc), D2.apart(pc, tl)), D2.spell_ok(tl), h))
+
+# it may stand before the others
+def sp_apart(
+  +pc: D2.Piece,
+  +tl: List<&2, D2.Piece>,
+  h: {D2.spell_ok(pc <> tl) == True{} : Bool}
+) -> {D2.apart(pc, tl) == True{} : Bool}:
+  M3.and_right(D2.piece.ok(pc), D2.apart(pc, tl),
+    M3.and_left(Bool.and(D2.piece.ok(pc), D2.apart(pc, tl)), D2.spell_ok(tl), h))
+
+# the others are well spelled
+def sp_tail(
+  +pc: D2.Piece,
+  +tl: List<&2, D2.Piece>,
+  h: {D2.spell_ok(pc <> tl) == True{} : Bool}
+) -> {D2.spell_ok(tl) == True{} : Bool}:
+  M3.and_right(Bool.and(D2.piece.ok(pc), D2.apart(pc, tl)), D2.spell_ok(tl), h)
+
 # a piece of a string, read in a string, leaves the scan in it
 law pc_in:
   for +pc: D2.Piece
@@ -1289,6 +1357,14 @@ def pc_in(pc, h, dd):
           quad_in(a1, a2, a3, a4, rest, M3.and_left(q1, Bool.and(q2, ss), hp), dd),
           Equal.trans(Sc, sc.run(rest, SIn{dd}), sc.run(low, SIn{dd}), SIn{dd}, esc_u_in(low, dd),
             quad_in(a5, a6, a7, a8, "", M3.and_left(q2, ss, M3.and_right(q1, Bool.and(q2, ss), hp)), dd))))
+    case D2.PHigh{+a1, +a2, +a3, +a4}:
+      +text = {SCon{a1, SCon{a2, SCon{a3, SCon{a4, ""}}}} : String}
+      text_in(D2.PHigh{a1, a2, a3, a4}, text, {==}, dd, quad_in(a1, a2, a3, a4, "", M3.and_left(quad(a1, a2, a3, a4),
+          D2.in_hi(D2.hex4(a1, a2, a3, a4)), ph_ok(a1, a2, a3, a4, h)), dd))
+    case D2.PLow{+a1, +a2, +a3, +a4}:
+      +text = {SCon{a1, SCon{a2, SCon{a3, SCon{a4, ""}}}} : String}
+      text_in(D2.PLow{a1, a2, a3, a4}, text, {==}, dd, quad_in(a1, a2, a3, a4, "", M3.and_left(quad(a1, a2, a3, a4),
+          D2.lo_sur(D2.hex4(a1, a2, a3, a4)), pl_ok(a1, a2, a3, a4, h)), dd))
 
 # a string's pieces, read in a string, leave the scan in it
 law sp_in:
@@ -1306,8 +1382,8 @@ def sp_in(ps, h, dd):
         sc.run(D2.piece.text(pc), SIn{dd})), SIn{dd}, sc_app(D2.piece.text(pc), D2.spell(tl), SIn{dd}),
         Equal.trans(Sc, sc.run(D2.spell(tl), sc.run(D2.piece.text(pc), SIn{dd})), sc.run(D2.spell(tl), SIn{dd}),
           SIn{dd}, Equal.cong(Sc, Sc, zz => sc.run(D2.spell(tl), zz), sc.run(D2.piece.text(pc), SIn{dd}), SIn{dd},
-          pc_in(pc, M3.and_left(D2.piece.ok(pc), D2.spell_ok(tl), h), dd)),
-          sp_in(tl, M3.and_right(D2.piece.ok(pc), D2.spell_ok(tl), h), dd)))
+          pc_in(pc, sp_head(pc, tl, h), dd)),
+          sp_in(tl, sp_tail(pc, tl, h), dd)))
 
 # a string's pieces, the scan before them described
 law p_sp:

@@ -18,6 +18,7 @@ import ./lemmas/DerivationText.bend as M5
 import ./lemmas/LexemeOrder.bend as M6
 import ./lemmas/LexerBuildsDerivations.bend as M7
 import ./lemmas/LexerPunctuation.bend as M8
+import ./lemmas/LoneSurrogates.bend as M18
 import ./lemmas/NumberCharsAreWordChars.bend as M9
 import ./lemmas/NumberDigits.bend as M10
 import ./lemmas/OwnedParse.bend as M11
@@ -1502,6 +1503,40 @@ def esc_u(
   False{}}) == Pull.next.go(1n+ff, tl, Pull.S{Pull.MUni{3n, 0, bf}, stack, Pull.GNext{}, done, False{}}) : Pull.Out}:
   {==}
 
+# a \u escape's four digits, once the backslash is in, by the kind of code
+# point they spell
+def et_four(
+  +aa: Char,
+  +bb: Char,
+  +cc: Char,
+  +dd: Char,
+  +h: {M3.quad(aa, bb, cc, dd) == True{} : Bool},
+  +key: Lex.Sur,
+  ek: {Lex.unicode.sur(D2.hex4(aa, bb, cc, dd)) == key : Lex.Sur},
+  +rest: String,
+  +bf: List<&2, Char>,
+  +stack: List<&2, Pull.Frame>,
+  +done: Bool,
+  +ff: Nat
+) -> {Pull.next.go(1n+ff, SCon{'u', SCon{aa, SCon{bb, SCon{cc, SCon{dd, rest}}}}}, Pull.S{Pull.MEsc{bf}, stack,
+  Pull.GNext{}, done, False{}})
+  == Pull.next.go(1n+ff, rest, Pull.uni.end.go(rest, D2.hex4(aa, bb, cc, dd), bf, stack, Pull.GNext{}, done, key))
+  : Pull.Out}:
+  +cp = {D2.hex4(aa, bb, cc, dd) : U32}
+  +text = {SCon{aa, SCon{bb, SCon{cc, SCon{dd, rest}}}} : String}
+  +out = {Pull.uni.end.go(rest, cp, bf, stack, Pull.GNext{}, done, key) : Pull.St}
+  Equal.trans(Pull.Out, Pull.next.go(1n+ff, SCon{'u', text}, Pull.S{Pull.MEsc{bf}, stack, Pull.GNext{}, done,
+    False{}}), Pull.next.go(1n+ff, text, Pull.S{Pull.MUni{3n, 0, bf}, stack, Pull.GNext{}, done, False{}}),
+      Pull.next.go(1n+ff,
+    rest, out),
+    esc_u(text, bf, stack, done, ff),
+    Equal.trans(Pull.Out, Pull.next.go(1n+ff, text, Pull.S{Pull.MUni{3n, 0, bf}, stack, Pull.GNext{}, done, False{}}),
+      Pull.next.go(1n+ff, rest, Pull.uni.end(rest, cp, bf, stack, Pull.GNext{}, done)), Pull.next.go(1n+ff, rest, out),
+      dig4_u(aa, bb, cc, dd, h, rest, bf, stack, done, ff),
+      Equal.cong(Lex.Sur, Pull.Out,
+        zz => Pull.next.go(1n+ff, rest, Pull.uni.end.go(rest, cp, bf, stack, Pull.GNext{}, done, zz)),
+        Lex.unicode.sur(cp), key, ek)))
+
 # a \u escape's four digits, once the backslash is in: its character is copied
 law et_u:
   for +aa: Char
@@ -1523,20 +1558,72 @@ def et_u(aa, bb, cc, dd, h, rest, bf, stack, done, ff):
   +cp = {D2.hex4(aa, bb, cc, dd) : U32}
   +q = {M3.quad(aa, bb, cc, dd) : Bool}
   +hp = {M3.pu_ok(aa, bb, cc, dd, h) : {Bool.and(q, D2.non_sur(cp)) == True{} : Bool}}
+  et_four(aa, bb, cc, dd, M6.and_left(q, D2.non_sur(cp), hp), Lex.SOk{}, M3.sur_ok(cp, M6.and_right(q, D2.non_sur(cp),
+    hp)), rest, bf, stack, done, ff)
+
+# a low surrogate's escape alone: U+FFFD is copied
+law et_low:
+  for +aa: Char
+  for +bb: Char
+  for +cc: Char
+  for +dd: Char
+  for +h: {D2.piece.ok(D2.PLow{aa, bb, cc, dd}) == True{} : Bool}
+  for +rest: String
+  for +bf: List<&2, Char>
+  for +stack: List<&2, Pull.Frame>
+  for +done: Bool
+  for +ff: Nat
+  {Pull.next.go(1n+ff, SCon{'u', SCon{aa, SCon{bb, SCon{cc, SCon{dd, rest}}}}}, Pull.S{Pull.MEsc{bf}, stack,
+    Pull.GNext{}, done, False{}})
+    == Pull.next.go(1n+ff, rest, Pull.S{Pull.MCopy{D2.lone() <> bf}, stack, Pull.GNext{}, done, False{}}) : Pull.Out}
+
+def et_low(aa, bb, cc, dd, h, rest, bf, stack, done, ff):
+  +cp = {D2.hex4(aa, bb, cc, dd) : U32}
+  +q = {M3.quad(aa, bb, cc, dd) : Bool}
+  +hp = {M3.pl_ok(aa, bb, cc, dd, h) : {Bool.and(q, D2.lo_sur(cp)) == True{} : Bool}}
+  et_four(aa, bb, cc, dd, M6.and_left(q, D2.lo_sur(cp), hp), Lex.SLo{}, M3.sur_lo(cp, M6.and_right(q, D2.lo_sur(cp),
+    hp)), rest, bf, stack, done, ff)
+
+# what reading `rest` after a high surrogate's escape comes to, if the escape
+# was alone: the same as after U+FFFD
+def as_lone(
+  hi: U32,
+  +bb: List<&2, Char>,
+  +rest: String,
+  +stack: List<&2, Pull.Frame>,
+  +done: Bool,
+  +ff: Nat
+) -> Type:
+  {Pull.next.go(1n+ff, rest, Pull.S{Pull.MHi{hi, bb}, stack, Pull.GNext{}, done, False{}})
+    == Pull.next.go(1n+ff, rest, Pull.S{Pull.MCopy{D2.lone() <> bb}, stack, Pull.GNext{}, done, False{}}) : Pull.Out}
+
+# a high surrogate's escape alone: U+FFFD is copied
+law et_high:
+  for +aa: Char
+  for +bb: Char
+  for +cc: Char
+  for +dd: Char
+  for +h: {D2.piece.ok(D2.PHigh{aa, bb, cc, dd}) == True{} : Bool}
+  for +rest: String
+  for +bf: List<&2, Char>
+  for +stack: List<&2, Pull.Frame>
+  for +done: Bool
+  for +ff: Nat
+  for h_w: as_lone(D2.hex4(aa, bb, cc, dd), bf, rest, stack, done, ff)
+  {Pull.next.go(1n+ff, SCon{'u', SCon{aa, SCon{bb, SCon{cc, SCon{dd, rest}}}}}, Pull.S{Pull.MEsc{bf}, stack,
+    Pull.GNext{}, done, False{}})
+    == Pull.next.go(1n+ff, rest, Pull.S{Pull.MCopy{D2.lone() <> bf}, stack, Pull.GNext{}, done, False{}}) : Pull.Out}
+
+def et_high(aa, bb, cc, dd, h, rest, bf, stack, done, ff, h_w):
+  +cp = {D2.hex4(aa, bb, cc, dd) : U32}
+  +q = {M3.quad(aa, bb, cc, dd) : Bool}
+  +hp = {M3.ph_ok(aa, bb, cc, dd, h) : {Bool.and(q, D2.in_hi(cp)) == True{} : Bool}}
   Equal.trans(Pull.Out, Pull.next.go(1n+ff, SCon{'u', SCon{aa, SCon{bb, SCon{cc, SCon{dd, rest}}}}},
     Pull.S{Pull.MEsc{bf}, stack, Pull.GNext{}, done, False{}}),
-    Pull.next.go(1n+ff, SCon{aa, SCon{bb, SCon{cc, SCon{dd, rest}}}}, Pull.S{Pull.MUni{3n, 0, bf}, stack, Pull.GNext{},
-      done, False{}}), Pull.next.go(1n+ff, rest, Pull.S{Pull.MCopy{Chr{cp} <> bf}, stack, Pull.GNext{}, done, False{}}),
-    esc_u(SCon{aa, SCon{bb, SCon{cc, SCon{dd, rest}}}}, bf, stack, done, ff),
-    Equal.trans(Pull.Out, Pull.next.go(1n+ff, SCon{aa, SCon{bb, SCon{cc, SCon{dd, rest}}}}, Pull.S{Pull.MUni{3n, 0, bf},
-      stack, Pull.GNext{}, done, False{}}),
-      Pull.next.go(1n+ff, rest, Pull.uni.end(rest, cp, bf, stack, Pull.GNext{}, done)),
-      Pull.next.go(1n+ff, rest, Pull.S{Pull.MCopy{Chr{cp} <> bf}, stack, Pull.GNext{}, done, False{}}),
-      dig4_u(aa, bb, cc, dd, M6.and_left(q, D2.non_sur(cp), hp), rest, bf, stack, done, ff),
-      Equal.cong(Lex.Sur, Pull.Out,
-        zz => Pull.next.go(1n+ff, rest, Pull.uni.end.go(rest, cp, bf, stack, Pull.GNext{}, done, zz)),
-          Lex.unicode.sur(cp),
-        Lex.SOk{}, M3.sur_ok(cp, M6.and_right(q, D2.non_sur(cp), hp)))))
+    Pull.next.go(1n+ff, rest, Pull.S{Pull.MHi{cp, bf}, stack, Pull.GNext{}, done, False{}}),
+    Pull.next.go(1n+ff, rest, Pull.S{Pull.MCopy{D2.lone() <> bf}, stack, Pull.GNext{}, done, False{}}),
+    et_four(aa, bb, cc, dd, M6.and_left(q, D2.in_hi(cp), hp), Lex.SHi{}, M3.sur_hi(cp, M6.and_right(q, D2.in_hi(cp),
+      hp)), rest, bf, stack, done, ff), h_w)
 
 # a high surrogate and the \u after it: the low one's digits come next
 def hi_done(
@@ -1610,6 +1697,245 @@ def et_pair(h1, h2, h3, h4, l1, l2, l3, l4, h, rest, bf, stack, done, ff):
             zz => Pull.next.go(1n+ff, rest, Pull.lo.end.go(rest, lo, hi, bf, stack, Pull.GNext{}, done, zz)),
             Lex.unicode.sur(lo), Lex.SLo{}, M3.sur_lo(lo, M6.and_right(D2.in_hi(hi), D2.lo_sur(lo), hs)))))))
 
+# a character by its class, after a high surrogate's escape
+law hi_raw.at:
+  for cls: Lex.Class
+  for ctrl: Bool
+  for +uu: U32
+  for ecls: {Lex.classify(Chr{uu}) == cls : Lex.Class}
+  for e92: {U32.is_eq(uu, 92) == False{} : Bool}
+  for +tl: String
+  for +hi: U32
+  for +bb: List<&2, Char>
+  for +stack: List<&2, Pull.Frame>
+  for +done: Bool
+  {Pull.hi.hit.go(Chr{uu}, tl, hi, bb, Pull.C{stack, Pull.GNext{}, done}, cls, ctrl)
+    == Pull.copy.hit.go(Chr{uu}, tl, D2.lone() <> bb, stack, Pull.GNext{}, done, cls, ctrl) : Pull.St}
+
+def hi_raw.at(cls, ctrl, uu, ecls, e92, tl, hi, bb, stack, done):
+  match cls ctrl:
+    case Lex.CPunct{_} True{}:
+      {==}
+    case Lex.CPunct{_} False{}:
+      {==}
+    case Lex.CQuote{} True{}:
+      {==}
+    case Lex.CQuote{} False{}:
+      {==}
+    case Lex.CSpace{} True{}:
+      {==}
+    case Lex.CSpace{} False{}:
+      {==}
+    case Lex.COther{} True{}:
+      {==}
+    case Lex.COther{} False{}:
+      {==}
+    case Lex.CBack{} low:
+      Empty.absurd({Pull.hi.hit.go(Chr{uu}, tl, hi, bb, Pull.C{stack, Pull.GNext{}, done}, Lex.CBack{}, low)
+        == Pull.copy.hit.go(Chr{uu}, tl, D2.lone() <> bb, stack, Pull.GNext{}, done, Lex.CBack{}, low) : Pull.St},
+        M6.false_true(Equal.trans(Bool, False{}, U32.is_eq(uu, 92), True{},
+          Equal.sym(Bool, U32.is_eq(uu, 92), False{}, e92),
+          Equal.cong(U32, Bool, xx => U32.is_eq(xx, 92), uu, 92, M2.cls_back(Chr{uu}, ecls)))))
+
+# a \u escape of no low surrogate, after a high one's, is read as after U+FFFD
+law hi_other:
+  for key: Lex.Sur
+  for +cp: U32
+  for +hi: U32
+  for +rest: String
+  for +bb: List<&2, Char>
+  for +stack: List<&2, Pull.Frame>
+  for +done: Bool
+  for h: {M18.is_slo(key) == False{} : Bool}
+  {Pull.lo.end.go(rest, cp, hi, bb, stack, Pull.GNext{}, done, key)
+    == Pull.uni.end.go(rest, cp, D2.lone() <> bb, stack, Pull.GNext{}, done, key) : Pull.St}
+
+def hi_other(key, cp, hi, rest, bb, stack, done, h):
+  match key:
+    case Lex.SOk{}:
+      {==}
+    case Lex.SHi{}:
+      {==}
+    case Lex.SLo{}:
+      Empty.absurd({Pull.lo.end.go(rest, cp, hi, bb, stack, Pull.GNext{}, done, Lex.SLo{})
+        == Pull.uni.end.go(rest, cp, D2.lone() <> bb, stack, Pull.GNext{}, done, Lex.SLo{}) : Pull.St},
+        M1.true_false(h))
+
+# its four hex digits
+def hi_four(
+  +aa: Char,
+  +b2: Char,
+  +cc: Char,
+  +dd: Char,
+  +h: {M3.quad(aa, b2, cc, dd) == True{} : Bool},
+  +key: Lex.Sur,
+  +ek: {Lex.unicode.sur(D2.hex4(aa, b2, cc, dd)) == key : Lex.Sur},
+  h_k: {M18.is_slo(key) == False{} : Bool},
+  +rest: String,
+  +hi: U32,
+  +bb: List<&2, Char>,
+  +stack: List<&2, Pull.Frame>,
+  +done: Bool,
+  +ff: Nat
+) -> as_lone(hi, bb, SCon{'\\', SCon{'u', SCon{aa, SCon{b2, SCon{cc, SCon{dd, rest}}}}}}, stack, done, ff):
+  +cp = {D2.hex4(aa, b2, cc, dd) : U32}
+  +buf = {D2.lone() <> bb : List<&2, Char>}
+  +text = {SCon{aa, SCon{b2, SCon{cc, SCon{dd, rest}}}} : String}
+  +at_lo = {Pull.S{Pull.MLo{3n, 0, hi, bb}, stack, Pull.GNext{}, done, False{}} : Pull.St}
+  +at_uni = {Pull.S{Pull.MEsc{buf}, stack, Pull.GNext{}, done, False{}} : Pull.St}
+  +lo_in = {Pull.lo.end(rest, cp, hi, bb, stack, Pull.GNext{}, done) : Pull.St}
+  +mid = {Pull.lo.end.go(rest, cp, hi, bb, stack, Pull.GNext{}, done, key) : Pull.St}
+  +end = {Pull.uni.end.go(rest, cp, buf, stack, Pull.GNext{}, done, key) : Pull.St}
+  Equal.trans(Pull.Out, Pull.next.go(1n+ff, text, at_lo), Pull.next.go(1n+ff, rest, mid),
+    Pull.next.go(1n+ff, SCon{'u', text}, at_uni),
+    Equal.trans(Pull.Out, Pull.next.go(1n+ff, text, at_lo), Pull.next.go(1n+ff, rest, lo_in),
+      Pull.next.go(1n+ff, rest, mid), dig4_l(aa, b2, cc, dd, h, rest, hi, bb, stack, done, ff),
+      Equal.cong(Lex.Sur, Pull.Out,
+        zz => Pull.next.go(1n+ff, rest, Pull.lo.end.go(rest, cp, hi, bb, stack, Pull.GNext{}, done, zz)),
+        Lex.unicode.sur(cp), key, ek)),
+    Equal.trans(Pull.Out, Pull.next.go(1n+ff, rest, mid), Pull.next.go(1n+ff, rest, end),
+      Pull.next.go(1n+ff, SCon{'u', text}, at_uni),
+      Equal.cong(Pull.St, Pull.Out, zz => Pull.next.go(1n+ff, rest, zz), mid, end,
+        hi_other(key, cp, hi, rest, bb, stack, done, h_k)),
+      Equal.sym(Pull.Out, Pull.next.go(1n+ff, SCon{'u', text}, at_uni), Pull.next.go(1n+ff, rest, end),
+        et_four(aa, b2, cc, dd, h, key, ek, rest, buf, stack, done, ff))))
+
+# an escape's character other than `u`, after a high surrogate's escape, is
+# read as after U+FFFD
+def hi_esc(
+  +uu: U32,
+  eu: {U32.is_eq(uu, 117) == False{} : Bool},
+  +rest: String,
+  +hi: U32,
+  +bb: List<&2, Char>,
+  +stack: List<&2, Pull.Frame>,
+  +done: Bool,
+  +ff: Nat
+) -> as_lone(hi, bb, SCon{'\\', SCon{Chr{uu}, rest}}, stack, done, ff):
+  es = Equal.sym(Bool, U32.is_eq(uu, 117), False{}, eu)
+  %es : {Pull.next.go(1n+ff, rest, Pull.hiesc.hit.go(Chr{uu}, rest, hi, bb, stack, Pull.GNext{}, done, _))
+    == Pull.next.go(1n+ff, rest, Pull.esc.hit.go(Chr{uu}, rest, D2.lone() <> bb, stack, Pull.GNext{}, done, _))
+    : Pull.Out}
+  {==}
+
+# a piece after a high surrogate's escape, unless it is a low one's, is read as
+# after U+FFFD
+law hi_piece:
+  for pc: D2.Piece
+  for +tl: List<&2, D2.Piece>
+  for +h: {D2.piece.ok(pc) == True{} : Bool}
+  for h_n: {D2.no_low(pc <> tl) == True{} : Bool}
+  for +rest: String
+  for +hi: U32
+  for +bb: List<&2, Char>
+  for +stack: List<&2, Pull.Frame>
+  for +done: Bool
+  for +ff: Nat
+  as_lone(hi, bb, D2.piece.text(pc) ++ rest, stack, done, ff)
+
+def hi_piece(pc, tl, h, h_n, rest, hi, bb, stack, done, ff):
+  match pc:
+    case D2.PRaw{ch}:
+      match ch:
+        case Chr{+uu}:
+          Equal.cong(Pull.St, Pull.Out, zz => Pull.next.go(1n+ff, rest, zz),
+            Pull.hi.hit.go(Chr{uu}, rest, hi, bb, Pull.C{stack, Pull.GNext{}, done}, Lex.classify(Chr{uu}),
+              U32.is_lt(uu, 32)),
+            Pull.copy.hit.go(Chr{uu}, rest, D2.lone() <> bb, stack, Pull.GNext{}, done, Lex.classify(Chr{uu}),
+              U32.is_lt(uu, 32)),
+            hi_raw.at(Lex.classify(Chr{uu}), U32.is_lt(uu, 32), uu, {==}, raw92(uu, h), rest, hi, bb, stack, done))
+    case D2.PEsc{ch}:
+      match ch:
+        case Chr{+uu}:
+          hi_esc(uu, M13.not_u(U32.is_eq(uu, 117), uu, {==}, h), rest, hi, bb, stack, done, ff)
+    case D2.PU{+aa, +b2, +cc, +dd}:
+      +cp = {D2.hex4(aa, b2, cc, dd) : U32}
+      +q = {M3.quad(aa, b2, cc, dd) : Bool}
+      +hp = {M3.pu_ok(aa, b2, cc, dd, h) : {Bool.and(q, D2.non_sur(cp)) == True{} : Bool}}
+      hi_four(aa, b2, cc, dd, M6.and_left(q, D2.non_sur(cp), hp), Lex.SOk{}, M3.sur_ok(cp, M6.and_right(q,
+        D2.non_sur(cp), hp)), {==}, rest, hi, bb, stack, done, ff)
+    case D2.PPair{+h1, +h2, +h3, +h4, +l1, +l2, +l3, +l4}:
+      +c1 = {D2.hex4(h1, h2, h3, h4) : U32}
+      +c2 = {D2.hex4(l1, l2, l3, l4) : U32}
+      +q1 = {M3.quad(h1, h2, h3, h4) : Bool}
+      +q2 = {M3.quad(l1, l2, l3, l4) : Bool}
+      +more = {Bool.and(q2, M3.surs(c1, c2)) : Bool}
+      +hp = {M3.pp_ok(h1, h2, h3, h4, l1, l2, l3, l4, h) : {Bool.and(q1, more) == True{} : Bool}}
+      hi_four(h1, h2, h3, h4, M6.and_left(q1, more, hp), Lex.SHi{}, M3.sur_hi(c1, M13.surs_hi(c1, c2,
+        M6.and_right(q2, M3.surs(c1, c2), M6.and_right(q1, more, hp)))), {==}, SCon{'\\', SCon{'u', SCon{l1,
+        SCon{l2, SCon{l3, SCon{l4, rest}}}}}}, hi, bb, stack, done, ff)
+    case D2.PHigh{+aa, +b2, +cc, +dd}:
+      +cp = {D2.hex4(aa, b2, cc, dd) : U32}
+      +q = {M3.quad(aa, b2, cc, dd) : Bool}
+      +hp = {M3.ph_ok(aa, b2, cc, dd, h) : {Bool.and(q, D2.in_hi(cp)) == True{} : Bool}}
+      hi_four(aa, b2, cc, dd, M6.and_left(q, D2.in_hi(cp), hp), Lex.SHi{}, M3.sur_hi(cp, M6.and_right(q,
+        D2.in_hi(cp), hp)), {==}, rest, hi, bb, stack, done, ff)
+    case D2.PLow{+aa, +b2, +cc, +dd}:
+      M6.no(as_lone(hi, bb, D2.piece.text(D2.PLow{aa, b2, cc, dd}) ++ rest, stack, done, ff), h_n)
+
+# pieces after a high surrogate's escape, up to the closing quote
+law hi_pieces:
+  for ps: List<&2, D2.Piece>
+  for +h: {D2.spell_ok(ps) == True{} : Bool}
+  for h_n: {D2.no_low(ps) == True{} : Bool}
+  for +tail: String
+  for +hi: U32
+  for +bb: List<&2, Char>
+  for +stack: List<&2, Pull.Frame>
+  for +done: Bool
+  for +ff: Nat
+  as_lone(hi, bb, M1.sp(ps, SCon{'"', tail}), stack, done, ff)
+
+def hi_pieces(ps, h, h_n, tail, hi, bb, stack, done, ff):
+  match ps:
+    case Nil{}:
+      {==}
+    case +pc <> +tl:
+      hi_piece(pc, tl, M3.sp_head(pc, tl, h), h_n, M1.sp(tl, SCon{'"', tail}), hi, bb, stack, done, ff)
+
+# what a piece asks of the text after it: a high surrogate's escape is alone
+def waits(
+  pc: D2.Piece,
+  bb: List<&2, Char>,
+  rest: String,
+  stack: List<&2, Pull.Frame>,
+  done: Bool,
+  ff: Nat
+) -> Type:
+  match pc:
+    case D2.PHigh{h1, h2, h3, h4}:
+      as_lone(D2.hex4(h1, h2, h3, h4), bb, rest, stack, done, ff)
+    case _:
+      Unit
+
+# a well spelled string's pieces ask nothing its spelling does not give
+law waits_ok:
+  for pc: D2.Piece
+  for +tl: List<&2, D2.Piece>
+  for +h: {D2.spell_ok(pc <> tl) == True{} : Bool}
+  for +tail: String
+  for +bb: List<&2, Char>
+  for +stack: List<&2, Pull.Frame>
+  for +done: Bool
+  for +ff: Nat
+  waits(pc, bb, M1.sp(tl, SCon{'"', tail}), stack, done, ff)
+
+def waits_ok(pc, tl, h, tail, bb, stack, done, ff):
+  match pc:
+    case D2.PHigh{+h1, +h2, +h3, +h4}:
+      hi_pieces(tl, M3.sp_tail(D2.PHigh{h1, h2, h3, h4}, tl, h), M3.sp_apart(D2.PHigh{h1, h2, h3, h4}, tl, h), tail,
+        D2.hex4(h1, h2, h3, h4), bb, stack, done, ff)
+    case D2.PRaw{_}:
+      Unit{}
+    case D2.PEsc{_}:
+      Unit{}
+    case D2.PU{_, _, _, _}:
+      Unit{}
+    case D2.PPair{_, _, _, _, _, _, _, _}:
+      Unit{}
+    case D2.PLow{_, _, _, _}:
+      Unit{}
+
 # the string mode after one piece, read from `x`
 def pstep(m: Pull.Mode, pc: D2.Piece, bb: List<&2, Char>, x: String) -> Pull.Mode:
   match m pc:
@@ -1655,6 +1981,10 @@ def etail(pc: D2.Piece, rest: String) -> String:
     case D2.PPair{h1, h2, h3, h4, l1, l2, l3, l4}:
       SCon{'u', SCon{h1, SCon{h2, SCon{h3, SCon{h4, SCon{'\\', SCon{'u', SCon{l1, SCon{l2, SCon{l3, SCon{l4,
         rest}}}}}}}}}}}
+    case D2.PHigh{aa, bb, cc, dd}:
+      SCon{'u', SCon{aa, SCon{bb, SCon{cc, SCon{dd, rest}}}}}
+    case D2.PLow{aa, bb, cc, dd}:
+      SCon{'u', SCon{aa, SCon{bb, SCon{cc, SCon{dd, rest}}}}}
 
 # a piece other than a raw character, once its backslash has put the walk in
 # the escape mode holding `bb`
@@ -1667,11 +1997,12 @@ law pg_esc:
   for +done: Bool
   for +ff: Nat
   for h_raw: {is_raw(pc) == False{} : Bool}
+  for h_w: waits(pc, bb, rest, stack, done, ff)
   {Pull.next.go(1n+ff, etail(pc, rest), Pull.S{Pull.MEsc{bb}, stack, Pull.GNext{}, done, False{}})
     == Pull.next.go(1n+ff, rest, Pull.S{Pull.MCopy{D2.piece.char(pc) <> bb}, stack, Pull.GNext{}, done, False{}})
     : Pull.Out}
 
-def pg_esc(pc, h_ok, bb, rest, stack, done, ff, h_raw):
+def pg_esc(pc, h_ok, bb, rest, stack, done, ff, h_raw, h_w):
   match pc:
     case D2.PRaw{+ch}:
       M6.no({Pull.next.go(1n+ff, etail(D2.PRaw{ch}, rest), Pull.S{Pull.MEsc{bb}, stack, Pull.GNext{}, done, False{}})
@@ -1683,6 +2014,10 @@ def pg_esc(pc, h_ok, bb, rest, stack, done, ff, h_raw):
       et_u(aa, b2, cc, dd, h_ok, rest, bb, stack, done, ff)
     case D2.PPair{+h1, +h2, +h3, +h4, +l1, +l2, +l3, +l4}:
       et_pair(h1, h2, h3, h4, l1, l2, l3, l4, h_ok, rest, bb, stack, done, ff)
+    case D2.PHigh{+aa, +b2, +cc, +dd}:
+      et_high(aa, b2, cc, dd, h_ok, rest, bb, stack, done, ff, h_w)
+    case D2.PLow{+aa, +b2, +cc, +dd}:
+      et_low(aa, b2, cc, dd, h_ok, rest, bb, stack, done, ff)
 
 # a piece other than a raw character starts with a backslash
 def esc_text(
@@ -1700,6 +2035,10 @@ def esc_text(
       {==}
     case D2.PPair{h1, h2, h3, h4, l1, l2, l3, l4}:
       {==}
+    case D2.PHigh{aa, bb, cc, dd}:
+      {==}
+    case D2.PLow{aa, bb, cc, dd}:
+      {==}
 
 # the walk over an escape's piece
 law esc_go:
@@ -1712,20 +2051,21 @@ law esc_go:
   for +ff: Nat
   for +h_ok: {D2.piece.ok(pc) == True{} : Bool}
   for +h_raw: {is_raw(pc) == False{} : Bool}
+  for h_w: waits(pc, bb, rest, stack, done, ff)
   for eb: {Pull.next.go(1n+ff, SCon{'\\', etail(pc, rest)}, Pull.S{m, stack, Pull.GNext{}, done, False{}})
     == Pull.next.go(1n+ff, etail(pc, rest), Pull.S{Pull.MEsc{bb}, stack, Pull.GNext{}, done, False{}}) : Pull.Out}
   {Pull.next.go(1n+ff, D2.piece.text(pc) ++ rest, Pull.S{m, stack, Pull.GNext{}, done, False{}})
   == Pull.next.go(1n+ff, rest, Pull.S{Pull.MCopy{D2.piece.char(pc) <> bb}, stack, Pull.GNext{}, done,
     False{}}) : Pull.Out}
 
-def esc_go(m, pc, bb, rest, stack, done, ff, h_ok, h_raw, eb):
+def esc_go(m, pc, bb, rest, stack, done, ff, h_ok, h_raw, h_w, eb):
   %esc_text(pc, rest, h_raw) : {Pull.next.go(1n+ff, _, Pull.S{m, stack, Pull.GNext{}, done, False{}})
     == Pull.next.go(1n+ff, rest, Pull.S{Pull.MCopy{D2.piece.char(pc) <> bb}, stack, Pull.GNext{}, done,
       False{}}) : Pull.Out}
   Equal.trans(Pull.Out, Pull.next.go(1n+ff, SCon{'\\', etail(pc, rest)}, Pull.S{m, stack, Pull.GNext{}, done, False{}}),
     Pull.next.go(1n+ff, etail(pc, rest), Pull.S{Pull.MEsc{bb}, stack, Pull.GNext{}, done, False{}}),
     Pull.next.go(1n+ff, rest, Pull.S{Pull.MCopy{D2.piece.char(pc) <> bb}, stack, Pull.GNext{}, done, False{}}), eb,
-    pg_esc(pc, h_ok, bb, rest, stack, done, ff, h_raw))
+    pg_esc(pc, h_ok, bb, rest, stack, done, ff, h_raw, h_w))
 
 # a piece other than a raw character, read in a mode that its backslash
 # leaves for the escape mode holding `bb`, is copied
@@ -1739,16 +2079,17 @@ law pg_escaped:
   for +ff: Nat
   for +h_ok: {D2.piece.ok(pc) == True{} : Bool}
   for +h_raw: {is_raw(pc) == False{} : Bool}
+  for h_w: waits(pc, bb, rest, stack, done, ff)
   for em: {Pull.MCopy{D2.piece.char(pc) <> bb} == pstep(m, pc, bb, D2.piece.text(pc) ++ rest) : Pull.Mode}
   for eb: {Pull.next.go(1n+ff, SCon{'\\', etail(pc, rest)}, Pull.S{m, stack, Pull.GNext{}, done, False{}})
     == Pull.next.go(1n+ff, etail(pc, rest), Pull.S{Pull.MEsc{bb}, stack, Pull.GNext{}, done, False{}}) : Pull.Out}
   pg_ty(m, pc, bb, rest, stack, done, ff)
 
-def pg_escaped(m, pc, bb, rest, stack, done, ff, h_ok, h_raw, em, eb):
+def pg_escaped(m, pc, bb, rest, stack, done, ff, h_ok, h_raw, h_w, em, eb):
   %em : ({Pull.next.go(1n+ff, D2.piece.text(pc) ++ rest, Pull.S{m, stack, Pull.GNext{}, done, False{}})
     == Pull.next.go(1n+ff, rest, Pull.S{_, stack, Pull.GNext{}, done, False{}}) : Pull.Out} & M15.hold(_, rest,
       D2.piece.char(pc) <> bb))
-  (esc_go(m, pc, bb, rest, stack, done, ff, h_ok, h_raw, eb), {==})
+  (esc_go(m, pc, bb, rest, stack, done, ff, h_ok, h_raw, h_w, eb), {==})
 
 # the backslash of an escape in a copy
 def back_copy(
@@ -1802,9 +2143,10 @@ law pg_copy:
   for +ff: Nat
   for +h_ok: {D2.piece.ok(pc) == True{} : Bool}
   for e: {buf == bb : List<&2, Char>}
+  for h_w: waits(pc, bb, rest, stack, done, ff)
   pg_ty(Pull.MCopy{buf}, pc, bb, rest, stack, done, ff)
 
-def pg_copy(buf, pc, bb, rest, stack, done, ff, h_ok, e):
+def pg_copy(buf, pc, bb, rest, stack, done, ff, h_ok, e, h_w):
   match pc:
     case D2.PRaw{+ch}:
       es = Equal.sym(List<&2, Char>, buf, bb, e)
@@ -1815,18 +2157,30 @@ def pg_copy(buf, pc, bb, rest, stack, done, ff, h_ok, e):
     case D2.PEsc{+ch}:
       es = Equal.sym(List<&2, Char>, buf, bb, e)
       %es : pg_ty(Pull.MCopy{_}, D2.PEsc{ch}, bb, rest, stack, done, ff)
-      pg_escaped(Pull.MCopy{bb}, D2.PEsc{ch}, bb, rest, stack, done, ff, h_ok, {==}, {==}, back_copy(etail(D2.PEsc{ch},
+      pg_escaped(Pull.MCopy{bb}, D2.PEsc{ch}, bb, rest, stack, done, ff, h_ok, {==}, h_w, {==},
+        back_copy(etail(D2.PEsc{ch},
         rest), bb, stack, done, ff))
     case D2.PU{+aa, +b2, +cc, +dd}:
       es = Equal.sym(List<&2, Char>, buf, bb, e)
       %es : pg_ty(Pull.MCopy{_}, D2.PU{aa, b2, cc, dd}, bb, rest, stack, done, ff)
-      pg_escaped(Pull.MCopy{bb}, D2.PU{aa, b2, cc, dd}, bb, rest, stack, done, ff, h_ok, {==}, {==},
+      pg_escaped(Pull.MCopy{bb}, D2.PU{aa, b2, cc, dd}, bb, rest, stack, done, ff, h_ok, {==}, h_w, {==},
         back_copy(etail(D2.PU{aa, b2, cc, dd}, rest), bb, stack, done, ff))
     case D2.PPair{+h1, +h2, +h3, +h4, +l1, +l2, +l3, +l4}:
       es = Equal.sym(List<&2, Char>, buf, bb, e)
       %es : pg_ty(Pull.MCopy{_}, D2.PPair{h1, h2, h3, h4, l1, l2, l3, l4}, bb, rest, stack, done, ff)
-      pg_escaped(Pull.MCopy{bb}, D2.PPair{h1, h2, h3, h4, l1, l2, l3, l4}, bb, rest, stack, done, ff, h_ok, {==}, {==},
+      pg_escaped(Pull.MCopy{bb}, D2.PPair{h1, h2, h3, h4, l1, l2, l3, l4}, bb, rest, stack, done, ff, h_ok, {==}, h_w,
+        {==},
         back_copy(etail(D2.PPair{h1, h2, h3, h4, l1, l2, l3, l4}, rest), bb, stack, done, ff))
+    case D2.PHigh{+aa, +b2, +cc, +dd}:
+      es = Equal.sym(List<&2, Char>, buf, bb, e)
+      %es : pg_ty(Pull.MCopy{_}, D2.PHigh{aa, b2, cc, dd}, bb, rest, stack, done, ff)
+      pg_escaped(Pull.MCopy{bb}, D2.PHigh{aa, b2, cc, dd}, bb, rest, stack, done, ff, h_ok, {==}, h_w, {==},
+        back_copy(etail(D2.PHigh{aa, b2, cc, dd}, rest), bb, stack, done, ff))
+    case D2.PLow{+aa, +b2, +cc, +dd}:
+      es = Equal.sym(List<&2, Char>, buf, bb, e)
+      %es : pg_ty(Pull.MCopy{_}, D2.PLow{aa, b2, cc, dd}, bb, rest, stack, done, ff)
+      pg_escaped(Pull.MCopy{bb}, D2.PLow{aa, b2, cc, dd}, bb, rest, stack, done, ff, h_ok, {==}, h_w, {==},
+        back_copy(etail(D2.PLow{aa, b2, cc, dd}, rest), bb, stack, done, ff))
 
 # a piece read in a span
 law pg_span:
@@ -1842,9 +2196,10 @@ law pg_span:
   for +e_d: {M15.sdrop(cut, nn, U32.is_zero(nn)) == D2.piece.text(pc) ++ rest : String}
   for +e_r: {Lex.tokens.rev(cut, nn, U32.is_zero(nn), []) == bb : List<&2, Char>}
   for +e_s: {D1.short(cut) == True{} : Bool}
+  for h_w: waits(pc, bb, rest, stack, done, ff)
   pg_ty(Pull.MSpan{cut, nn}, pc, bb, rest, stack, done, ff)
 
-def pg_span(cut, nn, pc, bb, rest, stack, done, ff, h_ok, e_d, e_r, e_s):
+def pg_span(cut, nn, pc, bb, rest, stack, done, ff, h_ok, e_d, e_r, e_s, h_w):
   match pc:
     case D2.PRaw{+ch}:
       +top = M2.pos_ne(cut, nn, 4294967295, U32.is_zero(nn), {==}, e_s, ch, rest, e_d)
@@ -1857,14 +2212,36 @@ def pg_span(cut, nn, pc, bb, rest, stack, done, ff, h_ok, e_d, e_r, e_s):
             Equal.cong(List<&2, Char>, List<&2, Char>, xx => ch <> xx, Lex.tokens.rev(cut, nn, U32.is_zero(nn), []), bb,
               e_r)), e_s)))
     case D2.PEsc{+ch}:
-      pg_escaped(Pull.MSpan{cut, nn}, D2.PEsc{ch}, bb, rest, stack, done, ff, h_ok, {==}, {==}, back_span(cut, nn, bb,
+      pg_escaped(Pull.MSpan{cut, nn}, D2.PEsc{ch}, bb, rest, stack, done, ff, h_ok, {==}, h_w, {==}, back_span(cut, nn,
+        bb,
         e_r, etail(D2.PEsc{ch}, rest), stack, done, ff))
     case D2.PU{+aa, +b2, +cc, +dd}:
-      pg_escaped(Pull.MSpan{cut, nn}, D2.PU{aa, b2, cc, dd}, bb, rest, stack, done, ff, h_ok, {==}, {==},
+      pg_escaped(Pull.MSpan{cut, nn}, D2.PU{aa, b2, cc, dd}, bb, rest, stack, done, ff, h_ok, {==}, h_w, {==},
         back_span(cut, nn, bb, e_r, etail(D2.PU{aa, b2, cc, dd}, rest), stack, done, ff))
     case D2.PPair{+h1, +h2, +h3, +h4, +l1, +l2, +l3, +l4}:
       pg_escaped(Pull.MSpan{cut, nn}, D2.PPair{h1, h2, h3, h4, l1, l2, l3, l4}, bb, rest, stack, done, ff, h_ok, {==},
+        h_w,
         {==}, back_span(cut, nn, bb, e_r, etail(D2.PPair{h1, h2, h3, h4, l1, l2, l3, l4}, rest), stack, done, ff))
+    case D2.PHigh{+aa, +b2, +cc, +dd}:
+      pg_escaped(Pull.MSpan{cut, nn}, D2.PHigh{aa, b2, cc, dd}, bb, rest, stack, done, ff, h_ok, {==}, h_w, {==},
+        back_span(cut, nn, bb, e_r, etail(D2.PHigh{aa, b2, cc, dd}, rest), stack, done, ff))
+    case D2.PLow{+aa, +b2, +cc, +dd}:
+      pg_escaped(Pull.MSpan{cut, nn}, D2.PLow{aa, b2, cc, dd}, bb, rest, stack, done, ff, h_ok, {==}, h_w, {==},
+        back_span(cut, nn, bb, e_r, etail(D2.PLow{aa, b2, cc, dd}, rest), stack, done, ff))
+
+# what a piece asks of the text after it, no characters read before it
+def wait_nil(
+  +pc: D2.Piece,
+  +bb: List<&2, Char>,
+  e_b: {bb == [] : List<&2, Char>},
+  +rest: String,
+  +stack: List<&2, Pull.Frame>,
+  +done: Bool,
+  +ff: Nat,
+  h_w: waits(pc, bb, rest, stack, done, ff)
+) -> waits(pc, [], rest, stack, done, ff):
+  %e_b : waits(pc, _, rest, stack, done, ff)
+  h_w
 
 # a piece read just after the opening quote
 law pg_quote:
@@ -1875,11 +2252,12 @@ law pg_quote:
   for +done: Bool
   for +ff: Nat
   for +h_ok: {D2.piece.ok(pc) == True{} : Bool}
-  for e_b: {bb == [] : List<&2, Char>}
+  for +e_b: {bb == [] : List<&2, Char>}
   for +e_s: {D1.short(D2.piece.text(pc) ++ rest) == True{} : Bool}
+  for h_w: waits(pc, bb, rest, stack, done, ff)
   pg_ty(Pull.MQuote{}, pc, bb, rest, stack, done, ff)
 
-def pg_quote(pc, bb, rest, stack, done, ff, h_ok, e_b, e_s):
+def pg_quote(pc, bb, rest, stack, done, ff, h_ok, e_b, e_s, h_w):
   match pc:
     case D2.PRaw{+ch}:
       es = Equal.sym(List<&2, Char>, bb, [], e_b)
@@ -1890,18 +2268,33 @@ def pg_quote(pc, bb, rest, stack, done, ff, h_ok, e_b, e_s):
     case D2.PEsc{+ch}:
       es = Equal.sym(List<&2, Char>, bb, [], e_b)
       %es : pg_ty(Pull.MQuote{}, D2.PEsc{ch}, _, rest, stack, done, ff)
-      pg_escaped(Pull.MQuote{}, D2.PEsc{ch}, [], rest, stack, done, ff, h_ok, {==}, {==}, back_quote(etail(D2.PEsc{ch},
+      pg_escaped(Pull.MQuote{}, D2.PEsc{ch}, [], rest, stack, done, ff, h_ok, {==}, wait_nil(D2.PEsc{ch}, bb, e_b,
+        rest, stack, done, ff, h_w), {==}, back_quote(etail(D2.PEsc{ch},
         rest), stack, done, ff))
     case D2.PU{+aa, +b2, +cc, +dd}:
       es = Equal.sym(List<&2, Char>, bb, [], e_b)
       %es : pg_ty(Pull.MQuote{}, D2.PU{aa, b2, cc, dd}, _, rest, stack, done, ff)
-      pg_escaped(Pull.MQuote{}, D2.PU{aa, b2, cc, dd}, [], rest, stack, done, ff, h_ok, {==}, {==},
+      pg_escaped(Pull.MQuote{}, D2.PU{aa, b2, cc, dd}, [], rest, stack, done, ff, h_ok, {==}, wait_nil(D2.PU{aa, b2,
+        cc, dd}, bb, e_b, rest, stack, done, ff, h_w), {==},
         back_quote(etail(D2.PU{aa, b2, cc, dd}, rest), stack, done, ff))
     case D2.PPair{+h1, +h2, +h3, +h4, +l1, +l2, +l3, +l4}:
       es = Equal.sym(List<&2, Char>, bb, [], e_b)
       %es : pg_ty(Pull.MQuote{}, D2.PPair{h1, h2, h3, h4, l1, l2, l3, l4}, _, rest, stack, done, ff)
-      pg_escaped(Pull.MQuote{}, D2.PPair{h1, h2, h3, h4, l1, l2, l3, l4}, [], rest, stack, done, ff, h_ok, {==}, {==},
+      pg_escaped(Pull.MQuote{}, D2.PPair{h1, h2, h3, h4, l1, l2, l3, l4}, [], rest, stack, done, ff, h_ok, {==}, h_w,
+        {==},
         back_quote(etail(D2.PPair{h1, h2, h3, h4, l1, l2, l3, l4}, rest), stack, done, ff))
+    case D2.PHigh{+aa, +b2, +cc, +dd}:
+      es = Equal.sym(List<&2, Char>, bb, [], e_b)
+      %es : pg_ty(Pull.MQuote{}, D2.PHigh{aa, b2, cc, dd}, _, rest, stack, done, ff)
+      pg_escaped(Pull.MQuote{}, D2.PHigh{aa, b2, cc, dd}, [], rest, stack, done, ff, h_ok, {==}, wait_nil(D2.PHigh{aa,
+        b2, cc, dd}, bb, e_b, rest, stack, done, ff, h_w), {==},
+        back_quote(etail(D2.PHigh{aa, b2, cc, dd}, rest), stack, done, ff))
+    case D2.PLow{+aa, +b2, +cc, +dd}:
+      es = Equal.sym(List<&2, Char>, bb, [], e_b)
+      %es : pg_ty(Pull.MQuote{}, D2.PLow{aa, b2, cc, dd}, _, rest, stack, done, ff)
+      pg_escaped(Pull.MQuote{}, D2.PLow{aa, b2, cc, dd}, [], rest, stack, done, ff, h_ok, {==}, wait_nil(D2.PLow{aa,
+        b2, cc, dd}, bb, e_b, rest, stack, done, ff, h_w), {==},
+        back_quote(etail(D2.PLow{aa, b2, cc, dd}, rest), stack, done, ff))
 
 # a piece, read in whatever string mode holds the characters so far
 law piece_go:
@@ -1914,18 +2307,19 @@ law piece_go:
   for +ff: Nat
   for +h_ok: {D2.piece.ok(pc) == True{} : Bool}
   for h_h: M15.hold(m, D2.piece.text(pc) ++ rest, bb)
+  for h_w: waits(pc, bb, rest, stack, done, ff)
   pg_ty(m, pc, bb, rest, stack, done, ff)
 
-def piece_go(m, pc, bb, rest, stack, done, ff, h_ok, h_h):
+def piece_go(m, pc, bb, rest, stack, done, ff, h_ok, h_h, h_w):
   match m:
     case Pull.MQuote{}:
       (e_b, e_s) = h_h
-      pg_quote(pc, bb, rest, stack, done, ff, h_ok, e_b, e_s)
+      pg_quote(pc, bb, rest, stack, done, ff, h_ok, e_b, e_s, h_w)
     case Pull.MSpan{+cut, +nn}:
       (e_d, (e_r, e_s)) = h_h
-      pg_span(cut, nn, pc, bb, rest, stack, done, ff, h_ok, e_d, e_r, e_s)
+      pg_span(cut, nn, pc, bb, rest, stack, done, ff, h_ok, e_d, e_r, e_s, h_w)
     case Pull.MCopy{+buf}:
-      pg_copy(buf, pc, bb, rest, stack, done, ff, h_ok, h_h)
+      pg_copy(buf, pc, bb, rest, stack, done, ff, h_ok, h_h, h_w)
     case Pull.MIdle{}:
       Empty.absurd(pg_ty(Pull.MIdle{}, pc, bb, rest, stack, done, ff), h_h)
     case Pull.MWord{a1, a2, a3}:
@@ -1944,14 +2338,8 @@ def piece_go(m, pc, bb, rest, stack, done, ff, h_ok, h_h):
       Empty.absurd(pg_ty(Pull.MSkStr{}, pc, bb, rest, stack, done, ff), h_h)
     case Pull.MSkEsc{}:
       Empty.absurd(pg_ty(Pull.MSkEsc{}, pc, bb, rest, stack, done, ff), h_h)
-    case Pull.MSkUni{a1, a2}:
-      Empty.absurd(pg_ty(Pull.MSkUni{a1, a2}, pc, bb, rest, stack, done, ff), h_h)
-    case Pull.MSkHi{a1}:
-      Empty.absurd(pg_ty(Pull.MSkHi{a1}, pc, bb, rest, stack, done, ff), h_h)
-    case Pull.MSkHiEsc{a1}:
-      Empty.absurd(pg_ty(Pull.MSkHiEsc{a1}, pc, bb, rest, stack, done, ff), h_h)
-    case Pull.MSkLo{a1, a2, a3}:
-      Empty.absurd(pg_ty(Pull.MSkLo{a1, a2, a3}, pc, bb, rest, stack, done, ff), h_h)
+    case Pull.MSkUni{a1}:
+      Empty.absurd(pg_ty(Pull.MSkUni{a1}, pc, bb, rest, stack, done, ff), h_h)
     case Pull.MDone{a1, a2}:
       Empty.absurd(pg_ty(Pull.MDone{a1, a2}, pc, bb, rest, stack, done, ff), h_h)
     case Pull.MRest{a1}:
@@ -2046,20 +2434,19 @@ law pieces_go:
   for +done: Bool
   for +ff: Nat
   for +h_ok: {D2.spell_ok(ps) == True{} : Bool}
-  for h_h: M15.hold(m, M1.sp(ps, tail), bb)
-  pcs_ty(ps, m, bb, tail, stack, done, ff)
+  for h_h: M15.hold(m, M1.sp(ps, SCon{'"', tail}), bb)
+  pcs_ty(ps, m, bb, SCon{'"', tail}, stack, done, ff)
 
 def pieces_go(ps, m, bb, tail, stack, done, ff, h_ok, h_h):
   match ps:
     case Nil{}:
       ({==}, h_h)
     case +pc <> +tl:
-      +hp = M6.and_left(D2.piece.ok(pc), D2.spell_ok(tl), h_ok)
-      +ht = M6.and_right(D2.piece.ok(pc), D2.spell_ok(tl), h_ok)
-      pieces_go.cons(pc, tl, m, bb, tail, stack, done, ff, piece_go(m, pc, bb, M1.sp(tl, tail), stack, done, ff, hp,
-          h_h),
-        hh => pieces_go(tl, pstep(m, pc, bb, M1.sp(pc <> tl, tail)), D2.piece.char(pc) <> bb, tail, stack, done, ff, ht,
-          hh))
+      +end = {SCon{'"', tail} : String}
+      pieces_go.cons(pc, tl, m, bb, end, stack, done, ff, piece_go(m, pc, bb, M1.sp(tl, end), stack, done, ff,
+          M3.sp_head(pc, tl, h_ok), h_h, waits_ok(pc, tl, h_ok, tail, bb, stack, done, ff)),
+        hh => pieces_go(tl, pstep(m, pc, bb, M1.sp(pc <> tl, end)), D2.piece.char(pc) <> bb, tail, stack, done, ff,
+          M3.sp_tail(pc, tl, h_ok), hh))
 
 # pieces' characters reversed onto a buffer, read back
 law text_pcs.go:
@@ -2284,16 +2671,7 @@ def str_fin_v(mm, bb, tail, stack, h_v, xx, e0, hh):
     case Pull.MSkEsc{}:
       Empty.absurd(strm(Pull.Cur{SCon{'"', xx}, stack, False{}, False{}}, [D1.VStr{Lex.text(bb)}], M4.aft(tail, stack)),
         hh)
-    case Pull.MSkUni{a1, a2}:
-      Empty.absurd(strm(Pull.Cur{SCon{'"', xx}, stack, False{}, False{}}, [D1.VStr{Lex.text(bb)}], M4.aft(tail, stack)),
-        hh)
-    case Pull.MSkHi{a1}:
-      Empty.absurd(strm(Pull.Cur{SCon{'"', xx}, stack, False{}, False{}}, [D1.VStr{Lex.text(bb)}], M4.aft(tail, stack)),
-        hh)
-    case Pull.MSkHiEsc{a1}:
-      Empty.absurd(strm(Pull.Cur{SCon{'"', xx}, stack, False{}, False{}}, [D1.VStr{Lex.text(bb)}], M4.aft(tail, stack)),
-        hh)
-    case Pull.MSkLo{a1, a2, a3}:
+    case Pull.MSkUni{a1}:
       Empty.absurd(strm(Pull.Cur{SCon{'"', xx}, stack, False{}, False{}}, [D1.VStr{Lex.text(bb)}], M4.aft(tail, stack)),
         hh)
     case Pull.MDone{a1, a2}:
@@ -2400,16 +2778,7 @@ def str_fin_k(mm, bb, tail, fr, frames, xx, e0, hh):
     case Pull.MSkEsc{}:
       Empty.absurd(strm(Pull.Cur{SCon{'"', xx}, Pull.FObj{Pull.SKey{}, fr} <> frames, False{}, False{}},
         [D1.VKey{Lex.text(bb)}], Pull.Cur{tail, Pull.FObj{Pull.SCol{}, False{}} <> frames, False{}, False{}}), hh)
-    case Pull.MSkUni{a1, a2}:
-      Empty.absurd(strm(Pull.Cur{SCon{'"', xx}, Pull.FObj{Pull.SKey{}, fr} <> frames, False{}, False{}},
-        [D1.VKey{Lex.text(bb)}], Pull.Cur{tail, Pull.FObj{Pull.SCol{}, False{}} <> frames, False{}, False{}}), hh)
-    case Pull.MSkHi{a1}:
-      Empty.absurd(strm(Pull.Cur{SCon{'"', xx}, Pull.FObj{Pull.SKey{}, fr} <> frames, False{}, False{}},
-        [D1.VKey{Lex.text(bb)}], Pull.Cur{tail, Pull.FObj{Pull.SCol{}, False{}} <> frames, False{}, False{}}), hh)
-    case Pull.MSkHiEsc{a1}:
-      Empty.absurd(strm(Pull.Cur{SCon{'"', xx}, Pull.FObj{Pull.SKey{}, fr} <> frames, False{}, False{}},
-        [D1.VKey{Lex.text(bb)}], Pull.Cur{tail, Pull.FObj{Pull.SCol{}, False{}} <> frames, False{}, False{}}), hh)
-    case Pull.MSkLo{a1, a2, a3}:
+    case Pull.MSkUni{a1}:
       Empty.absurd(strm(Pull.Cur{SCon{'"', xx}, Pull.FObj{Pull.SKey{}, fr} <> frames, False{}, False{}},
         [D1.VKey{Lex.text(bb)}], Pull.Cur{tail, Pull.FObj{Pull.SCol{}, False{}} <> frames, False{}, False{}}), hh)
     case Pull.MDone{a1, a2}:
@@ -2471,7 +2840,7 @@ law next_str_v:
     M4.aft(tail, stack))
 
 def next_str_v(ps, tail, stack, h_ok, h_v, h_s):
-  next_str_v.go(ps, tail, stack, h_v, pieces_go(ps, Pull.MQuote{}, [], SCon{'"', tail}, stack, False{}, 3n, h_ok,
+  next_str_v.go(ps, tail, stack, h_v, pieces_go(ps, Pull.MQuote{}, [], tail, stack, False{}, 3n, h_ok,
     ({==}, h_s)))
 
 # a member's name, once its pieces' walk is in hand
@@ -2505,7 +2874,7 @@ law next_str_k:
     [D1.VKey{D2.spelled(ps)}], Pull.Cur{tail, Pull.FObj{Pull.SCol{}, False{}} <> frames, False{}, False{}})
 
 def next_str_k(ps, tail, fr, frames, h_ok, h_s):
-  next_str_k.go(ps, tail, fr, frames, pieces_go(ps, Pull.MQuote{}, [], SCon{'"', tail},
+  next_str_k.go(ps, tail, fr, frames, pieces_go(ps, Pull.MQuote{}, [], tail,
     Pull.FObj{Pull.SKey{}, fr} <> frames, False{}, 3n, h_ok, ({==}, h_s)))
 
 # laws/CursorEventsMatchParse.bend: the cursor on a derivation's text
@@ -5945,7 +6314,7 @@ def ss_uend(_tt, _tl, cp, _buf, _stack, bf, tk, h_s, sr, e, hp):
     case Lex.SHi{}:
       (h_s, ({==}, (Lex.Lex{Lex.Hi{cp}, bf, tk}, (e, ({==}, hp)))))
     case Lex.SLo{}:
-      Unit{}
+      (h_s, ({==}, (Lex.Lex{Lex.Str{}, D2.lone() <> bf, tk}, (e, ({==}, hp)))))
 
 # one hex digit of a \u escape is in
 law ss_uput:
@@ -6001,6 +6370,32 @@ def ss_uni(tt, ch, tl, left, acc, buf, stack, bf, tk, h_s, e, hp, hx, ehx):
         zz => Lex.unicode.go(left, acc, ch, bf, tk, zz), Lex.hex.ok(Char.to_u32(ch)), True{}, ehx))),
         hp)
 
+# the lexer on a character after a high surrogate's escape, unless it is a
+# backslash: as after U+FFFD
+def hi_lx(
+  +tt: String,
+  +ch: Char,
+  +tl: String,
+  +hi: U32,
+  +bf: List<&2, Char>,
+  +tk: List<&2, Lex.Tok>,
+  +cls: Lex.Class,
+  +ecls: {Lex.classify(ch) == cls : Lex.Class},
+  h_b: {Lex.step(Lex.Hi{hi}, cls, ch, bf, tk) == Lex.step(Lex.Str{}, cls, ch, D2.lone() <> bf, tk) : Lex.Lex},
+  e: M6.lx_e(tt, SCon{ch, tl}, Lex.Lex{Lex.Hi{hi}, bf, tk})
+) -> M6.lx_e(tt, SCon{ch, tl}, Lex.Lex{Lex.Str{}, D2.lone() <> bf, tk}):
+  +at = {Lex.step(Lex.Hi{hi}, Lex.classify(ch), ch, bf, tk) : Lex.Lex}
+  +to = {Lex.step(Lex.Str{}, Lex.classify(ch), ch, D2.lone() <> bf, tk) : Lex.Lex}
+  +mid = {Lex.step(Lex.Hi{hi}, cls, ch, bf, tk) : Lex.Lex}
+  +end = {Lex.step(Lex.Str{}, cls, ch, D2.lone() <> bf, tk) : Lex.Lex}
+  Equal.trans(Lex.Lex, Lex.run(String.to_list(tt), M6.lx0()), Lex.run(String.to_list(tl), at),
+    Lex.run(String.to_list(tl), to), e, Equal.cong(Lex.Lex, Lex.Lex, zz => Lex.run(String.to_list(tl), zz), at, to,
+      Equal.trans(Lex.Lex, at, mid, to,
+        Equal.cong(Lex.Class, Lex.Lex, zz => Lex.step(Lex.Hi{hi}, zz, ch, bf, tk), Lex.classify(ch), cls, ecls),
+        Equal.trans(Lex.Lex, mid, end, to, h_b,
+          Equal.cong(Lex.Class, Lex.Lex, zz => Lex.step(Lex.Str{}, zz, ch, D2.lone() <> bf, tk), cls,
+            Lex.classify(ch), Equal.sym(Lex.Class, Lex.classify(ch), cls, ecls))))))
+
 # the character after a high surrogate's escape, by its class
 law ss_hi:
   for +tt: String
@@ -6016,26 +6411,46 @@ law ss_hi:
   for +hp: {M6.prel(stack, False{}, M6.pst(Lex.Lex{Lex.Hi{hi}, bf, tk})) == True{} : Bool}
   for cls: Lex.Class
   for +ecls: {Lex.classify(ch) == cls : Lex.Class}
-  M4.sinv(tt, tl, Pull.hi.hit.go(tl, hi, buf, stack, Pull.GNext{}, False{}, cls))
+  for ctl: Bool
+  for +ect: {U32.is_lt(Char.to_u32(ch), 32) == ctl : Bool}
+  M4.sinv(tt, tl, Pull.hi.hit.go(ch, tl, hi, buf, Pull.C{stack, Pull.GNext{}, False{}}, cls, ctl))
 
-def ss_hi(tt, ch, tl, hi, _buf, _stack, bf, tk, h_s, e, hp, cls, ecls):
-  match cls:
-    case Lex.CBack{}:
+def ss_hi(tt, ch, tl, hi, buf, stack, bf, tk, h_s, e, hp, cls, ecls, ctl, ect):
+  match cls ctl:
+    case Lex.CBack{} True{}:
+      Unit{}
+    case Lex.CBack{} False{}:
       (M2.short_tail(ch, tl, h_s), ({==}, (Lex.Lex{Lex.HiEsc{hi}, bf, tk}, (Equal.trans(Lex.Lex,
-        Lex.run(String.to_list(tt), M6.lx0()), Lex.run(String.to_list(tl), Lex.step.hi.go(hi, bf, tk,
-        U32.is_eq(Char.to_u32(ch), 92))), Lex.run(String.to_list(tl), Lex.Lex{Lex.HiEsc{hi}, bf, tk}), e,
-        Equal.cong(Lex.Lex, Lex.Lex, zz => Lex.run(String.to_list(tl), zz), Lex.step.hi.go(hi, bf, tk,
-        U32.is_eq(Char.to_u32(ch), 92)), Lex.Lex{Lex.HiEsc{hi}, bf, tk}, Equal.cong(U32, Lex.Lex,
-        zz => Lex.step.hi.go(hi, bf, tk, U32.is_eq(zz, 92)), Char.to_u32(ch), 92, M2.cls_back(ch, ecls)))), ({==},
-            hp)))))
-    case Lex.CPunct{_}:
-      Unit{}
-    case Lex.CQuote{}:
-      Unit{}
-    case Lex.CSpace{}:
-      Unit{}
-    case Lex.COther{}:
-      Unit{}
+        Lex.run(String.to_list(tt), M6.lx0()), Lex.run(String.to_list(tl), Lex.step(Lex.Hi{hi}, Lex.classify(ch), ch,
+        bf, tk)), Lex.run(String.to_list(tl), Lex.Lex{Lex.HiEsc{hi}, bf, tk}), e, Equal.cong(Lex.Class, Lex.Lex,
+        zz => Lex.run(String.to_list(tl), Lex.step(Lex.Hi{hi}, zz, ch, bf, tk)), Lex.classify(ch), Lex.CBack{}, ecls)),
+        ({==}, hp)))))
+    case Lex.CPunct{+pt} True{}:
+      ss_copy(tt, ch, tl, D2.lone() <> buf, stack, D2.lone() <> bf, tk, h_s, hi_lx(tt, ch, tl, hi, bf, tk,
+        Lex.CPunct{pt},
+        ecls, {==}, e), hp, Lex.CPunct{pt}, ecls, True{}, ect)
+    case Lex.CPunct{+pt} False{}:
+      ss_copy(tt, ch, tl, D2.lone() <> buf, stack, D2.lone() <> bf, tk, h_s, hi_lx(tt, ch, tl, hi, bf, tk,
+        Lex.CPunct{pt},
+        ecls, {==}, e), hp, Lex.CPunct{pt}, ecls, False{}, ect)
+    case Lex.CQuote{} True{}:
+      ss_copy(tt, ch, tl, D2.lone() <> buf, stack, D2.lone() <> bf, tk, h_s, hi_lx(tt, ch, tl, hi, bf, tk, Lex.CQuote{},
+        ecls, {==}, e), hp, Lex.CQuote{}, ecls, True{}, ect)
+    case Lex.CQuote{} False{}:
+      ss_copy(tt, ch, tl, D2.lone() <> buf, stack, D2.lone() <> bf, tk, h_s, hi_lx(tt, ch, tl, hi, bf, tk, Lex.CQuote{},
+        ecls, {==}, e), hp, Lex.CQuote{}, ecls, False{}, ect)
+    case Lex.CSpace{} True{}:
+      ss_copy(tt, ch, tl, D2.lone() <> buf, stack, D2.lone() <> bf, tk, h_s, hi_lx(tt, ch, tl, hi, bf, tk, Lex.CSpace{},
+        ecls, {==}, e), hp, Lex.CSpace{}, ecls, True{}, ect)
+    case Lex.CSpace{} False{}:
+      ss_copy(tt, ch, tl, D2.lone() <> buf, stack, D2.lone() <> bf, tk, h_s, hi_lx(tt, ch, tl, hi, bf, tk, Lex.CSpace{},
+        ecls, {==}, e), hp, Lex.CSpace{}, ecls, False{}, ect)
+    case Lex.COther{} True{}:
+      ss_copy(tt, ch, tl, D2.lone() <> buf, stack, D2.lone() <> bf, tk, h_s, hi_lx(tt, ch, tl, hi, bf, tk, Lex.COther{},
+        ecls, {==}, e), hp, Lex.COther{}, ecls, True{}, ect)
+    case Lex.COther{} False{}:
+      ss_copy(tt, ch, tl, D2.lone() <> buf, stack, D2.lone() <> bf, tk, h_s, hi_lx(tt, ch, tl, hi, bf, tk, Lex.COther{},
+        ecls, {==}, e), hp, Lex.COther{}, ecls, False{}, ect)
 
 # the character after a high surrogate's escape and a backslash, once whether it is u is named
 law ss_hiesc:
@@ -6052,21 +6467,25 @@ law ss_hiesc:
   for +hp: {M6.prel(stack, False{}, M6.pst(Lex.Lex{Lex.HiEsc{hi}, bf, tk})) == True{} : Bool}
   for isu: Bool
   for +eu: {U32.is_eq(Char.to_u32(ch), 117) == isu : Bool}
-  M4.sinv(tt, tl, Pull.hiesc.hit.go(tl, hi, buf, stack, Pull.GNext{}, False{}, isu))
+  M4.sinv(tt, tl, Pull.hiesc.hit.go(ch, tl, hi, buf, stack, Pull.GNext{}, False{}, isu))
 
-def ss_hiesc(tt, ch, tl, hi, _buf, _stack, bf, tk, h_s, e, hp, isu, eu):
+def ss_hiesc(tt, ch, tl, hi, buf, stack, bf, tk, h_s, e, hp, isu, eu):
   match isu:
     case True{}:
       (M2.short_tail(ch, tl, h_s), ({==}, (Lex.Lex{Lex.Lo{3n, 0, hi}, bf, tk}, (Equal.trans(Lex.Lex,
-        Lex.run(String.to_list(tt), M6.lx0()), Lex.run(String.to_list(tl), Lex.step.hiesc.go(hi, bf, tk,
+        Lex.run(String.to_list(tt), M6.lx0()), Lex.run(String.to_list(tl), Lex.step.hiesc.go(ch, hi, bf, tk,
         U32.is_eq(Char.to_u32(ch), 117))), Lex.run(String.to_list(tl), Lex.Lex{Lex.Lo{3n, 0, hi}, bf, tk}), e,
-        Equal.cong(Lex.Lex, Lex.Lex, zz => Lex.run(String.to_list(tl), zz), Lex.step.hiesc.go(hi, bf, tk,
-        U32.is_eq(Char.to_u32(ch), 117)), Lex.Lex{Lex.Lo{3n, 0, hi}, bf, tk}, Equal.cong(Bool, Lex.Lex,
-        zz => Lex.step.hiesc.go(hi, bf, tk, zz), U32.is_eq(Char.to_u32(ch), 117), True{}, eu))), ({==}, hp)))))
+        Equal.cong(Bool, Lex.Lex, zz => Lex.run(String.to_list(tl), Lex.step.hiesc.go(ch, hi, bf, tk, zz)),
+          U32.is_eq(Char.to_u32(ch), 117), True{}, eu)), ({==}, hp)))))
     case False{}:
-      Unit{}
+      ss_escp(tt, tl, D2.lone() <> buf, stack, D2.lone() <> bf, tk, M2.short_tail(ch, tl, h_s), Lex.unescape(ch),
+        Equal.trans(Lex.Lex, Lex.run(String.to_list(tt), M6.lx0()), Lex.run(String.to_list(tl), Lex.step.hiesc.go(ch,
+        hi, bf, tk, U32.is_eq(Char.to_u32(ch), 117))), Lex.run(String.to_list(tl), Lex.escape.put(Lex.unescape(ch),
+        D2.lone() <> bf, tk)), e, Equal.cong(Bool, Lex.Lex, zz => Lex.run(String.to_list(tl), Lex.step.hiesc.go(ch, hi,
+        bf, tk, zz)), U32.is_eq(Char.to_u32(ch), 117), False{}, eu)), hp)
 
-# four hex digits of a low surrogate's \u escape are in, once its kind is named
+# four hex digits of the \u escape after a high surrogate's are in, once its
+# kind is named
 law ss_lend:
   for +tt: String
   for +tl: String
@@ -6082,16 +6501,16 @@ law ss_lend:
   for +hp: {M6.prel(stack, False{}, M6.pst(Lex.Lex{Lex.Esc{}, bf, tk})) == True{} : Bool}
   M4.sinv(tt, tl, Pull.lo.end.go(tl, lo, hi, buf, stack, Pull.GNext{}, False{}, sr))
 
-def ss_lend(_tt, _tl, lo, hi, _buf, _stack, bf, tk, h_s, sr, e, hp):
+def ss_lend(tt, tl, lo, hi, buf, stack, bf, tk, h_s, sr, e, hp):
   match sr:
     case Lex.SLo{}:
       (h_s, ({==}, (Lex.Lex{Lex.Str{}, Char.from_u32(Lex.unicode.pair(hi, lo)) <> bf, tk}, (e, ({==}, hp)))))
     case Lex.SOk{}:
-      Unit{}
+      ss_uend(tt, tl, lo, D2.lone() <> buf, stack, D2.lone() <> bf, tk, h_s, Lex.SOk{}, e, hp)
     case Lex.SHi{}:
-      Unit{}
+      ss_uend(tt, tl, lo, D2.lone() <> buf, stack, D2.lone() <> bf, tk, h_s, Lex.SHi{}, e, hp)
 
-# one hex digit of a low surrogate's \u escape is in
+# one hex digit of the \u escape after a high surrogate's is in
 law ss_lput:
   for +tt: String
   for +tl: String
@@ -6116,7 +6535,8 @@ def ss_lput(tt, tl, left, acc, hi, dig, buf, stack, bf, tk, h_s, e, hp):
     case 1n+pp:
       (h_s, ({==}, (Lex.Lex{Lex.Lo{pp, (acc * 16 + dig : U32), hi}, bf, tk}, (e, ({==}, hp)))))
 
-# a hex digit of a low surrogate's \u escape, once whether it is one is named
+# a hex digit of the \u escape after a high surrogate's, once whether it is
+# one is named
 law ss_lo:
   for +tt: String
   for +ch: Char
@@ -6368,15 +6788,17 @@ law sm_hi.l:
   for +e: M6.lx_e(tt, SCon{ch, tl}, lx)
   for +hm: {M4.lxmode(lx) == M4.mo(Pull.MHi{hi, buf}) : Lex.Mode}
   for +hp: {M6.prel(stack, False{}, M6.pst(lx)) == True{} : Bool}
-  M4.sinv(tt, tl, Pull.hi.hit(tl, hi, buf, stack, Pull.GNext{}, done, False{}, Lex.classify(ch)))
+  M4.sinv(tt, tl, Pull.hi.hit(ch, tl, hi, buf, Pull.C{stack, Pull.GNext{}, done}, False{}, Lex.classify(ch),
+    U32.is_lt(Char.to_u32(ch), 32)))
 
 def sm_hi.l(tt, ch, tl, hi, buf, stack, done, h_s, hd, lx, e, hm, hp):
   match lx:
     case Lex.Lex{+md, +bf, +tk}:
       es = Equal.sym(Bool, done, False{}, hd)
-      %es : M4.sinv(tt, tl, Pull.hi.hit(tl, hi, buf, stack, Pull.GNext{}, _, False{}, Lex.classify(ch)))
+      %es : M4.sinv(tt, tl, Pull.hi.hit(ch, tl, hi, buf, Pull.C{stack, Pull.GNext{}, _}, False{}, Lex.classify(ch),
+        U32.is_lt(Char.to_u32(ch), 32)))
       ss_hi(tt, ch, tl, hi, buf, stack, bf, tk, h_s, lxfix_e(tt, SCon{ch, tl}, md, Lex.Hi{hi}, bf, tk, hm, e),
-        lxfix_p(stack, md, Lex.Hi{hi}, bf, tk, hm, hp), Lex.classify(ch), {==})
+        lxfix_p(stack, md, Lex.Hi{hi}, bf, tk, hm, hp), Lex.classify(ch), {==}, U32.is_lt(Char.to_u32(ch), 32), {==})
 
 # one character in a string mode: the cursor fails or stays in step
 law sm_hi:
@@ -6388,7 +6810,8 @@ law sm_hi:
   for +stack: List<&2, Pull.Frame>
   for +done: Bool
   for hh: M4.sminv(tt, SCon{ch, tl}, Pull.MHi{hi, buf}, stack, done)
-  M4.sinv(tt, tl, Pull.hi.hit(tl, hi, buf, stack, Pull.GNext{}, done, False{}, Lex.classify(ch)))
+  M4.sinv(tt, tl, Pull.hi.hit(ch, tl, hi, buf, Pull.C{stack, Pull.GNext{}, done}, False{}, Lex.classify(ch),
+    U32.is_lt(Char.to_u32(ch), 32)))
 
 def sm_hi(tt, ch, tl, hi, buf, stack, done, hh):
   (h_s, (hd, (+lx, (e, (hm, hp))))) = hh
@@ -6551,13 +6974,7 @@ def pgo_inv(tt, ff, xx, st, hh, hst):
       hh
     case 0n SNil{} Pull.S{Pull.MSkEsc{}, +stack, +goal, +done, +bad}:
       hh
-    case 0n SNil{} Pull.S{Pull.MSkUni{+l1, +a1}, +stack, +goal, +done, +bad}:
-      hh
-    case 0n SNil{} Pull.S{Pull.MSkHi{+h1}, +stack, +goal, +done, +bad}:
-      hh
-    case 0n SNil{} Pull.S{Pull.MSkHiEsc{+h1}, +stack, +goal, +done, +bad}:
-      hh
-    case 0n SNil{} Pull.S{Pull.MSkLo{+l1, +a1, +h1}, +stack, +goal, +done, +bad}:
+    case 0n SNil{} Pull.S{Pull.MSkUni{+l1}, +stack, +goal, +done, +bad}:
       hh
     case 0n SNil{} Pull.S{Pull.MQuote{}, +stack, +goal, +done, +bad}:
       hh
@@ -6589,13 +7006,7 @@ def pgo_inv(tt, ff, xx, st, hh, hst):
       hh
     case 0n SCon{+ch, +tl} Pull.S{Pull.MSkEsc{}, +stack, +goal, +done, +bad}:
       hh
-    case 0n SCon{+ch, +tl} Pull.S{Pull.MSkUni{+l1, +a1}, +stack, +goal, +done, +bad}:
-      hh
-    case 0n SCon{+ch, +tl} Pull.S{Pull.MSkHi{+h1}, +stack, +goal, +done, +bad}:
-      hh
-    case 0n SCon{+ch, +tl} Pull.S{Pull.MSkHiEsc{+h1}, +stack, +goal, +done, +bad}:
-      hh
-    case 0n SCon{+ch, +tl} Pull.S{Pull.MSkLo{+l1, +a1, +h1}, +stack, +goal, +done, +bad}:
+    case 0n SCon{+ch, +tl} Pull.S{Pull.MSkUni{+l1}, +stack, +goal, +done, +bad}:
       hh
     case 0n SCon{+ch, +tl} Pull.S{Pull.MQuote{}, +stack, +goal, +done, +bad}:
       hh
@@ -6721,52 +7132,17 @@ def pgo_inv(tt, ff, xx, st, hh, hst):
     case 1n+pp SNil{} Pull.S{Pull.MSkEsc{}, +stack, Pull.GSkip{+g1}, +done, True{}}:
       Empty.absurd(oinv(tt, Pull.next.go(1n+pp, SNil{}, Pull.S{Pull.MSkEsc{}, stack, Pull.GSkip{g1}, done, True{}})),
         hh)
-    case 1n+pp SNil{} Pull.S{Pull.MSkUni{+l1, +a1}, +stack, Pull.GNext{}, +done, False{}}:
-      Empty.absurd(oinv(tt, Pull.next.go(1n+pp, SNil{}, Pull.S{Pull.MSkUni{l1, a1}, stack, Pull.GNext{}, done,
+    case 1n+pp SNil{} Pull.S{Pull.MSkUni{+l1}, +stack, Pull.GNext{}, +done, False{}}:
+      Empty.absurd(oinv(tt, Pull.next.go(1n+pp, SNil{}, Pull.S{Pull.MSkUni{l1}, stack, Pull.GNext{}, done,
         False{}})), hh)
-    case 1n+pp SNil{} Pull.S{Pull.MSkUni{+l1, +a1}, +stack, Pull.GNext{}, +done, True{}}:
-      Empty.absurd(oinv(tt, Pull.next.go(1n+pp, SNil{}, Pull.S{Pull.MSkUni{l1, a1}, stack, Pull.GNext{}, done,
+    case 1n+pp SNil{} Pull.S{Pull.MSkUni{+l1}, +stack, Pull.GNext{}, +done, True{}}:
+      Empty.absurd(oinv(tt, Pull.next.go(1n+pp, SNil{}, Pull.S{Pull.MSkUni{l1}, stack, Pull.GNext{}, done,
         True{}})), hh)
-    case 1n+pp SNil{} Pull.S{Pull.MSkUni{+l1, +a1}, +stack, Pull.GSkip{+g1}, +done, False{}}:
-      Empty.absurd(oinv(tt, Pull.next.go(1n+pp, SNil{}, Pull.S{Pull.MSkUni{l1, a1}, stack, Pull.GSkip{g1}, done,
+    case 1n+pp SNil{} Pull.S{Pull.MSkUni{+l1}, +stack, Pull.GSkip{+g1}, +done, False{}}:
+      Empty.absurd(oinv(tt, Pull.next.go(1n+pp, SNil{}, Pull.S{Pull.MSkUni{l1}, stack, Pull.GSkip{g1}, done,
         False{}})), hh)
-    case 1n+pp SNil{} Pull.S{Pull.MSkUni{+l1, +a1}, +stack, Pull.GSkip{+g1}, +done, True{}}:
-      Empty.absurd(oinv(tt, Pull.next.go(1n+pp, SNil{}, Pull.S{Pull.MSkUni{l1, a1}, stack, Pull.GSkip{g1}, done,
-        True{}})), hh)
-    case 1n+pp SNil{} Pull.S{Pull.MSkHi{+h1}, +stack, Pull.GNext{}, +done, False{}}:
-      Empty.absurd(oinv(tt, Pull.next.go(1n+pp, SNil{}, Pull.S{Pull.MSkHi{h1}, stack, Pull.GNext{}, done, False{}})),
-        hh)
-    case 1n+pp SNil{} Pull.S{Pull.MSkHi{+h1}, +stack, Pull.GNext{}, +done, True{}}:
-      Empty.absurd(oinv(tt, Pull.next.go(1n+pp, SNil{}, Pull.S{Pull.MSkHi{h1}, stack, Pull.GNext{}, done, True{}})), hh)
-    case 1n+pp SNil{} Pull.S{Pull.MSkHi{+h1}, +stack, Pull.GSkip{+g1}, +done, False{}}:
-      Empty.absurd(oinv(tt, Pull.next.go(1n+pp, SNil{}, Pull.S{Pull.MSkHi{h1}, stack, Pull.GSkip{g1}, done, False{}})),
-        hh)
-    case 1n+pp SNil{} Pull.S{Pull.MSkHi{+h1}, +stack, Pull.GSkip{+g1}, +done, True{}}:
-      Empty.absurd(oinv(tt, Pull.next.go(1n+pp, SNil{}, Pull.S{Pull.MSkHi{h1}, stack, Pull.GSkip{g1}, done, True{}})),
-        hh)
-    case 1n+pp SNil{} Pull.S{Pull.MSkHiEsc{+h1}, +stack, Pull.GNext{}, +done, False{}}:
-      Empty.absurd(oinv(tt, Pull.next.go(1n+pp, SNil{}, Pull.S{Pull.MSkHiEsc{h1}, stack, Pull.GNext{}, done,
-        False{}})), hh)
-    case 1n+pp SNil{} Pull.S{Pull.MSkHiEsc{+h1}, +stack, Pull.GNext{}, +done, True{}}:
-      Empty.absurd(oinv(tt, Pull.next.go(1n+pp, SNil{}, Pull.S{Pull.MSkHiEsc{h1}, stack, Pull.GNext{}, done, True{}})),
-        hh)
-    case 1n+pp SNil{} Pull.S{Pull.MSkHiEsc{+h1}, +stack, Pull.GSkip{+g1}, +done, False{}}:
-      Empty.absurd(oinv(tt, Pull.next.go(1n+pp, SNil{}, Pull.S{Pull.MSkHiEsc{h1}, stack, Pull.GSkip{g1}, done,
-        False{}})), hh)
-    case 1n+pp SNil{} Pull.S{Pull.MSkHiEsc{+h1}, +stack, Pull.GSkip{+g1}, +done, True{}}:
-      Empty.absurd(oinv(tt, Pull.next.go(1n+pp, SNil{}, Pull.S{Pull.MSkHiEsc{h1}, stack, Pull.GSkip{g1}, done,
-        True{}})), hh)
-    case 1n+pp SNil{} Pull.S{Pull.MSkLo{+l1, +a1, +h1}, +stack, Pull.GNext{}, +done, False{}}:
-      Empty.absurd(oinv(tt, Pull.next.go(1n+pp, SNil{}, Pull.S{Pull.MSkLo{l1, a1, h1}, stack, Pull.GNext{}, done,
-        False{}})), hh)
-    case 1n+pp SNil{} Pull.S{Pull.MSkLo{+l1, +a1, +h1}, +stack, Pull.GNext{}, +done, True{}}:
-      Empty.absurd(oinv(tt, Pull.next.go(1n+pp, SNil{}, Pull.S{Pull.MSkLo{l1, a1, h1}, stack, Pull.GNext{}, done,
-        True{}})), hh)
-    case 1n+pp SNil{} Pull.S{Pull.MSkLo{+l1, +a1, +h1}, +stack, Pull.GSkip{+g1}, +done, False{}}:
-      Empty.absurd(oinv(tt, Pull.next.go(1n+pp, SNil{}, Pull.S{Pull.MSkLo{l1, a1, h1}, stack, Pull.GSkip{g1}, done,
-        False{}})), hh)
-    case 1n+pp SNil{} Pull.S{Pull.MSkLo{+l1, +a1, +h1}, +stack, Pull.GSkip{+g1}, +done, True{}}:
-      Empty.absurd(oinv(tt, Pull.next.go(1n+pp, SNil{}, Pull.S{Pull.MSkLo{l1, a1, h1}, stack, Pull.GSkip{g1}, done,
+    case 1n+pp SNil{} Pull.S{Pull.MSkUni{+l1}, +stack, Pull.GSkip{+g1}, +done, True{}}:
+      Empty.absurd(oinv(tt, Pull.next.go(1n+pp, SNil{}, Pull.S{Pull.MSkUni{l1}, stack, Pull.GSkip{g1}, done,
         True{}})), hh)
     case 1n+pp SNil{} Pull.S{Pull.MQuote{}, +stack, Pull.GNext{}, +done, False{}}:
       Unit{}
@@ -6868,7 +7244,8 @@ def pgo_inv(tt, ff, xx, st, hh, hst):
       Empty.absurd(oinv(tt, Pull.next.go(1n+pp, SCon{ch, tl}, Pull.S{Pull.MUni{l1, a1, b1}, stack, Pull.GSkip{g1},
         done, True{}})), hh)
     case 1n+pp SCon{+ch, +tl} Pull.S{Pull.MHi{+h1, +b1}, +stack, Pull.GNext{}, +done, False{}}:
-      pgo_inv(tt, 1n+pp, tl, Pull.hi.hit(tl, h1, b1, stack, Pull.GNext{}, done, False{}, Lex.classify(ch)),
+      pgo_inv(tt, 1n+pp, tl, Pull.hi.hit(ch, tl, h1, b1, Pull.C{stack, Pull.GNext{}, done}, False{}, Lex.classify(ch),
+        U32.is_lt(Char.to_u32(ch), 32)),
         sm_hi(tt, ch, tl, h1, b1, stack, done, hh), hst)
     case 1n+pp SCon{+ch, +tl} Pull.S{Pull.MHi{+h1, +b1}, +stack, Pull.GNext{}, +done, True{}}:
       Empty.absurd(oinv(tt, Pull.next.go(1n+pp, SCon{ch, tl}, Pull.S{Pull.MHi{h1, b1}, stack, Pull.GNext{}, done,
@@ -6927,54 +7304,18 @@ def pgo_inv(tt, ff, xx, st, hh, hst):
     case 1n+pp SCon{+ch, +tl} Pull.S{Pull.MSkEsc{}, +stack, Pull.GSkip{+g1}, +done, True{}}:
       Empty.absurd(oinv(tt, Pull.next.go(1n+pp, SCon{ch, tl}, Pull.S{Pull.MSkEsc{}, stack, Pull.GSkip{g1}, done,
         True{}})), hh)
-    case 1n+pp SCon{+ch, +tl} Pull.S{Pull.MSkUni{+l1, +a1}, +stack, Pull.GNext{}, +done, False{}}:
-      Empty.absurd(oinv(tt, Pull.next.go(1n+pp, SCon{ch, tl}, Pull.S{Pull.MSkUni{l1, a1}, stack, Pull.GNext{}, done,
+    case 1n+pp SCon{+ch, +tl} Pull.S{Pull.MSkUni{+l1}, +stack, Pull.GNext{}, +done, False{}}:
+      Empty.absurd(oinv(tt, Pull.next.go(1n+pp, SCon{ch, tl}, Pull.S{Pull.MSkUni{l1}, stack, Pull.GNext{}, done,
         False{}})), hh)
-    case 1n+pp SCon{+ch, +tl} Pull.S{Pull.MSkUni{+l1, +a1}, +stack, Pull.GNext{}, +done, True{}}:
-      Empty.absurd(oinv(tt, Pull.next.go(1n+pp, SCon{ch, tl}, Pull.S{Pull.MSkUni{l1, a1}, stack, Pull.GNext{}, done,
+    case 1n+pp SCon{+ch, +tl} Pull.S{Pull.MSkUni{+l1}, +stack, Pull.GNext{}, +done, True{}}:
+      Empty.absurd(oinv(tt, Pull.next.go(1n+pp, SCon{ch, tl}, Pull.S{Pull.MSkUni{l1}, stack, Pull.GNext{}, done,
         True{}})), hh)
-    case 1n+pp SCon{+ch, +tl} Pull.S{Pull.MSkUni{+l1, +a1}, +stack, Pull.GSkip{+g1}, +done, False{}}:
-      Empty.absurd(oinv(tt, Pull.next.go(1n+pp, SCon{ch, tl}, Pull.S{Pull.MSkUni{l1, a1}, stack, Pull.GSkip{g1}, done,
+    case 1n+pp SCon{+ch, +tl} Pull.S{Pull.MSkUni{+l1}, +stack, Pull.GSkip{+g1}, +done, False{}}:
+      Empty.absurd(oinv(tt, Pull.next.go(1n+pp, SCon{ch, tl}, Pull.S{Pull.MSkUni{l1}, stack, Pull.GSkip{g1}, done,
         False{}})), hh)
-    case 1n+pp SCon{+ch, +tl} Pull.S{Pull.MSkUni{+l1, +a1}, +stack, Pull.GSkip{+g1}, +done, True{}}:
-      Empty.absurd(oinv(tt, Pull.next.go(1n+pp, SCon{ch, tl}, Pull.S{Pull.MSkUni{l1, a1}, stack, Pull.GSkip{g1}, done,
+    case 1n+pp SCon{+ch, +tl} Pull.S{Pull.MSkUni{+l1}, +stack, Pull.GSkip{+g1}, +done, True{}}:
+      Empty.absurd(oinv(tt, Pull.next.go(1n+pp, SCon{ch, tl}, Pull.S{Pull.MSkUni{l1}, stack, Pull.GSkip{g1}, done,
         True{}})), hh)
-    case 1n+pp SCon{+ch, +tl} Pull.S{Pull.MSkHi{+h1}, +stack, Pull.GNext{}, +done, False{}}:
-      Empty.absurd(oinv(tt, Pull.next.go(1n+pp, SCon{ch, tl}, Pull.S{Pull.MSkHi{h1}, stack, Pull.GNext{}, done,
-        False{}})), hh)
-    case 1n+pp SCon{+ch, +tl} Pull.S{Pull.MSkHi{+h1}, +stack, Pull.GNext{}, +done, True{}}:
-      Empty.absurd(oinv(tt, Pull.next.go(1n+pp, SCon{ch, tl}, Pull.S{Pull.MSkHi{h1}, stack, Pull.GNext{}, done,
-        True{}})), hh)
-    case 1n+pp SCon{+ch, +tl} Pull.S{Pull.MSkHi{+h1}, +stack, Pull.GSkip{+g1}, +done, False{}}:
-      Empty.absurd(oinv(tt, Pull.next.go(1n+pp, SCon{ch, tl}, Pull.S{Pull.MSkHi{h1}, stack, Pull.GSkip{g1}, done,
-        False{}})), hh)
-    case 1n+pp SCon{+ch, +tl} Pull.S{Pull.MSkHi{+h1}, +stack, Pull.GSkip{+g1}, +done, True{}}:
-      Empty.absurd(oinv(tt, Pull.next.go(1n+pp, SCon{ch, tl}, Pull.S{Pull.MSkHi{h1}, stack, Pull.GSkip{g1}, done,
-        True{}})), hh)
-    case 1n+pp SCon{+ch, +tl} Pull.S{Pull.MSkHiEsc{+h1}, +stack, Pull.GNext{}, +done, False{}}:
-      Empty.absurd(oinv(tt, Pull.next.go(1n+pp, SCon{ch, tl}, Pull.S{Pull.MSkHiEsc{h1}, stack, Pull.GNext{}, done,
-        False{}})), hh)
-    case 1n+pp SCon{+ch, +tl} Pull.S{Pull.MSkHiEsc{+h1}, +stack, Pull.GNext{}, +done, True{}}:
-      Empty.absurd(oinv(tt, Pull.next.go(1n+pp, SCon{ch, tl}, Pull.S{Pull.MSkHiEsc{h1}, stack, Pull.GNext{}, done,
-        True{}})), hh)
-    case 1n+pp SCon{+ch, +tl} Pull.S{Pull.MSkHiEsc{+h1}, +stack, Pull.GSkip{+g1}, +done, False{}}:
-      Empty.absurd(oinv(tt, Pull.next.go(1n+pp, SCon{ch, tl}, Pull.S{Pull.MSkHiEsc{h1}, stack, Pull.GSkip{g1}, done,
-        False{}})), hh)
-    case 1n+pp SCon{+ch, +tl} Pull.S{Pull.MSkHiEsc{+h1}, +stack, Pull.GSkip{+g1}, +done, True{}}:
-      Empty.absurd(oinv(tt, Pull.next.go(1n+pp, SCon{ch, tl}, Pull.S{Pull.MSkHiEsc{h1}, stack, Pull.GSkip{g1}, done,
-        True{}})), hh)
-    case 1n+pp SCon{+ch, +tl} Pull.S{Pull.MSkLo{+l1, +a1, +h1}, +stack, Pull.GNext{}, +done, False{}}:
-      Empty.absurd(oinv(tt, Pull.next.go(1n+pp, SCon{ch, tl}, Pull.S{Pull.MSkLo{l1, a1, h1}, stack, Pull.GNext{}, done,
-        False{}})), hh)
-    case 1n+pp SCon{+ch, +tl} Pull.S{Pull.MSkLo{+l1, +a1, +h1}, +stack, Pull.GNext{}, +done, True{}}:
-      Empty.absurd(oinv(tt, Pull.next.go(1n+pp, SCon{ch, tl}, Pull.S{Pull.MSkLo{l1, a1, h1}, stack, Pull.GNext{}, done,
-        True{}})), hh)
-    case 1n+pp SCon{+ch, +tl} Pull.S{Pull.MSkLo{+l1, +a1, +h1}, +stack, Pull.GSkip{+g1}, +done, False{}}:
-      Empty.absurd(oinv(tt, Pull.next.go(1n+pp, SCon{ch, tl}, Pull.S{Pull.MSkLo{l1, a1, h1}, stack, Pull.GSkip{g1},
-        done, False{}})), hh)
-    case 1n+pp SCon{+ch, +tl} Pull.S{Pull.MSkLo{+l1, +a1, +h1}, +stack, Pull.GSkip{+g1}, +done, True{}}:
-      Empty.absurd(oinv(tt, Pull.next.go(1n+pp, SCon{ch, tl}, Pull.S{Pull.MSkLo{l1, a1, h1}, stack, Pull.GSkip{g1},
-        done, True{}})), hh)
     case 1n+pp SCon{+ch, +tl} Pull.S{Pull.MQuote{}, +stack, Pull.GNext{}, +done, False{}}:
       pgo_inv(tt, 1n+pp, tl, Pull.quote.first(ch, tl, stack, Pull.GNext{}, done),
         sm_quote(tt, ch, tl, stack, done, hh), hst)

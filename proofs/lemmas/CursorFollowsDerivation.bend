@@ -226,22 +226,6 @@ def ws_fin(ww, st, h_iw, h_w):
         Lex.run(String.to_list(tl), Lex.Lex{Lex.Idle{}, [], M4.fl(st)}), Lex.Lex{Lex.Idle{}, [], M4.fl(st)}, ws_idle(tl,
         M4.and_right(D1.is_ws(c1), D1.all_ws(tl), h_w), M4.fl(st))))
 
-# a string's pieces, read inside it, whatever tokens came before
-law spell_in:
-  for +ps: List<&2, D2.Piece>
-  for +h: {D2.spell_ok(ps) == True{} : Bool}
-  for +acc: List<&2, Lex.Tok>
-  {Lex.run(String.to_list(D2.spell(ps)), Lex.Lex{Lex.Str{}, [], acc}) == Lex.Lex{Lex.Str{}, List.reverse.go(&2, Char,
-    String.to_list(D2.spelled(ps)), []), acc} : Lex.Lex}
-
-def spell_in(ps, h, acc):
-  Equal.trans(Lex.Lex, Lex.run(String.to_list(D2.spell(ps)), Lex.Lex{Lex.Str{}, [], acc}),
-    M2.lex.app(Lex.run(String.to_list(D2.spell(ps)), Lex.Lex{Lex.Str{}, [], []}), acc), Lex.Lex{Lex.Str{},
-    List.reverse.go(&2, Char, String.to_list(D2.spelled(ps)), []), acc}, M8.run_pass(String.to_list(D2.spell(ps)),
-    Lex.Lex{Lex.Str{}, [], []}, acc), Equal.cong(Lex.Lex, Lex.Lex, zz => M2.lex.app(zz, acc),
-    Lex.run(String.to_list(D2.spell(ps)), Lex.Lex{Lex.Str{}, [], []}), Lex.Lex{Lex.Str{}, List.reverse.go(&2, Char,
-    String.to_list(D2.spelled(ps)), []), []}, M10.spell_lex(ps, h, [])))
-
 # a well spelled string between tokens is its token
 law str_in:
   for +ps: List<&2, D2.Piece>
@@ -254,20 +238,7 @@ def str_in(ps, h, acc):
   Equal.trans(Lex.Lex, Lex.run(String.to_list("\"" ++ D2.spell(ps) ++ "\""), Lex.Lex{Lex.Idle{}, [], acc}),
     Lex.run(String.to_list(D2.spell(ps) ++ "\""), Lex.Lex{Lex.Str{}, [], acc}), Lex.Lex{Lex.Idle{}, [],
     Lex.TStr{D2.spelled(ps)} <> acc}, M11.seq("\"", D2.spell(ps) ++ "\"", Lex.Lex{Lex.Idle{}, [], acc},
-    Lex.Lex{Lex.Str{}, [], acc}, {==}), Equal.trans(Lex.Lex, Lex.run(String.to_list(D2.spell(ps) ++ "\""),
-    Lex.Lex{Lex.Str{}, [], acc}), Lex.run(String.to_list("\""), Lex.run(String.to_list(D2.spell(ps)),
-    Lex.Lex{Lex.Str{}, [], acc})), Lex.Lex{Lex.Idle{}, [], Lex.TStr{D2.spelled(ps)} <> acc}, M11.run_app(D2.spell(ps),
-    "\"", Lex.Lex{Lex.Str{}, [], acc}), Equal.trans(Lex.Lex, Lex.run(String.to_list("\""),
-    Lex.run(String.to_list(D2.spell(ps)), Lex.Lex{Lex.Str{}, [], acc})), Lex.run(String.to_list("\""),
-    Lex.Lex{Lex.Str{}, List.reverse.go(&2, Char, String.to_list(D2.spelled(ps)), []), acc}), Lex.Lex{Lex.Idle{}, [],
-    Lex.TStr{D2.spelled(ps)} <> acc}, Equal.cong(Lex.Lex, Lex.Lex, zz => Lex.run(String.to_list("\""), zz),
-    Lex.run(String.to_list(D2.spell(ps)), Lex.Lex{Lex.Str{}, [], acc}), Lex.Lex{Lex.Str{}, List.reverse.go(&2, Char,
-    String.to_list(D2.spelled(ps)), []), acc}, spell_in(ps, h, acc)), Equal.trans(Lex.Lex,
-    Lex.run(String.to_list("\""), Lex.Lex{Lex.Str{}, List.reverse.go(&2, Char, String.to_list(D2.spelled(ps)), []),
-    acc}), Lex.Lex{Lex.Idle{}, [], Lex.TStr{Lex.text(List.reverse.go(&2, Char, String.to_list(D2.spelled(ps)),
-    []))} <> acc}, Lex.Lex{Lex.Idle{}, [], Lex.TStr{D2.spelled(ps)} <> acc}, {==}, Equal.cong(String, Lex.Lex,
-    zz => Lex.Lex{Lex.Idle{}, [], Lex.TStr{zz} <> acc}, Lex.text(List.reverse.go(&2, Char,
-    String.to_list(D2.spelled(ps)), [])), D2.spelled(ps), M10.text_k(D2.spelled(ps)))))))
+    Lex.Lex{Lex.Str{}, [], acc}, {==}), M10.spell_in(ps, h, "", acc))
 
 # the lexer on three strings, the last split off
 law run_assoc:
@@ -306,59 +277,17 @@ law mem_in:
     Lex.TColon{} <> Lex.TStr{D2.spelled(ps)} <> bb}) : Lex.Lex}
 
 def mem_in(ps, w1, w2, tt, h_ps, h_1, h_2, bb):
-  Equal.trans(Lex.Lex, Lex.run(String.to_list("\"" ++ D2.spell(ps) ++ "\"" ++ w1 ++ ":" ++ w2 ++ tt),
-    Lex.Lex{Lex.Idle{}, [], bb}), Lex.run(String.to_list(D2.spell(ps) ++ "\"" ++ w1 ++ ":" ++ w2 ++ tt),
-    Lex.Lex{Lex.Str{}, [], bb}), Lex.run(String.to_list(tt), Lex.Lex{Lex.Idle{}, [],
-    Lex.TColon{} <> Lex.TStr{D2.spelled(ps)} <> bb}), M11.seq("\"", D2.spell(ps) ++ "\"" ++ w1 ++ ":" ++ w2 ++ tt,
-    Lex.Lex{Lex.Idle{}, [], bb}, Lex.Lex{Lex.Str{}, [], bb}, {==}), Equal.trans(Lex.Lex,
-    Lex.run(String.to_list(D2.spell(ps) ++ "\"" ++ w1 ++ ":" ++ w2 ++ tt), Lex.Lex{Lex.Str{}, [], bb}),
-    Lex.run(String.to_list("\"" ++ w1 ++ ":" ++ w2 ++ tt), Lex.run(String.to_list(D2.spell(ps)), Lex.Lex{Lex.Str{},
-    [], bb})), Lex.run(String.to_list(tt), Lex.Lex{Lex.Idle{}, [], Lex.TColon{} <> Lex.TStr{D2.spelled(ps)} <> bb}),
-    M11.run_app(D2.spell(ps), "\"" ++ w1 ++ ":" ++ w2 ++ tt, Lex.Lex{Lex.Str{}, [], bb}), Equal.trans(Lex.Lex,
-    Lex.run(String.to_list("\"" ++ w1 ++ ":" ++ w2 ++ tt), Lex.run(String.to_list(D2.spell(ps)), Lex.Lex{Lex.Str{},
-    [], bb})), Lex.run(String.to_list("\"" ++ w1 ++ ":" ++ w2 ++ tt), Lex.Lex{Lex.Str{}, List.reverse.go(&2, Char,
-    String.to_list(D2.spelled(ps)), []), bb}), Lex.run(String.to_list(tt), Lex.Lex{Lex.Idle{}, [],
-    Lex.TColon{} <> Lex.TStr{D2.spelled(ps)} <> bb}), Equal.cong(Lex.Lex, Lex.Lex,
-    zz => Lex.run(String.to_list("\"" ++ w1 ++ ":" ++ w2 ++ tt), zz), Lex.run(String.to_list(D2.spell(ps)),
-    Lex.Lex{Lex.Str{}, [], bb}), Lex.Lex{Lex.Str{}, List.reverse.go(&2, Char, String.to_list(D2.spelled(ps)), []),
-    bb}, spell_in(ps, h_ps, bb)), Equal.trans(Lex.Lex, Lex.run(String.to_list("\"" ++ w1 ++ ":" ++ w2 ++ tt),
-    Lex.Lex{Lex.Str{}, List.reverse.go(&2, Char, String.to_list(D2.spelled(ps)), []), bb}),
-    Lex.run(String.to_list(w1 ++ ":" ++ w2 ++ tt), Lex.Lex{Lex.Idle{}, [], Lex.TStr{Lex.text(List.reverse.go(&2, Char,
-    String.to_list(D2.spelled(ps)), []))} <> bb}), Lex.run(String.to_list(tt), Lex.Lex{Lex.Idle{}, [],
-    Lex.TColon{} <> Lex.TStr{D2.spelled(ps)} <> bb}), M11.seq("\"", w1 ++ ":" ++ w2 ++ tt, Lex.Lex{Lex.Str{},
-    List.reverse.go(&2, Char, String.to_list(D2.spelled(ps)), []), bb}, Lex.Lex{Lex.Idle{}, [],
-    Lex.TStr{Lex.text(List.reverse.go(&2, Char, String.to_list(D2.spelled(ps)), []))} <> bb}, {==}),
-    Equal.trans(Lex.Lex, Lex.run(String.to_list(w1 ++ ":" ++ w2 ++ tt), Lex.Lex{Lex.Idle{}, [],
-    Lex.TStr{Lex.text(List.reverse.go(&2, Char, String.to_list(D2.spelled(ps)), []))} <> bb}),
-    Lex.run(String.to_list(w1 ++ ":" ++ w2 ++ tt), Lex.Lex{Lex.Idle{}, [], Lex.TStr{D2.spelled(ps)} <> bb}),
-    Lex.run(String.to_list(tt), Lex.Lex{Lex.Idle{}, [], Lex.TColon{} <> Lex.TStr{D2.spelled(ps)} <> bb}),
-    Equal.cong(String, Lex.Lex, zz => Lex.run(String.to_list(w1 ++ ":" ++ w2 ++ tt), Lex.Lex{Lex.Idle{}, [],
-    Lex.TStr{zz} <> bb}), Lex.text(List.reverse.go(&2, Char, String.to_list(D2.spelled(ps)), [])), D2.spelled(ps),
-    M10.text_k(D2.spelled(ps))), Equal.trans(Lex.Lex, Lex.run(String.to_list(w1 ++ ":" ++ w2 ++ tt), Lex.Lex{Lex.Idle{},
-    [], Lex.TStr{D2.spelled(ps)} <> bb}), Lex.run(String.to_list(":" ++ w2 ++ tt), Lex.run(String.to_list(w1),
-    Lex.Lex{Lex.Idle{}, [], Lex.TStr{D2.spelled(ps)} <> bb})), Lex.run(String.to_list(tt), Lex.Lex{Lex.Idle{}, [],
-    Lex.TColon{} <> Lex.TStr{D2.spelled(ps)} <> bb}), M11.run_app(w1, ":" ++ w2 ++ tt, Lex.Lex{Lex.Idle{}, [],
-    Lex.TStr{D2.spelled(ps)} <> bb}), Equal.trans(Lex.Lex, Lex.run(String.to_list(":" ++ w2 ++ tt),
-    Lex.run(String.to_list(w1), Lex.Lex{Lex.Idle{}, [], Lex.TStr{D2.spelled(ps)} <> bb})),
-    Lex.run(String.to_list(":" ++ w2 ++ tt), Lex.Lex{Lex.Idle{}, [], Lex.TStr{D2.spelled(ps)} <> bb}),
-    Lex.run(String.to_list(tt), Lex.Lex{Lex.Idle{}, [], Lex.TColon{} <> Lex.TStr{D2.spelled(ps)} <> bb}),
-    Equal.cong(Lex.Lex, Lex.Lex, zz => Lex.run(String.to_list(":" ++ w2 ++ tt), zz), Lex.run(String.to_list(w1),
-    Lex.Lex{Lex.Idle{}, [], Lex.TStr{D2.spelled(ps)} <> bb}), Lex.Lex{Lex.Idle{}, [],
-    Lex.TStr{D2.spelled(ps)} <> bb}, ws_idle(w1, h_1, Lex.TStr{D2.spelled(ps)} <> bb)), Equal.trans(Lex.Lex,
-    Lex.run(String.to_list(":" ++ w2 ++ tt), Lex.Lex{Lex.Idle{}, [], Lex.TStr{D2.spelled(ps)} <> bb}),
-    Lex.run(String.to_list(w2 ++ tt), Lex.Lex{Lex.Idle{}, [], Lex.TColon{} <> Lex.TStr{D2.spelled(ps)} <> bb}),
-    Lex.run(String.to_list(tt), Lex.Lex{Lex.Idle{}, [], Lex.TColon{} <> Lex.TStr{D2.spelled(ps)} <> bb}), M11.seq(":",
-    w2 ++ tt, Lex.Lex{Lex.Idle{}, [], Lex.TStr{D2.spelled(ps)} <> bb}, Lex.Lex{Lex.Idle{}, [],
-    Lex.TColon{} <> Lex.TStr{D2.spelled(ps)} <> bb}, {==}), Equal.trans(Lex.Lex, Lex.run(String.to_list(w2 ++ tt),
-    Lex.Lex{Lex.Idle{}, [], Lex.TColon{} <> Lex.TStr{D2.spelled(ps)} <> bb}), Lex.run(String.to_list(tt),
-    Lex.run(String.to_list(w2), Lex.Lex{Lex.Idle{}, [], Lex.TColon{} <> Lex.TStr{D2.spelled(ps)} <> bb})),
-    Lex.run(String.to_list(tt), Lex.Lex{Lex.Idle{}, [], Lex.TColon{} <> Lex.TStr{D2.spelled(ps)} <> bb}),
-        M11.run_app(w2,
-    tt, Lex.Lex{Lex.Idle{}, [], Lex.TColon{} <> Lex.TStr{D2.spelled(ps)} <> bb}), Equal.cong(Lex.Lex, Lex.Lex,
-    zz => Lex.run(String.to_list(tt), zz), Lex.run(String.to_list(w2), Lex.Lex{Lex.Idle{}, [],
-    Lex.TColon{} <> Lex.TStr{D2.spelled(ps)} <> bb}), Lex.Lex{Lex.Idle{}, [],
-    Lex.TColon{} <> Lex.TStr{D2.spelled(ps)} <> bb}, ws_idle(w2, h_2,
-    Lex.TColon{} <> Lex.TStr{D2.spelled(ps)} <> bb)))))))))))
+  +named = {Lex.TStr{D2.spelled(ps)} <> bb : List<&2, Lex.Tok>}
+  +r2 = {w2 ++ tt : String}
+  +r1 = {":" ++ r2 : String}
+  +key = {Lex.Lex{Lex.Idle{}, [], named} : Lex.Lex}
+  +col = {Lex.Lex{Lex.Idle{}, [], Lex.TColon{} <> named} : Lex.Lex}
+  +end = {Lex.run(String.to_list(tt), col) : Lex.Lex}
+  Equal.trans(Lex.Lex, Lex.run(String.to_list(D2.spell(ps) ++ "\"" ++ w1 ++ r1), Lex.Lex{Lex.Str{}, [], bb}),
+    Lex.run(String.to_list(w1 ++ r1), key), end, M10.spell_in(ps, h_ps, w1 ++ r1, bb),
+    Equal.trans(Lex.Lex, Lex.run(String.to_list(w1 ++ r1), key), Lex.run(String.to_list(r1), key), end,
+      M11.seq(w1, r1, key, key, ws_idle(w1, h_1, named)),
+      M11.seq(w2, tt, col, col, ws_idle(w2, h_2, Lex.TColon{} <> named))))
 
 # the lexer's state after a value's text, from between tokens: inside a word,
 # or the value's tokens pushed
@@ -1657,11 +1586,11 @@ def kind_eq(ww, nn, num, h_tk):
   %e3 : {Pull.word.kind.go(num, String.eq(ww, "null"), String.eq(ww, "true"), _) == wk(ww, num) : Pull.Atom}
   {==}
 
-# the number scan over a string's characters
+# the number scan as a fold over a string
 law nok_fold:
   for +ws: String
   for +num: V.Num
-  {V.num.ok.go(String.to_list(ws), num) == V.num.ok.done(nfold(ws, num)) : Bool}
+  {V.num.ok.go(ws, num) == V.num.ok.done(nfold(ws, num)) : Bool}
 
 def nok_fold(ws, num):
   match ws:

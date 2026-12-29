@@ -1,7 +1,8 @@
 # For texts shorter than 2^32 - 1 characters, all of them code points (at most
 # U+10FFFF): `parse(t)` is `Some` exactly when `t` matches RFC 8259's
-# `JSON-text` rule (§2 to §7) and holds no `\u` escape of an unpaired
-# surrogate (§8.2)
+# `JSON-text` rule (§2 to §7). That rule allows the `\u` escape of a surrogate
+# with no partner and leaves open what it means (§8.2): here it is U+FFFD, as
+# in Go's encoding/json
 import Base
 import ../src/value.bend as V
 import ../main.bend as Ezjson

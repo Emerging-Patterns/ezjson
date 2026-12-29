@@ -163,7 +163,7 @@ def step.span.use(+raw: String) -> (V.Json & Bool):
   step.span.ok(raw, V.num.ok(raw))
 
 def step.span.chk(src: String, +nn: U32) -> (V.Json & Bool):
-  step.span.use(V.span.str(src, nn, U32.is_zero(nn)))
+  step.span.use(V.span.text(src, nn))
 
 def step.span.go(src: String, nn: U32, is_null: Bool, is_true: Bool, is_false: Bool) -> (V.Json & Bool):
   match is_null is_true is_false:

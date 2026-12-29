@@ -3,7 +3,8 @@ import Base
 import ../../src/value.bend as V
 import ../../src/lex.bend as Lex
 import ../../src/parse.bend as Parse
-import ../../src/print.bend as Print
+import ../../main.bend as Ezjson
+import ./PlainPrint.bend as Plain
 import ../../laws/PrintRoundTrips.bend as L1
 import ../../laws/defs/CursorAndNumberRules.bend as D1
 import ./CanonicalValue.bend as M1
@@ -194,24 +195,38 @@ def canon_fix(val, sh, h):
             V.JPair{M2.fixs(String.to_list(V.span.str(src, nn, U32.is_zero(nn)))), M1.canon(vv, V.WVal{}), _} : V.Json}
           {==}
 
-# laws/PrintRoundTrips.bend: print then parse gives the value back, owned and fixed
-def L1.print_parse(val, h_wf, h_s):
-  Equal.trans(Maybe<&2, V.Json>, D1.own_m(Parse.finish(Parse.run(Lex.tokens(Print.print(val)), Parse.P{False{},
-    None{}, Nil{}}))), Parse.finish(M3.ownp(Parse.run(Lex.tokens(Print.print(val)), Parse.P{False{}, None{}, Nil{}}))),
-    Some{D1.fixv(D1.own(val))}, M3.fin_own(Parse.run(Lex.tokens(Print.print(val)), Parse.P{False{}, None{}, Nil{}})),
-    Equal.trans(Maybe<&2, V.Json>, Parse.finish(M3.ownp(Parse.run(Lex.tokens(Print.print(val)), Parse.P{False{}, None{},
-      Nil{}}))), Parse.finish(Parse.run(M2.dens(Lex.tokens(Print.print(val))), Parse.P{False{}, None{}, Nil{}})),
+# the plain text of a value parses back to the value, owned and fixed
+law print_parse_plain:
+  for +val: V.Json
+  for +h_wf: {V.wf(val) == True{} : Bool}
+  for h_s: {D1.short(Plain.print(val)) == True{} : Bool}
+  {D1.own_m(Parse.parse(Plain.print(val))) == Some{D1.fixv(D1.own(val))} : Maybe<&2, V.Json>}
+
+def print_parse_plain(val, h_wf, h_s):
+  Equal.trans(Maybe<&2, V.Json>, D1.own_m(Parse.finish(Parse.run(Lex.tokens(Plain.print(val)), Parse.P{False{},
+    None{}, Nil{}}))), Parse.finish(M3.ownp(Parse.run(Lex.tokens(Plain.print(val)), Parse.P{False{}, None{}, Nil{}}))),
+    Some{D1.fixv(D1.own(val))}, M3.fin_own(Parse.run(Lex.tokens(Plain.print(val)), Parse.P{False{}, None{}, Nil{}})),
+    Equal.trans(Maybe<&2, V.Json>, Parse.finish(M3.ownp(Parse.run(Lex.tokens(Plain.print(val)), Parse.P{False{}, None{},
+      Nil{}}))), Parse.finish(Parse.run(M2.dens(Lex.tokens(Plain.print(val))), Parse.P{False{}, None{}, Nil{}})),
       Some{D1.fixv(D1.own(val))}, Equal.cong(Parse.P, Maybe<&2, V.Json>, zz => Parse.finish(zz),
-      M3.ownp(Parse.run(Lex.tokens(Print.print(val)), Parse.P{False{}, None{}, Nil{}})),
-      Parse.run(M2.dens(Lex.tokens(Print.print(val))), Parse.P{False{}, None{}, Nil{}}),
-    M3.run_own(Lex.tokens(Print.print(val)), Parse.P{False{}, None{}, Nil{}})),
-    Equal.trans(Maybe<&2, V.Json>, Parse.finish(Parse.run(M2.dens(Lex.tokens(Print.print(val))), Parse.P{False{},
+      M3.ownp(Parse.run(Lex.tokens(Plain.print(val)), Parse.P{False{}, None{}, Nil{}})),
+      Parse.run(M2.dens(Lex.tokens(Plain.print(val))), Parse.P{False{}, None{}, Nil{}}),
+    M3.run_own(Lex.tokens(Plain.print(val)), Parse.P{False{}, None{}, Nil{}})),
+    Equal.trans(Maybe<&2, V.Json>, Parse.finish(Parse.run(M2.dens(Lex.tokens(Plain.print(val))), Parse.P{False{},
         None{},
       Nil{}})), Parse.finish(Parse.run(M2.tj(val, V.WVal{}), Parse.P{False{}, None{}, Nil{}})),
       Some{D1.fixv(D1.own(val))}, Equal.cong(List<&2, Lex.Tok>, Maybe<&2, V.Json>, zz => Parse.finish(Parse.run(zz,
-      Parse.P{False{}, None{}, Nil{}})), M2.dens(Lex.tokens(Print.print(val))), M2.tj(val, V.WVal{}),
+      Parse.P{False{}, None{}, Nil{}})), M2.dens(Lex.tokens(Plain.print(val))), M2.tj(val, V.WVal{}),
     M4.tokens_print(val, h_wf, h_s)),
     Equal.trans(Maybe<&2, V.Json>, Parse.finish(Parse.run(M2.tj(val, V.WVal{}), Parse.P{False{}, None{}, Nil{}})),
       Some{M1.canon(val, V.WVal{})}, Some{D1.fixv(D1.own(val))}, parse_tj(val, h_wf),
     Equal.cong(V.Json, Maybe<&2, V.Json>, zz => Some{zz}, M1.canon(val, V.WVal{}), D1.fixv(D1.own(val)),
     canon_fix(val, V.WVal{}, h_wf))))))
+
+# laws/PrintRoundTrips.bend: print then parse gives the value back, owned and fixed
+def L1.print_parse(val, h_wf, h_s):
+  +ep = Plain.print_plain(val)
+  Equal.trans(Maybe<&2, V.Json>, D1.own_m(Ezjson.parse(Ezjson.print(val))), D1.own_m(Parse.parse(Plain.print(val))),
+    Some{D1.fixv(D1.own(val))}, Equal.cong(String, Maybe<&2, V.Json>, zz => D1.own_m(Parse.parse(zz)),
+      Ezjson.print(val), Plain.print(val), ep),
+    print_parse_plain(val, h_wf, Plain.as_short(Ezjson.print(val), Plain.print(val), ep, h_s)))

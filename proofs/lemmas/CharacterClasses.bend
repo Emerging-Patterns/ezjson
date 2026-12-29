@@ -580,46 +580,32 @@ def pass.str_go(_ch, _bf, _tt, ctrl):
     case False{}:
       {==}
 
-# step.hi.go passes its tokens through
-law pass.hi_go:
-  for hi: U32
-  for bf: List<&2, Char>
-  for tt: List<&2, Lex.Tok>
-  for slash: Bool
-  {Lex.step.hi.go(hi, bf, tt, slash) == lex.app(Lex.step.hi.go(hi, bf, [], slash), tt) : Lex.Lex}
-
-def pass.hi_go(_hi, _bf, _tt, slash):
-  match slash:
-    case True{}:
-      {==}
-    case False{}:
-      {==}
-
 # step.hiesc.go passes its tokens through
 law pass.hiesc_go:
+  for ch: Char
   for hi: U32
   for bf: List<&2, Char>
   for tt: List<&2, Lex.Tok>
   for is_u: Bool
-  {Lex.step.hiesc.go(hi, bf, tt, is_u) == lex.app(Lex.step.hiesc.go(hi, bf, [], is_u), tt) : Lex.Lex}
+  {Lex.step.hiesc.go(ch, hi, bf, tt, is_u) == lex.app(Lex.step.hiesc.go(ch, hi, bf, [], is_u), tt) : Lex.Lex}
 
-def pass.hiesc_go(_hi, _bf, _tt, is_u):
+def pass.hiesc_go(ch, _hi, bf, tt, is_u):
   match is_u:
     case True{}:
       {==}
     case False{}:
-      {==}
+      pass.escape_put(Lex.unescape(ch), Lex.unicode.lone() <> bf, tt)
 
 # step.hiesc passes its tokens through
 law pass.hiesc:
   for hi: U32
-  for ch: Char
+  for +ch: Char
   for bf: List<&2, Char>
   for tt: List<&2, Lex.Tok>
   {Lex.step.hiesc(hi, ch, bf, tt) == lex.app(Lex.step.hiesc(hi, ch, bf, []), tt) : Lex.Lex}
 
 def pass.hiesc(hi, ch, bf, tt):
-  pass.hiesc_go(hi, bf, tt, U32.is_eq(Char.to_u32(ch), 117))
+  pass.hiesc_go(ch, hi, bf, tt, U32.is_eq(Char.to_u32(ch), 117))
 
 # step passes its tokens through, after the ones it adds
 law pass.step:
@@ -666,8 +652,16 @@ def pass.step(md, cls, ch, bf, tt):
       pass.escape(ch, bf, tt)
     case Lex.Uni{left, acc} _:
       pass.uni_go(left, acc, ch, bf, tt, Lex.hex.ok(Char.to_u32(ch)))
-    case Lex.Hi{hi} _:
-      pass.hi_go(hi, bf, tt, U32.is_eq(Char.to_u32(ch), 92))
+    case Lex.Hi{_} Lex.CQuote{}:
+      {==}
+    case Lex.Hi{_} Lex.CBack{}:
+      {==}
+    case Lex.Hi{_} Lex.CPunct{_}:
+      pass.str_go(ch, Lex.unicode.lone() <> bf, tt, U32.is_lt(Char.to_u32(ch), 32))
+    case Lex.Hi{_} Lex.CSpace{}:
+      pass.str_go(ch, Lex.unicode.lone() <> bf, tt, U32.is_lt(Char.to_u32(ch), 32))
+    case Lex.Hi{_} Lex.COther{}:
+      pass.str_go(ch, Lex.unicode.lone() <> bf, tt, U32.is_lt(Char.to_u32(ch), 32))
     case Lex.HiEsc{hi} _:
       pass.hiesc(hi, ch, bf, tt)
     case Lex.Lo{left, acc, hi} _:
@@ -1446,7 +1440,7 @@ def cls_back(ch, h_c):
 def rel.go(+cut: String, +nn: U32, md: Lex.Span, +toks: List<&2, Lex.Tok>, lx: Lex.Lex, ss: String) -> Type:
   match md:
     case Lex.GIdle{}:
-      {dlex(lx) == Lex.Lex{Lex.Idle{}, [], M2.dens(toks)} : Lex.Lex}
+      ({dlex(lx) == Lex.Lex{Lex.Idle{}, [], M2.dens(toks)} : Lex.Lex} & {cut == ss : String})
     case Lex.GWord{}:
       ({dlex(lx) == Lex.Lex{Lex.Word{}, Lex.tokens.rev(cut, nn, U32.is_zero(nn), []), M2.dens(toks)} : Lex.Lex}
         & ({M3.sdrop(cut, nn, U32.is_zero(nn)) == ss : String} & {D1.short(cut) == True{} : Bool}))
@@ -1578,25 +1572,26 @@ law rel_hit:
   for +ectl: {U32.is_lt(Char.to_u32(ch), 32) == ctl : Bool}
   for h_r: rel.go(cut, nn, md, toks, lx, SCon{ch, tl})
   for +h_s: {D1.short(SCon{ch, tl}) == True{} : Bool}
-  rel(Lex.tokens.hit(ch, tl, cut, nn, md, toks, cls, ctl), Lex.feed(ch, lx), tl)
+  rel(Lex.tokens.hit(tl, cut, nn, md, toks, cls, ctl), Lex.feed(ch, lx), tl)
 
 def rel_hit(ch, tl, cut, nn, md, toks, lx, cls, ecls, ctl, ectl, h_r, h_s):
   match md cls ctl:
     case Lex.GIdle{} Lex.CPunct{pp} True{}:
-      via(ch, lx, Lex.Idle{}, [], toks, Lex.CPunct{pp}, ecls, h_r)
+      (eq, _hc) = h_r
+      (via(ch, lx, Lex.Idle{}, [], toks, Lex.CPunct{pp}, ecls, eq), {==})
     case Lex.GBad{} Lex.CPunct{pp} True{}:
       via(ch, lx, Lex.Bad{}, [], toks, Lex.CPunct{pp}, ecls, h_r)
     case Lex.GWord{} Lex.CPunct{pp} True{}:
       (eq, more) = h_r
       (hd, hs) = more
-      Equal.trans(Lex.Lex, dlex(Lex.feed(ch, lx)), Lex.Lex{Lex.Idle{}, [],
+      (Equal.trans(Lex.Lex, dlex(Lex.feed(ch, lx)), Lex.Lex{Lex.Idle{}, [],
         M2.den(pp) <> Lex.TWord{Lex.text(Lex.tokens.rev(cut, nn, U32.is_zero(nn), []))} <> M2.dens(toks)},
           Lex.Lex{Lex.Idle{}, [], M2.den(pp) <> Lex.TWord{V.span.str(cut, nn, U32.is_zero(nn))} <> M2.dens(toks)},
               via(ch,
             lx, Lex.Word{}, Lex.tokens.rev(cut, nn, U32.is_zero(nn), []), toks, Lex.CPunct{pp}, ecls, eq),
           Equal.cong(String, Lex.Lex, xx => Lex.Lex{Lex.Idle{}, [], M2.den(pp) <> Lex.TWord{xx} <> M2.dens(toks)},
             Lex.text(Lex.tokens.rev(cut, nn, U32.is_zero(nn), [])), V.span.str(cut, nn, U32.is_zero(nn)),
-              text_span(cut, nn, U32.is_zero(nn))))
+              text_span(cut, nn, U32.is_zero(nn)))), {==})
     case Lex.GStr{} Lex.CPunct{pp} True{}:
       (eq, more) = h_r
       (hd, hs) = more
@@ -1607,20 +1602,21 @@ def rel_hit(ch, tl, cut, nn, md, toks, lx, cls, ecls, ctl, ectl, h_r, h_s):
             toks), Lex.step.str.go(ch, Lex.tokens.rev(cut, nn, U32.is_zero(nn), []), toks, True{}),
             str_as(ch, Lex.tokens.rev(cut, nn, U32.is_zero(nn), []), toks, True{}, ectl)))
     case Lex.GIdle{} Lex.CPunct{pp} False{}:
-      via(ch, lx, Lex.Idle{}, [], toks, Lex.CPunct{pp}, ecls, h_r)
+      (eq, _hc) = h_r
+      (via(ch, lx, Lex.Idle{}, [], toks, Lex.CPunct{pp}, ecls, eq), {==})
     case Lex.GBad{} Lex.CPunct{pp} False{}:
       via(ch, lx, Lex.Bad{}, [], toks, Lex.CPunct{pp}, ecls, h_r)
     case Lex.GWord{} Lex.CPunct{pp} False{}:
       (eq, more) = h_r
       (hd, hs) = more
-      Equal.trans(Lex.Lex, dlex(Lex.feed(ch, lx)), Lex.Lex{Lex.Idle{}, [],
+      (Equal.trans(Lex.Lex, dlex(Lex.feed(ch, lx)), Lex.Lex{Lex.Idle{}, [],
         M2.den(pp) <> Lex.TWord{Lex.text(Lex.tokens.rev(cut, nn, U32.is_zero(nn), []))} <> M2.dens(toks)},
           Lex.Lex{Lex.Idle{}, [], M2.den(pp) <> Lex.TWord{V.span.str(cut, nn, U32.is_zero(nn))} <> M2.dens(toks)},
               via(ch,
             lx, Lex.Word{}, Lex.tokens.rev(cut, nn, U32.is_zero(nn), []), toks, Lex.CPunct{pp}, ecls, eq),
           Equal.cong(String, Lex.Lex, xx => Lex.Lex{Lex.Idle{}, [], M2.den(pp) <> Lex.TWord{xx} <> M2.dens(toks)},
             Lex.text(Lex.tokens.rev(cut, nn, U32.is_zero(nn), [])), V.span.str(cut, nn, U32.is_zero(nn)),
-              text_span(cut, nn, U32.is_zero(nn))))
+              text_span(cut, nn, U32.is_zero(nn)))), {==})
     case Lex.GStr{} Lex.CPunct{pp} False{}:
       (eq, more) = h_r
       (hd, hs) = more
@@ -1632,9 +1628,10 @@ def rel_hit(ch, tl, cut, nn, md, toks, lx, cls, ecls, ctl, ectl, h_r, h_s):
               []), toks), Lex.step.str.go(ch, Lex.tokens.rev(cut, nn, U32.is_zero(nn), []), toks, False{}),
               str_as(ch, Lex.tokens.rev(cut, nn, U32.is_zero(nn), []), toks, False{}, ectl))))
     case Lex.GIdle{} Lex.CQuote{} True{}:
+      (eq, _hc) = h_r
       (Equal.trans(Lex.Lex, dlex(Lex.feed(ch, lx)), Lex.Lex{Lex.Str{}, [], M2.dens(toks)},
             Lex.Lex{Lex.Str{}, Lex.tokens.rev(tl, 0, True{}, []), M2.dens(toks)}, via(ch, lx, Lex.Idle{}, [], toks,
-              Lex.CQuote{}, ecls, h_r),
+              Lex.CQuote{}, ecls, eq),
             Equal.cong(List<&2, Char>, Lex.Lex, xx => Lex.Lex{Lex.Str{}, xx, M2.dens(toks)}, [], Lex.tokens.rev(tl, 0,
               True{}, []),
               Equal.sym(List<&2, Char>, Lex.tokens.rev(tl, 0, True{}, []), [], rev_zero(tl, 0, [])))),
@@ -1657,12 +1654,13 @@ def rel_hit(ch, tl, cut, nn, md, toks, lx, cls, ecls, ctl, ectl, h_r, h_s):
               U32.is_zero(nn)), text_span(cut, nn, U32.is_zero(nn)), toks)),
           (sdrop_zero(tl, tl, {==}), short_tail(ch, tl, h_s)))
     case Lex.GStr{} Lex.CQuote{} True{}:
-      Empty.absurd(rel(Lex.tokens.hit(ch, tl, cut, nn, Lex.GStr{}, toks, Lex.CQuote{}, True{}), Lex.feed(ch, lx),
+      Empty.absurd(rel(Lex.tokens.hit(tl, cut, nn, Lex.GStr{}, toks, Lex.CQuote{}, True{}), Lex.feed(ch, lx),
         tl), not_ctl(ch, 34, cls_quote(ch, ecls), {==}, ectl))
     case Lex.GIdle{} Lex.CQuote{} False{}:
+      (eq, _hc) = h_r
       (Equal.trans(Lex.Lex, dlex(Lex.feed(ch, lx)), Lex.Lex{Lex.Str{}, [], M2.dens(toks)},
             Lex.Lex{Lex.Str{}, Lex.tokens.rev(tl, 0, True{}, []), M2.dens(toks)}, via(ch, lx, Lex.Idle{}, [], toks,
-              Lex.CQuote{}, ecls, h_r),
+              Lex.CQuote{}, ecls, eq),
             Equal.cong(List<&2, Char>, Lex.Lex, xx => Lex.Lex{Lex.Str{}, xx, M2.dens(toks)}, [], Lex.tokens.rev(tl, 0,
               True{}, []),
               Equal.sym(List<&2, Char>, Lex.tokens.rev(tl, 0, True{}, []), [], rev_zero(tl, 0, [])))),
@@ -1687,27 +1685,28 @@ def rel_hit(ch, tl, cut, nn, md, toks, lx, cls, ecls, ctl, ectl, h_r, h_s):
     case Lex.GStr{} Lex.CQuote{} False{}:
       (eq, more) = h_r
       (hd, hs) = more
-      Equal.trans(Lex.Lex, dlex(Lex.feed(ch, lx)), Lex.Lex{Lex.Idle{}, [], Lex.TStr{Lex.text(Lex.tokens.rev(cut, nn,
+      (Equal.trans(Lex.Lex, dlex(Lex.feed(ch, lx)), Lex.Lex{Lex.Idle{}, [], Lex.TStr{Lex.text(Lex.tokens.rev(cut, nn,
         U32.is_zero(nn), []))} <> M2.dens(toks)},
           Lex.Lex{Lex.Idle{}, [], Lex.TStr{V.span.str(cut, nn, U32.is_zero(nn))} <> M2.dens(toks)}, via(ch, lx,
             Lex.Str{}, Lex.tokens.rev(cut, nn, U32.is_zero(nn), []), toks, Lex.CQuote{}, ecls, eq),
           Equal.cong(String, Lex.Lex, xx => Lex.Lex{Lex.Idle{}, [], Lex.TStr{xx} <> M2.dens(toks)},
             Lex.text(Lex.tokens.rev(cut, nn, U32.is_zero(nn), [])), V.span.str(cut, nn, U32.is_zero(nn)),
-              text_span(cut, nn, U32.is_zero(nn))))
+              text_span(cut, nn, U32.is_zero(nn)))), {==})
     case Lex.GIdle{} Lex.CSpace{} True{}:
-      via(ch, lx, Lex.Idle{}, [], toks, Lex.CSpace{}, ecls, h_r)
+      (eq, _hc) = h_r
+      (via(ch, lx, Lex.Idle{}, [], toks, Lex.CSpace{}, ecls, eq), {==})
     case Lex.GBad{} Lex.CSpace{} True{}:
       via(ch, lx, Lex.Bad{}, [], toks, Lex.CSpace{}, ecls, h_r)
     case Lex.GWord{} Lex.CSpace{} True{}:
       (eq, more) = h_r
       (hd, hs) = more
-      Equal.trans(Lex.Lex, dlex(Lex.feed(ch, lx)), Lex.Lex{Lex.Idle{}, [], Lex.TWord{Lex.text(Lex.tokens.rev(cut, nn,
+      (Equal.trans(Lex.Lex, dlex(Lex.feed(ch, lx)), Lex.Lex{Lex.Idle{}, [], Lex.TWord{Lex.text(Lex.tokens.rev(cut, nn,
         U32.is_zero(nn), []))} <> M2.dens(toks)},
           Lex.Lex{Lex.Idle{}, [], Lex.TWord{V.span.str(cut, nn, U32.is_zero(nn))} <> M2.dens(toks)}, via(ch, lx,
             Lex.Word{}, Lex.tokens.rev(cut, nn, U32.is_zero(nn), []), toks, Lex.CSpace{}, ecls, eq),
           Equal.cong(String, Lex.Lex, xx => Lex.Lex{Lex.Idle{}, [], Lex.TWord{xx} <> M2.dens(toks)},
             Lex.text(Lex.tokens.rev(cut, nn, U32.is_zero(nn), [])), V.span.str(cut, nn, U32.is_zero(nn)),
-              text_span(cut, nn, U32.is_zero(nn))))
+              text_span(cut, nn, U32.is_zero(nn)))), {==})
     case Lex.GStr{} Lex.CSpace{} True{}:
       (eq, more) = h_r
       (hd, hs) = more
@@ -1718,19 +1717,20 @@ def rel_hit(ch, tl, cut, nn, md, toks, lx, cls, ecls, ctl, ectl, h_r, h_s):
             toks), Lex.step.str.go(ch, Lex.tokens.rev(cut, nn, U32.is_zero(nn), []), toks, True{}),
             str_as(ch, Lex.tokens.rev(cut, nn, U32.is_zero(nn), []), toks, True{}, ectl)))
     case Lex.GIdle{} Lex.CSpace{} False{}:
-      via(ch, lx, Lex.Idle{}, [], toks, Lex.CSpace{}, ecls, h_r)
+      (eq, _hc) = h_r
+      (via(ch, lx, Lex.Idle{}, [], toks, Lex.CSpace{}, ecls, eq), {==})
     case Lex.GBad{} Lex.CSpace{} False{}:
       via(ch, lx, Lex.Bad{}, [], toks, Lex.CSpace{}, ecls, h_r)
     case Lex.GWord{} Lex.CSpace{} False{}:
       (eq, more) = h_r
       (hd, hs) = more
-      Equal.trans(Lex.Lex, dlex(Lex.feed(ch, lx)), Lex.Lex{Lex.Idle{}, [], Lex.TWord{Lex.text(Lex.tokens.rev(cut, nn,
+      (Equal.trans(Lex.Lex, dlex(Lex.feed(ch, lx)), Lex.Lex{Lex.Idle{}, [], Lex.TWord{Lex.text(Lex.tokens.rev(cut, nn,
         U32.is_zero(nn), []))} <> M2.dens(toks)},
           Lex.Lex{Lex.Idle{}, [], Lex.TWord{V.span.str(cut, nn, U32.is_zero(nn))} <> M2.dens(toks)}, via(ch, lx,
             Lex.Word{}, Lex.tokens.rev(cut, nn, U32.is_zero(nn), []), toks, Lex.CSpace{}, ecls, eq),
           Equal.cong(String, Lex.Lex, xx => Lex.Lex{Lex.Idle{}, [], Lex.TWord{xx} <> M2.dens(toks)},
             Lex.text(Lex.tokens.rev(cut, nn, U32.is_zero(nn), [])), V.span.str(cut, nn, U32.is_zero(nn)),
-              text_span(cut, nn, U32.is_zero(nn))))
+              text_span(cut, nn, U32.is_zero(nn)))), {==})
     case Lex.GStr{} Lex.CSpace{} False{}:
       (eq, more) = h_r
       (hd, hs) = more
@@ -1742,7 +1742,8 @@ def rel_hit(ch, tl, cut, nn, md, toks, lx, cls, ecls, ctl, ectl, h_r, h_s):
               []), toks), Lex.step.str.go(ch, Lex.tokens.rev(cut, nn, U32.is_zero(nn), []), toks, False{}),
               str_as(ch, Lex.tokens.rev(cut, nn, U32.is_zero(nn), []), toks, False{}, ectl))))
     case Lex.GIdle{} Lex.CBack{} True{}:
-      via(ch, lx, Lex.Idle{}, [], toks, Lex.CBack{}, ecls, h_r)
+      (eq, _hc) = h_r
+      via(ch, lx, Lex.Idle{}, [], toks, Lex.CBack{}, ecls, eq)
     case Lex.GBad{} Lex.CBack{} True{}:
       via(ch, lx, Lex.Bad{}, [], toks, Lex.CBack{}, ecls, h_r)
     case Lex.GWord{} Lex.CBack{} True{}:
@@ -1750,10 +1751,11 @@ def rel_hit(ch, tl, cut, nn, md, toks, lx, cls, ecls, ctl, ectl, h_r, h_s):
       (hd, hs) = more
       via(ch, lx, Lex.Word{}, Lex.tokens.rev(cut, nn, U32.is_zero(nn), []), toks, Lex.CBack{}, ecls, eq)
     case Lex.GStr{} Lex.CBack{} True{}:
-      Empty.absurd(rel(Lex.tokens.hit(ch, tl, cut, nn, Lex.GStr{}, toks, Lex.CBack{}, True{}), Lex.feed(ch, lx), tl),
+      Empty.absurd(rel(Lex.tokens.hit(tl, cut, nn, Lex.GStr{}, toks, Lex.CBack{}, True{}), Lex.feed(ch, lx), tl),
         not_ctl(ch, 92, cls_back(ch, ecls), {==}, ectl))
     case Lex.GIdle{} Lex.CBack{} False{}:
-      via(ch, lx, Lex.Idle{}, [], toks, Lex.CBack{}, ecls, h_r)
+      (eq, _hc) = h_r
+      via(ch, lx, Lex.Idle{}, [], toks, Lex.CBack{}, ecls, eq)
     case Lex.GBad{} Lex.CBack{} False{}:
       via(ch, lx, Lex.Bad{}, [], toks, Lex.CBack{}, ecls, h_r)
     case Lex.GWord{} Lex.CBack{} False{}:
@@ -1765,9 +1767,12 @@ def rel_hit(ch, tl, cut, nn, md, toks, lx, cls, ecls, ctl, ectl, h_r, h_s):
       (hd, hs) = more
       via(ch, lx, Lex.Str{}, Lex.tokens.rev(cut, nn, U32.is_zero(nn), []), toks, Lex.CBack{}, ecls, eq)
     case Lex.GIdle{} Lex.COther{} True{}:
+      (eq, hc) = h_r
+      hw = Equal.sym(String, cut, SCon{ch, tl}, hc)
+      %hw : rel(Lex.Go{_, 1, Lex.GWord{}, toks}, Lex.feed(ch, lx), tl)
       (Equal.trans(Lex.Lex, dlex(Lex.feed(ch, lx)), Lex.Lex{Lex.Word{}, [ch], M2.dens(toks)},
             Lex.Lex{Lex.Word{}, Lex.tokens.rev(tl, 0, True{}, [ch]), M2.dens(toks)}, via(ch, lx, Lex.Idle{}, [], toks,
-              Lex.COther{}, ecls, h_r),
+              Lex.COther{}, ecls, eq),
             Equal.cong(List<&2, Char>, Lex.Lex, xx => Lex.Lex{Lex.Word{}, xx, M2.dens(toks)}, [ch], Lex.tokens.rev(tl,
               0, True{}, [ch]),
               Equal.sym(List<&2, Char>, Lex.tokens.rev(tl, 0, True{}, [ch]), [ch], rev_zero(tl, 0, [ch])))),
@@ -1789,9 +1794,12 @@ def rel_hit(ch, tl, cut, nn, md, toks, lx, cls, ecls, ctl, ectl, h_r, h_s):
             toks), Lex.step.str.go(ch, Lex.tokens.rev(cut, nn, U32.is_zero(nn), []), toks, True{}),
             str_as(ch, Lex.tokens.rev(cut, nn, U32.is_zero(nn), []), toks, True{}, ectl)))
     case Lex.GIdle{} Lex.COther{} False{}:
+      (eq, hc) = h_r
+      hw = Equal.sym(String, cut, SCon{ch, tl}, hc)
+      %hw : rel(Lex.Go{_, 1, Lex.GWord{}, toks}, Lex.feed(ch, lx), tl)
       (Equal.trans(Lex.Lex, dlex(Lex.feed(ch, lx)), Lex.Lex{Lex.Word{}, [ch], M2.dens(toks)},
             Lex.Lex{Lex.Word{}, Lex.tokens.rev(tl, 0, True{}, [ch]), M2.dens(toks)}, via(ch, lx, Lex.Idle{}, [], toks,
-              Lex.COther{}, ecls, h_r),
+              Lex.COther{}, ecls, eq),
             Equal.cong(List<&2, Char>, Lex.Lex, xx => Lex.Lex{Lex.Word{}, xx, M2.dens(toks)}, [ch], Lex.tokens.rev(tl,
               0, True{}, [ch]),
               Equal.sym(List<&2, Char>, Lex.tokens.rev(tl, 0, True{}, [ch]), [ch], rev_zero(tl, 0, [ch])))),
@@ -1881,8 +1889,9 @@ def rel_end(sc, lx, h_r):
             dlex(lx), dlex(ol), h_r))),
         Equal.sym(List<&2, Lex.Tok>, M2.dens(Lex.finish(lx)), Lex.finish(dlex(lx)), dens_finish(lx)))
     case Lex.Go{cut, nn, Lex.GIdle{}, toks}:
+      (eq, _hc) = h_r
       rel_end.at(Lex.tokens.done(cut, nn, Lex.GIdle{}, toks), Lex.Lex{Lex.Idle{}, [], M2.dens(toks)}, lx,
-        dens_rev(toks, []), h_r)
+        dens_rev(toks, []), eq)
     case Lex.Go{cut, nn, Lex.GWord{}, toks}:
       (eq, _more) = h_r
       rel_end.at(Lex.tokens.done(cut, nn, Lex.GWord{}, toks),
@@ -1925,7 +1934,7 @@ law lexers_agree:
     Lex.Tok>}
 
 def lexers_agree(ss, h_s):
-  lex_agree_go(ss, Lex.Go{"", 0, Lex.GIdle{}, []}, Lex.Lex{Lex.Idle{}, [], []}, {==}, h_s)
+  lex_agree_go(ss, Lex.Go{ss, 0, Lex.GIdle{}, []}, Lex.Lex{Lex.Idle{}, [], []}, ({==}, {==}), h_s)
 
 # whether a list is empty
 def tnil(xs: List<&2, Lex.Tok>) -> Bool:

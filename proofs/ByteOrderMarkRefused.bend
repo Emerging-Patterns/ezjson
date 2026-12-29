@@ -131,7 +131,8 @@ law feff_word:
 def feff_word(txt):
   # U+FEFF is no literal's first letter, so String.eq answers False at the
   # first char
-  sb = Equal.sym(Bool, V.num.ok.go(String.to_list(txt), V.NBad{}), False{}, M5.st_bad(String.to_list(txt)))
+  sb = Equal.sym(Bool, V.num.ok.go(txt, V.NBad{}), False{}, Equal.trans(Bool, V.num.ok.go(txt, V.NBad{}),
+    M5.nok_cs(String.to_list(txt), V.NBad{}), False{}, M5.nok_str(txt, V.NBad{}), M5.st_bad(String.to_list(txt))))
   %sb : {M4.pbad(Parse.step.word.go(SCon{Chr{65279}, txt}, Parse.P{False{}, None{}, Nil{}}, _)) == True{} : Bool}
   {==}
 

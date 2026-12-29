@@ -1,5 +1,6 @@
 # src/lex: a JSON text as tokens. A string is decoded: \", \\, \/, \b, \f,
-# \n, \r, \t, and \uXXXX. A \u escape of a surrogate pair is one code point.
+# \n, \r, \t, and \uXXXX. A \u escape of a surrogate pair is one code point; a
+# surrogate's escape with no partner is U+FFFD, as Go's encoding/json reads it.
 import Base
 
 # the tokens: brackets, `:`, `,`, a string (decoded), or a bare word
@@ -146,6 +147,10 @@ def unicode.sur.hi(+cp: U32, ge: Bool, le: Bool) -> Sur:
 def unicode.sur(+cp: U32) -> Sur:
   unicode.sur.hi(cp, U32.is_ge(cp, 55296), U32.is_le(cp, 56319))
 
+# what an unpaired surrogate's escape stands for: U+FFFD
+def unicode.lone() -> Char:
+  Char.from_u32(65533)
+
 def unicode.pair(hi: U32, lo: U32) -> U32:
   U32.add(65536, U32.add(U32.mul(U32.sub(hi, 55296), 1024), U32.sub(lo, 56320)))
 
@@ -156,7 +161,7 @@ def unicode.end.go(cp: U32, buf: List<&2, Char>, toks: List<&2, Tok>, key: Sur) 
     case SHi{}:
       Lex{Hi{cp}, buf, toks}
     case SLo{}:
-      Lex{Bad{}, [], toks}
+      Lex{Str{}, unicode.lone() <> buf, toks}
 
 def unicode.end(+cp: U32, buf: List<&2, Char>, toks: List<&2, Tok>) -> Lex:
   unicode.end.go(cp, buf, toks, unicode.sur(cp))
@@ -179,12 +184,14 @@ def unicode.go(left: Nat, acc: U32, ch: Char, buf: List<&2, Char>, toks: List<&2
 def unicode(left: Nat, acc: U32, +ch: Char, buf: List<&2, Char>, toks: List<&2, Tok>) -> Lex:
   unicode.go(left, acc, ch, buf, toks, hex.ok(Char.to_u32(ch)))
 
+# the escape after a high surrogate's. A low one makes the pair; after any
+# other code point the high one had no partner, and a second high one waits
 def unicode.low.end.go(lo: U32, hi: U32, buf: List<&2, Char>, toks: List<&2, Tok>, key: Sur) -> Lex:
   match key:
     case SLo{}:
       Lex{Str{}, Char.from_u32(unicode.pair(hi, lo)) <> buf, toks}
     case other:
-      Lex{Bad{}, [], toks}
+      unicode.end.go(lo, unicode.lone() <> buf, toks, other)
 
 def unicode.low.end(+lo: U32, hi: U32, buf: List<&2, Char>, toks: List<&2, Tok>) -> Lex:
   unicode.low.end.go(lo, hi, buf, toks, unicode.sur(lo))
@@ -224,25 +231,17 @@ def step.str.go(ch: Char, buf: List<&2, Char>, toks: List<&2, Tok>, ctrl: Bool) 
 def step.str(+ch: Char, buf: List<&2, Char>, toks: List<&2, Tok>) -> Lex:
   step.str.go(ch, buf, toks, U32.is_lt(Char.to_u32(ch), 32))
 
-def step.hi.go(hi: U32, buf: List<&2, Char>, toks: List<&2, Tok>, slash: Bool) -> Lex:
-  match slash:
-    case True{}:
-      Lex{HiEsc{hi}, buf, toks}
-    case False{}:
-      Lex{Bad{}, [], toks}
-
-def step.hi(hi: U32, ch: Char, buf: List<&2, Char>, toks: List<&2, Tok>) -> Lex:
-  step.hi.go(hi, buf, toks, U32.is_eq(Char.to_u32(ch), 92))
-
-def step.hiesc.go(hi: U32, buf: List<&2, Char>, toks: List<&2, Tok>, is_u: Bool) -> Lex:
+# the char after a high surrogate's escape and a backslash. Anything but `u`
+# is another escape, and the high surrogate had no partner
+def step.hiesc.go(ch: Char, hi: U32, buf: List<&2, Char>, toks: List<&2, Tok>, is_u: Bool) -> Lex:
   match is_u:
     case True{}:
       Lex{Lo{3n, 0, hi}, buf, toks}
     case False{}:
-      Lex{Bad{}, [], toks}
+      escape.put(unescape(ch), unicode.lone() <> buf, toks)
 
-def step.hiesc(hi: U32, ch: Char, buf: List<&2, Char>, toks: List<&2, Tok>) -> Lex:
-  step.hiesc.go(hi, buf, toks, U32.is_eq(Char.to_u32(ch), 117))
+def step.hiesc(hi: U32, +ch: Char, buf: List<&2, Char>, toks: List<&2, Tok>) -> Lex:
+  step.hiesc.go(ch, hi, buf, toks, U32.is_eq(Char.to_u32(ch), 117))
 
 # one char, by the mode and the char's class
 def step(mode: Mode, cls: Class, ch: Char, buf: List<&2, Char>, toks: List<&2, Tok>) -> Lex:
@@ -277,8 +276,12 @@ def step(mode: Mode, cls: Class, ch: Char, buf: List<&2, Char>, toks: List<&2, T
       escape(ch, buf, toks)
     case Uni{left, acc} other:
       unicode(left, acc, ch, buf, toks)
+    case Hi{hi} CQuote{}:
+      Lex{Idle{}, [], TStr{text(unicode.lone() <> buf)} <> toks}
+    case Hi{hi} CBack{}:
+      Lex{HiEsc{hi}, buf, toks}
     case Hi{hi} other:
-      step.hi(hi, ch, buf, toks)
+      step.str(ch, unicode.lone() <> buf, toks)
     case HiEsc{hi} other:
       step.hiesc(hi, ch, buf, toks)
     case Lo{left, acc, hi} other:
@@ -336,13 +339,14 @@ type Span is Data:
   GBad{}
 
 # `cut` is the suffix where the open word or string began, so closing it does
-# not walk the text again. Old means a backslash handed the tail to the copier
+# not walk the text again. Between spans it is all that is left to read, so a
+# word starts at the text itself and not at a copy of it. Old means a
+# backslash handed the tail to the copier
 type Scan is Data:
   Go{cut: String, n: U32, mode: Span, toks: List<&2, Tok>}
   Old{st: Lex}
 
 def tokens.hit(
-  +ch: Char,
   tail: String,
   cut: String,
   +size: U32,
@@ -353,29 +357,29 @@ def tokens.hit(
 ) -> Scan:
   match mode cls ctrl:
     case GIdle{} CSpace{} b:
-      Go{cut, size, GIdle{}, toks}
+      Go{tail, 0, GIdle{}, toks}
     case GIdle{} CPunct{p} b:
-      Go{cut, size, GIdle{}, p <> toks}
+      Go{tail, 0, GIdle{}, p <> toks}
     case GIdle{} CQuote{} b:
       Go{tail, 0, GStr{}, toks}
     case GIdle{} CBack{} b:
       Go{cut, size, GBad{}, toks}
     case GIdle{} COther{} b:
-      Go{SCon{ch, tail}, 1, GWord{}, toks}
+      Go{cut, 1, GWord{}, toks}
     case GWord{} COther{} b:
       Go{cut, U32.add(size, 1), GWord{}, toks}
     case GWord{} CPunct{p} b:
-      Go{"", 0, GIdle{}, p <> tokens.push(cut, size, True{}, toks)}
+      Go{tail, 0, GIdle{}, p <> tokens.push(cut, size, True{}, toks)}
     case GWord{} CQuote{} b:
       Go{tail, 0, GStr{}, tokens.push(cut, size, True{}, toks)}
     case GWord{} CBack{} b:
       Go{cut, size, GBad{}, toks}
     case GWord{} k b:
-      Go{"", 0, GIdle{}, tokens.push(cut, size, True{}, toks)}
+      Go{tail, 0, GIdle{}, tokens.push(cut, size, True{}, toks)}
     case GStr{} k True{}:
       Go{cut, size, GBad{}, toks}
     case GStr{} CQuote{} False{}:
-      Go{"", 0, GIdle{}, tokens.push(cut, size, False{}, toks)}
+      Go{tail, 0, GIdle{}, tokens.push(cut, size, False{}, toks)}
     case GStr{} CBack{} False{}:
       Old{feed('\\', Lex{Str{}, tokens.rev(cut, size, U32.is_zero(size), []), toks})}
     case GStr{} k False{}:
@@ -404,7 +408,7 @@ def tokens.feed(+ch: Char, tail: String, st: Scan) -> Scan:
     case Old{lex}:
       Old{feed(ch, lex)}
     case Go{cut, n, mode, toks}:
-      tokens.hit(ch, tail, cut, n, mode, toks, classify(ch), U32.is_lt(Char.to_u32(ch), 32))
+      tokens.hit(tail, cut, n, mode, toks, classify(ch), U32.is_lt(Char.to_u32(ch), 32))
 
 # match only the text, so a literal unrolls. The tail is where the next span starts
 def tokens.go(txt: String, st: Scan) -> List<&2, Tok>:
@@ -415,5 +419,5 @@ def tokens.go(txt: String, st: Scan) -> List<&2, Tok>:
       tokens.go(t, tokens.feed(c, t, st))
 
 # a text as tokens. Clean words and strings are spans of the text
-def tokens(txt: String) -> List<&2, Tok>:
-  tokens.go(txt, Go{"", 0, GIdle{}, []})
+def tokens(+txt: String) -> List<&2, Tok>:
+  tokens.go(txt, Go{txt, 0, GIdle{}, []})

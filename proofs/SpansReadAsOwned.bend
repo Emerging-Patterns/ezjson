@@ -5,6 +5,7 @@ import ../src/lazy.bend as Lazy
 import ../laws/SpansReadAsOwned.bend as Laws
 import ../laws/defs/CursorAndNumberRules.bend as D1
 import ./lemmas/KeySearch.bend as M1
+import ./lemmas/PlainPrint.bend as M2
 
 # at.go's early exit, owned
 law at_own.at:
@@ -100,7 +101,8 @@ def Laws.as_str_same(val):
     case V.JPair{+x1, +x2, +x3}:
       {==}
     case V.JSpan{+x1, +x2}:
-      {==}
+      Equal.cong(String, Maybe<&2, String>, zz => Some{zz}, V.span.text(x1, x2), V.span.str(x1, x2, U32.is_zero(x2)),
+        M2.span_text(x1, x2))
     case V.JBind{+x1, +x2, +x3, +x4}:
       {==}
 
