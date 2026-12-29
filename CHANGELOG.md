@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.6.0](https://github.com/Emerging-Patterns/ezjson/compare/v1.5.0...v1.6.0) (2026-12-29)
+
+
+### Bug Fixes
+
+* read a lone surrogate escape as U+FFFD, and long texts without using up the stack ([#105](https://github.com/Emerging-Patterns/ezjson/issues/105)) ([bfa04f4](https://github.com/Emerging-Patterns/ezjson/commit/bfa04f4372a956f1d0c3f37c16d7b2b4fa141410))
+
 ## [1.5.0](https://github.com/Emerging-Patterns/ezjson/compare/v1.4.0...v1.5.0) (2026-11-16)
 
 
