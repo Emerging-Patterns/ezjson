@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.11.0](https://github.com/Emerging-Patterns/ezjson/compare/v1.10.0...v1.11.0) (2026-12-30)
+
+
+### Features
+
+* get_or reads a value or the default given for a missing key ([#121](https://github.com/Emerging-Patterns/ezjson/issues/121)) ([b463d98](https://github.com/Emerging-Patterns/ezjson/commit/b463d98acbedde2bc715a14b2f9549be4ca6018f))
+
 ## [1.10.0](https://github.com/Emerging-Patterns/ezjson/compare/v1.9.0...v1.10.0) (2026-12-30)
 
 
