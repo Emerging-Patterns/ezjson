@@ -3,10 +3,10 @@
 # `parse` reads text into Maybe Json. `print` writes compact text and
 # `pretty` indented text. `cursor` reads one event at a time. Build null,
 # booleans, numbers, strings, arrays, and objects; read them with get, at, and
-# as_bool, as_str, as_num, as_u32, as_f32; has and len tell a missing key or
-# index from a null; items lists an array's elements and members an object's
-# names and values; set changes one member; is_arr and is_obj tell the
-# containers apart.
+# as_bool, as_str, as_num, as_u32, as_f32; get_or and has tell a missing key
+# from a null, and len a missing index; items lists an array's elements and
+# members an object's names and values; set changes one member; is_arr and
+# is_obj tell the containers apart.
 import Base
 import ./src/facts.bend as _Facts
 import ./src/value.bend as Value
@@ -69,12 +69,18 @@ def arr_of(~A: Data, ~one: A -> Value.Json, items: List<&2, A>) -> Value.Json:
 def get(val: Value.Json, key: String) -> Value.Json:
   Value.get(val, key)
 
+# an object's value at a key, or `default` when it is not an object or has no
+# such key. A key whose value is null gives null, not `default`
+def get_or(val: Value.Json, key: String, default: Value.Json) -> Value.Json:
+  Value.get_or(val, key, default)
+
 # an array's item at an index; JNull when it is not an array or has none
 def at(val: Value.Json, idx: U32) -> Value.Json:
   Value.at(val, idx)
 
 # whether an object has a key; false when the value is not an object. Tells
-# a missing key from a key whose value is null, which `get` does not
+# a missing key from a key whose value is null, which `get` does not; to read
+# the value as well, `get_or` walks the object once
 def has(val: Value.Json, key: String) -> Bool:
   Value.has(val, key)
 

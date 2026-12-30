@@ -362,6 +362,43 @@ def get(val: Json, key: String) -> Json:
     case other:
       JNull{}
 
+# the value of the pair whose key matched, or the next pair when it did not
+def lookup.at(rest: Json, +key: String, eq: Bool, vv: Json) -> Maybe<&2, Json>:
+  match rest key eq vv:
+    case r k True{} val:
+      Some{val}
+    case JPair{k2, v2, r2} k False{} val:
+      lookup.at(r2, k, find.eq(k2, k), v2)
+    case JBind{src, n, v2, r2} k False{} val:
+      lookup.at(r2, k, span.eq(src, n, k), v2)
+    case r k s val:
+      None{}
+
+# the value of a key in a chain of pairs, as `find` searches it; none when the
+# key is absent
+def lookup.go(cells: Json, +key: String) -> Maybe<&2, Json>:
+  match cells:
+    case JPair{k, v, r}:
+      lookup.at(r, key, find.eq(k, key), v)
+    case JBind{src, n, v, r}:
+      lookup.at(r, key, span.eq(src, n, key), v)
+    case other:
+      None{}
+
+# an object's value at a key; none when it is not an object or has no such
+# key. A repeated key reads as the first value.
+def lookup(val: Json, key: String) -> Maybe<&2, Json>:
+  match val:
+    case JObj{pairs}:
+      lookup.go(pairs, key)
+    case other:
+      None{}
+
+# an object's value at a key, or `other` when it is not an object or has no
+# such key
+def get_or(val: Json, key: String, other: Json) -> Json:
+  Maybe.default(&2, Json, lookup(val, key), other)
+
 def at.go(cells: Json, +idx: U32) -> Json:
   match cells:
     case JCons{h, t}:
