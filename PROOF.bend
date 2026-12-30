@@ -34,6 +34,8 @@ import ./proofs/NamesCompareDecoded.bend as PNamesCompareDecoded
 import ./proofs/NumBuildsOrNull.bend as PNumBuildsOrNull
 import ./proofs/NumOkIsNumberRule.bend as PNumOkIsNumberRule
 import ./proofs/NumberKeepsSpelling.bend as PNumberKeepsSpelling
+import ./proofs/OctetsDecodeAsUtf8.bend as POctetsDecodeAsUtf8
+import ./proofs/OctetsReadAsText.bend as POctetsReadAsText
 import ./proofs/ParsesExactlyJsonTexts.bend as PParsesExactlyJsonTexts
 import ./proofs/PrettyRoundTrips.bend as PPrettyRoundTrips
 import ./proofs/PrintIsCompactAndStable.bend as PPrintIsCompactAndStable

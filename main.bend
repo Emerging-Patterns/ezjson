@@ -11,6 +11,7 @@ import Base
 import ./src/facts.bend as _Facts
 import ./src/value.bend as Value
 import ./src/read.bend as Read
+import ./src/octets.bend as Octets
 import ./src/print.bend as Print
 import ./src/pull.bend as Pull
 import ./src/fixed.bend as Fixed
@@ -19,6 +20,11 @@ import ./src/js.bend as Js
 # a text as a value, or None when it is not JSON
 def parse(txt: String) -> Maybe<&2, Value.Json>:
   Read.parse(txt)
+
+# a JSON text's UTF-8 octets as a value, or None when they are not JSON: the
+# first `len` of them, packed four to a word, the first in a word's low bits
+def parse_octets(len: U32, words: Array<U32>) -> Maybe<&2, Value.Json>:
+  Octets.parse(len, words)
 
 # a value as compact JSON
 def print(val: Value.Json) -> String:
