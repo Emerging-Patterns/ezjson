@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.13.0](https://github.com/Emerging-Patterns/ezjson/compare/v1.12.0...v1.13.0) (2026-12-30)
+
+
+### Features
+
+* src/facts/octets, four more facts for a reader of octets ([#125](https://github.com/Emerging-Patterns/ezjson/issues/125)) ([91a2cc2](https://github.com/Emerging-Patterns/ezjson/commit/91a2cc2639abd2a1031398961bae2f049352a0b8))
+
 ## [1.12.0](https://github.com/Emerging-Patterns/ezjson/compare/v1.11.0...v1.12.0) (2026-12-30)
 
 
