@@ -1,3 +1,5 @@
+![ezjson](https://raw.githubusercontent.com/Emerging-Patterns/.github/main/assets/banners/ezjson.png)
+
 # ezjson
 
 RFC 8259 JSON parser, builder, printer, and streaming cursor for [Bend 2](https://github.com/bendlang/bend).
