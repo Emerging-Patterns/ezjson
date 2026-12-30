@@ -1,6 +1,6 @@
 [package]
 name = "ezjson"
-entry = "main.bend"
+entry = "package.bend"
 [tools]
 [tools.bolt]
 hub = "bolt@1.90.0.0"

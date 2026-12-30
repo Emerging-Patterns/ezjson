@@ -8,6 +8,7 @@ import ./ArrayLength.bend as M1
 import ./LexemeOrder.bend as M2
 import ./NumOkStates.bend as M3
 import ./WellFormedCells.bend as M4
+import ../../src/facts/words.bend as Words
 
 # exp's last digits: *DIGIT, then the end
 law st_expd:
@@ -318,7 +319,7 @@ def c48.at(bv, cc, e, hd):
       Empty.absurd({D1.is_cp(cc, 48) == False{} : Bool}, M1.true_false(Equal.trans(Bool, True{},
         Bool.and(U32.is_ge(Char.to_u32(cc), 48), U32.is_le(Char.to_u32(cc), 57)), False{},
         Equal.cong(U32, Bool, zz => Bool.and(U32.is_ge(zz, 48), U32.is_le(zz, 57)), 48, Char.to_u32(cc),
-          Equal.sym(U32, Char.to_u32(cc), 48, M4.ueq(Char.to_u32(cc), 48, e))), hd)))
+          Equal.sym(U32, Char.to_u32(cc), 48, Words.ueq(Char.to_u32(cc), 48, e))), hd)))
 
 law c48:
   for +cc: Char

@@ -29,6 +29,7 @@ import ./lemmas/WellFormedCells.bend as M15
 import ./lemmas/WordArithmetic.bend as M16
 import ./lemmas/WordLexing.bend as M17
 import ./lemmas/ReaderFeed.bend as Rd
+import ../src/facts/words.bend as Words
 
 # laws/CursorEventsMatchParse.bend: the cursor on a derivation's text
 
@@ -1274,7 +1275,7 @@ law et_esc.at:
 def et_esc.at(isu, uu, eu, h, rest, bb, stack, done, ff):
   match isu:
     case True{}:
-      ek = Equal.sym(U32, uu, 117, M15.ueq(uu, 117, eu))
+      ek = Equal.sym(U32, uu, 117, Words.ueq(uu, 117, eu))
       e2 = Equal.cong(U32, Bool, zz => D2.has_char(D2.unesc(Chr{zz})), 117, uu, ek)
       M6.no({Pull.next.go(1n+ff, SCon{Chr{uu}, rest}, Pull.S{Pull.MEsc{bb}, stack, Pull.GNext{}, done, False{}})
         == Pull.next.go(1n+ff, rest, Pull.S{Pull.MCopy{D2.piece.char(D2.PEsc{Chr{uu}}) <> bb}, stack, Pull.GNext{},

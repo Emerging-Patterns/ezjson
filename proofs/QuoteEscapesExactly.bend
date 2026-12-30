@@ -7,6 +7,7 @@ import ./lemmas/ArrayLength.bend as M1
 import ./lemmas/ControlEscapes.bend as M4
 import ./lemmas/LexemeOrder.bend as M2
 import ./lemmas/WellFormedCells.bend as M3
+import ../src/facts/words.bend as Words
 
 def Laws.print_non_scalar(ch, h_non):
   ok = Equal.sym(Bool, D1.non_scalar(Char.to_u32(ch)), True{}, h_non)
@@ -28,7 +29,7 @@ def neq_at(cp, kk, bb, eb, contra):
     case False{}:
       eb
     case True{}:
-      Empty.absurd({U32.is_eq(cp, kk) == False{} : Bool}, contra(M3.ueq(cp, kk, eb)))
+      Empty.absurd({U32.is_eq(cp, kk) == False{} : Bool}, contra(Words.ueq(cp, kk, eb)))
 
 # a code point of U+0020 or more is none of the controls
 law ctl_clash:

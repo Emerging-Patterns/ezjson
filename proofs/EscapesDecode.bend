@@ -19,6 +19,7 @@ import ./lemmas/StringPieceLexing.bend as M9
 import ./lemmas/StringTokens.bend as M8
 import ./lemmas/WellFormedCells.bend as M11
 import ./lemmas/ReaderFeed.bend as Rd
+import ../src/facts/words.bend as Words
 
 # the character after a backslash, when it is no escape at all
 law esc_to_bad:
@@ -541,7 +542,7 @@ law hi_lone.at:
 def hi_lone.at(ok, uu, tl, hi, bf, e, h):
   match ok:
     case True{}:
-      es = Equal.sym(U32, uu, 92, M11.ueq(uu, 92, e))
+      es = Equal.sym(U32, uu, 92, Words.ueq(uu, 92, e))
       %es : ends(Lex.run(Chr{_} <> tl, Lex.Lex{Lex.Hi{hi}, bf, []}), Lex.run(Chr{_} <> tl, Lex.Lex{Lex.Str{},
         D2.lone() <> bf, []}))
       hiesc_lone(tl, hi, bf, h)

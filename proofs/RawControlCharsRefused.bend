@@ -15,6 +15,7 @@ import ./lemmas/OwnedParse.bend as M6
 import ./lemmas/StringTokens.bend as M7
 import ./lemmas/WellFormedCells.bend as M8
 import ./lemmas/ReaderFeed.bend as Rd
+import ../src/facts/words.bend as Words
 
 # the character lexer on a string of raw characters it keeps
 law raw_lex:
@@ -165,7 +166,7 @@ def nohex.at(cc, b5, b0, b1, b2, b3, b4, rest, ec, h_lt):
             M4.false_true(h_lt))
         case False{}:
           er = Equal.sym(Word(26n), rest, M8.zw(26n),
-            M8.weq(26n, rest, M8.zw(26n), Equal.cong(Cmp, Bool, xx => Cmp.is_eq(xx), Word.cmp(26n, rest, M8.zw(26n)),
+            Words.weq(26n, rest, M8.zw(26n), Equal.cong(Cmp, Bool, xx => Cmp.is_eq(xx), Word.cmp(26n, rest, M8.zw(26n)),
                 EQ{}, ec)))
           %er : nohex_goal(U32{WCon{b0, WCon{b1, WCon{b2, WCon{b3, WCon{b4, WCon{False{}, _}}}}}}})
           nohex5(b0, b1, b2, b3, b4)
@@ -584,13 +585,13 @@ law in_uni:
 def in_uni(q, bk, ct, uu, left, acc, bf, tk, eq, ebk, ect):
   match q:
     case True{}:
-      ek = Equal.sym(U32, uu, 34, M8.ueq(uu, 34, eq))
+      ek = Equal.sym(U32, uu, 34, Words.ueq(uu, 34, eq))
       %ek : {okm(Laws.CsOut{}, lmode(Lex.unicode.go(left, acc, Chr{_}, bf, tk, Lex.hex.ok(_)))) == True{} : Bool}
       {==}
     case False{}:
       match bk:
         case True{}:
-          ek = Equal.sym(U32, uu, 92, M8.ueq(uu, 92, ebk))
+          ek = Equal.sym(U32, uu, 92, Words.ueq(uu, 92, ebk))
           %ek : {okm(Laws.CsEsc{}, lmode(Lex.unicode.go(left, acc, Chr{_}, bf, tk, Lex.hex.ok(_)))) == True{} : Bool}
           {==}
         case False{}:
@@ -622,14 +623,14 @@ law in_lo:
 def in_lo(q, bk, ct, uu, left, acc, hi, bf, tk, eq, ebk, ect):
   match q:
     case True{}:
-      ek = Equal.sym(U32, uu, 34, M8.ueq(uu, 34, eq))
+      ek = Equal.sym(U32, uu, 34, Words.ueq(uu, 34, eq))
       %ek : {okm(Laws.CsOut{}, lmode(Lex.unicode.low.go(left, acc, hi, Chr{_}, bf, tk,
         Lex.hex.ok(_)))) == True{} : Bool}
       {==}
     case False{}:
       match bk:
         case True{}:
-          ek = Equal.sym(U32, uu, 92, M8.ueq(uu, 92, ebk))
+          ek = Equal.sym(U32, uu, 92, Words.ueq(uu, 92, ebk))
           %ek : {okm(Laws.CsEsc{}, lmode(Lex.unicode.low.go(left, acc, hi, Chr{_}, bf, tk,
             Lex.hex.ok(_)))) == True{} : Bool}
           {==}

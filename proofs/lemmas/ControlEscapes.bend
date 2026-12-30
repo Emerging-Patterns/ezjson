@@ -13,6 +13,7 @@ import ../../laws/defs/GrammarDerivations.bend as D2
 import ./ArrayLength.bend as M1
 import ./LexemeOrder.bend as M2
 import ./WellFormedCells.bend as M3
+import ../../src/facts/words.bend as Words
 
 # four bits, low bit first
 type Nib is Data:
@@ -183,7 +184,7 @@ def ctl.top(
   match cc b5:
     case EQ{} False{}:
       Equal.cong(Word(26n), Word(27n), zz => WCon{False{}, zz}, M3.zw(26n), rest, Equal.sym(Word(26n), rest,
-        M3.zw(26n), M3.weq(26n, rest, M3.zw(26n), Equal.cong(Cmp, Bool, xx => Cmp.is_eq(xx),
+        M3.zw(26n), Words.weq(26n, rest, M3.zw(26n), Equal.cong(Cmp, Bool, xx => Cmp.is_eq(xx),
         Word.cmp(26n, rest, M3.zw(26n)), EQ{}, ec))))
     case EQ{} True{}:
       Empty.absurd({WCon{False{}, M3.zw(26n)} == WCon{True{}, rest} : Word(27n)}, M2.false_true(h_lt))

@@ -10,6 +10,7 @@ import ./lemmas/LexemeOrder.bend as M2
 import ./lemmas/NatArithmetic.bend as M3
 import ./lemmas/NumberDigits.bend as M4
 import ./lemmas/WellFormedCells.bend as M5
+import ../src/facts/words.bend as Words
 
 # multiplication distributes over a sum on the left
 law nat_mul_add_r:
@@ -2173,7 +2174,7 @@ def step_rd(uu, acc, dd, h):
     Nat, z181 => Nat.add(Nat.mul(z181, 10n), U32.to_nat(U32.mod(U32.add(U32.mul(acc, 10), dd), 10))), U32.to_nat(acc),
     U32.to_nat(U32.div(U32.add(U32.mul(acc, 10), dd), 10)), Equal.sym(Nat, U32.to_nat(U32.div(U32.add(U32.mul(acc, 10),
     dd), 10)), U32.to_nat(acc), Equal.cong(U32, Nat, zz => U32.to_nat(zz), U32.div(U32.add(U32.mul(acc, 10), dd), 10),
-    acc, M5.ueq(U32.div(U32.add(U32.mul(acc, 10), dd), 10), acc, h)))), u_div(uu, U32.add(U32.mul(acc, 10), dd)))),
+    acc, Words.ueq(U32.div(U32.add(U32.mul(acc, 10), dd), 10), acc, h)))), u_div(uu, U32.add(U32.mul(acc, 10), dd)))),
     step_k(uu, acc, dd)))), M3.u_bound(uu, dd))
 
 # past U32.read's check, the digit is below ten
@@ -2214,7 +2215,7 @@ def step_bad_t(uu, acc, dd, h):
     Nat, z181 => Nat.add(Nat.mul(z181, 10n), U32.to_nat(U32.mod(U32.add(U32.mul(acc, 10), dd), 10))), U32.to_nat(acc),
     U32.to_nat(U32.div(U32.add(U32.mul(acc, 10), dd), 10)), Equal.sym(Nat, U32.to_nat(U32.div(U32.add(U32.mul(acc, 10),
     dd), 10)), U32.to_nat(acc), Equal.cong(U32, Nat, zz => U32.to_nat(zz), U32.div(U32.add(U32.mul(acc, 10), dd), 10),
-    acc, M5.ueq(U32.div(U32.add(U32.mul(acc, 10), dd), 10), acc, h)))), u_div(uu, U32.add(U32.mul(acc, 10), dd)))),
+    acc, Words.ueq(U32.div(U32.add(U32.mul(acc, 10), dd), 10), acc, h)))), u_div(uu, U32.add(U32.mul(acc, 10), dd)))),
     M3.u_bound(uu, U32.add(U32.mul(acc, 10), dd))))
 
 # a Cmp below EQ is not at least EQ
@@ -2706,7 +2707,7 @@ law cp_eq:
   {kk == xx : U32}
 
 def cp_eq(xx, kk, h):
-  Equal.sym(U32, xx, kk, M5.ueq(xx, kk, h))
+  Equal.sym(U32, xx, kk, Words.ueq(xx, kk, h))
 
 # digits_end then digits_rest: digits end the rest of an int
 law de_dr:
@@ -3033,7 +3034,7 @@ def Laws.as_u32_num(txt):
   as_u32_top(Unit{}, txt, V.num.ok(txt), {==})
 
 def Laws.u32_nat_inj(aa, bb, h):
-  M5.ueq(aa, bb, Equal.trans(Bool, Cmp.is_eq(U32.cmp(aa, bb)), Cmp.is_eq(Nat.cmp(U32.to_nat(aa), U32.to_nat(bb))),
+  Words.ueq(aa, bb, Equal.trans(Bool, Cmp.is_eq(U32.cmp(aa, bb)), Cmp.is_eq(Nat.cmp(U32.to_nat(aa), U32.to_nat(bb))),
       True{},
     Equal.cong(Cmp, Bool, zz => Cmp.is_eq(zz), U32.cmp(aa, bb), Nat.cmp(U32.to_nat(aa), U32.to_nat(bb)), u_cmp(aa, bb)),
     Equal.trans(Bool, Cmp.is_eq(Nat.cmp(U32.to_nat(aa), U32.to_nat(bb))), Cmp.is_eq(Nat.cmp(U32.to_nat(bb),

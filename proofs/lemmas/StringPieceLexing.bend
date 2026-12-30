@@ -10,6 +10,7 @@ import ./LoneSurrogates.bend as M4
 import ./OwnedParse.bend as M7
 import ./StringTokens.bend as M3
 import ./WellFormedCells.bend as M5
+import ../../src/facts/words.bend as Words
 
 # laws/NamesCompareDecoded.bend: names compare decoded
 
@@ -299,7 +300,7 @@ def not_u(isu, uu, eu, h):
     case True{}:
       M2.no({True{} == False{} : Bool}, Equal.trans(Bool, D2.has_char(D2.unesc(Chr{117})),
         D2.has_char(D2.unesc(Chr{uu})), True{}, Equal.cong(U32, Bool, zz => D2.has_char(D2.unesc(Chr{zz})), 117, uu,
-        Equal.sym(U32, uu, 117, M5.ueq(uu, 117, eu))), h))
+        Equal.sym(U32, uu, 117, Words.ueq(uu, 117, eu))), h))
     case False{}:
       {==}
 

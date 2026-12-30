@@ -25,6 +25,7 @@ import ./StringPieceLexing.bend as M12
 import ./CharacterScan.bend as M14
 import ./WellFormedCells.bend as M13
 import ./ReaderFeed.bend as Rd
+import ../../src/facts/words.bend as Words
 
 # whether cells are an array's
 def acells(cells: V.Json) -> Bool:
@@ -1568,7 +1569,7 @@ law cls_space_11:
 def cls_space_11(cp, bb, eb, h_c):
   match bb:
     case True{}:
-      ek = Equal.sym(U32, cp, 9, M13.ueq(cp, 9, eb))
+      ek = Equal.sym(U32, cp, 9, Words.ueq(cp, 9, eb))
       %ek : {D1.is_ws(Chr{_}) == True{} : Bool}
       {==}
     case False{}:
@@ -1586,7 +1587,7 @@ law cls_space_10:
 def cls_space_10(cp, bb, eb, h_c):
   match bb:
     case True{}:
-      ek = Equal.sym(U32, cp, 13, M13.ueq(cp, 13, eb))
+      ek = Equal.sym(U32, cp, 13, Words.ueq(cp, 13, eb))
       %ek : {D1.is_ws(Chr{_}) == True{} : Bool}
       {==}
     case False{}:
@@ -1604,7 +1605,7 @@ law cls_space_9:
 def cls_space_9(cp, bb, eb, h_c):
   match bb:
     case True{}:
-      ek = Equal.sym(U32, cp, 10, M13.ueq(cp, 10, eb))
+      ek = Equal.sym(U32, cp, 10, Words.ueq(cp, 10, eb))
       %ek : {D1.is_ws(Chr{_}) == True{} : Bool}
       {==}
     case False{}:
@@ -1623,7 +1624,7 @@ law cls_space_8:
 def cls_space_8(cp, bb, eb, h_c):
   match bb:
     case True{}:
-      ek = Equal.sym(U32, cp, 32, M13.ueq(cp, 32, eb))
+      ek = Equal.sym(U32, cp, 32, Words.ueq(cp, 32, eb))
       %ek : {D1.is_ws(Chr{_}) == True{} : Bool}
       {==}
     case False{}:
@@ -1893,7 +1894,7 @@ def rawc.at(uu, b34, b92, e34, e92, cls, e, hq, hlt):
   match b34:
     case True{}:
       cq = Equal.trans(Lex.Class, Lex.classify(Chr{34}), Lex.classify(Chr{uu}), cls, Equal.cong(U32, Lex.Class,
-        zz => Lex.classify(Chr{zz}), 34, uu, Equal.sym(U32, uu, 34, M13.ueq(uu, 34, e34))), e)
+        zz => Lex.classify(Chr{zz}), 34, uu, Equal.sym(U32, uu, 34, Words.ueq(uu, 34, e34))), e)
       M6.no({D1.raw_char(Chr{uu}) == True{} : Bool}, Equal.trans(Bool, False{}, notqb(cls), True{},
           Equal.cong(Lex.Class,
         Bool, zz => notqb(zz), Lex.CQuote{}, cls, cq), hq))
@@ -1901,7 +1902,7 @@ def rawc.at(uu, b34, b92, e34, e92, cls, e, hq, hlt):
       match b92:
         case True{}:
           cq = Equal.trans(Lex.Class, Lex.classify(Chr{92}), Lex.classify(Chr{uu}), cls, Equal.cong(U32, Lex.Class,
-            zz => Lex.classify(Chr{zz}), 92, uu, Equal.sym(U32, uu, 92, M13.ueq(uu, 92, e92))), e)
+            zz => Lex.classify(Chr{zz}), 92, uu, Equal.sym(U32, uu, 92, Words.ueq(uu, 92, e92))), e)
           M6.no({D1.raw_char(Chr{uu}) == True{} : Bool}, Equal.trans(Bool, False{}, notqb(cls), True{},
             Equal.cong(Lex.Class, Bool, zz => notqb(zz), Lex.CBack{}, cls, cq), hq))
         case False{}:
@@ -2492,7 +2493,8 @@ def j_esc(b, ch, bf, tk, rc, eu, h):
       (+its, (+rws, (+ps, (scp, erc)))) = h
       (its, (rws, (ps, (scp, ({==}, Equal.trans(List<&2, Char>, ch <> rc, 'u' <> rc, 'u' <> '\\' <> rsp(ps,
         '"' <> List.append(&2, Char, rws, ritems(its))), Equal.cong(Char, List<&2, Char>, zz => zz <> rc, ch, 'u',
-        chr_of(ch, 117, M13.ueq(Char.to_u32(ch), 117, eu))), Equal.cong(List<&2, Char>, List<&2, Char>, zz => 'u' <> zz,
+        chr_of(ch, 117, Words.ueq(Char.to_u32(ch), 117, eu))),
+        Equal.cong(List<&2, Char>, List<&2, Char>, zz => 'u' <> zz,
         rc, '\\' <> rsp(ps, '"' <> List.append(&2, Char, rws, ritems(its))), erc)))))))
     case False{}:
       (+its, (+rws, (+ps, (scp, erc)))) = h
@@ -2588,7 +2590,7 @@ def j_hiesc(b, hi, ch, bf, tk, rc, eb, h):
       (+its, (+rws, (+ps, (+h1, (+h2, (+h3, (+h4, (scp, (hjp, erc))))))))) = h
       (its, (rws, (ps, (h1, (h2, (h3, (h4, (scp, (hjp, ({==}, Equal.trans(List<&2, Char>, ch <> rc, 'u' <> rc,
         'u' <> '\\' <> h4 <> h3 <> h2 <> h1 <> 'u' <> '\\' <> rsp(ps, '"' <> List.append(&2, Char, rws, ritems(its))),
-        Equal.cong(Char, List<&2, Char>, zz => zz <> rc, ch, 'u', chr_of(ch, 117, M13.ueq(Char.to_u32(ch), 117, eb))),
+        Equal.cong(Char, List<&2, Char>, zz => zz <> rc, ch, 'u', chr_of(ch, 117, Words.ueq(Char.to_u32(ch), 117, eb))),
         Equal.cong(List<&2, Char>, List<&2, Char>, zz => 'u' <> zz, rc,
         '\\' <> h4 <> h3 <> h2 <> h1 <> 'u' <> '\\' <> rsp(ps, '"' <> List.append(&2, Char, rws, ritems(its))),
         erc))))))))))))
@@ -3081,7 +3083,7 @@ def lp_5(cp, bb, eb, tt, h):
   match bb:
     case True{}:
       %h : lpg(Chr{cp}, _)
-      Equal.cong(U32, Char, zz => Chr{zz}, cp, 44, M13.ueq(cp, 44, eb))
+      Equal.cong(U32, Char, zz => Chr{zz}, cp, 44, Words.ueq(cp, 44, eb))
     case False{}:
       lp_6(cp, U32.is_eq(cp, 34), {==}, tt, h)
 
@@ -3102,7 +3104,7 @@ def lp_4(cp, bb, eb, tt, h):
   match bb:
     case True{}:
       %h : lpg(Chr{cp}, _)
-      Equal.cong(U32, Char, zz => Chr{zz}, cp, 58, M13.ueq(cp, 58, eb))
+      Equal.cong(U32, Char, zz => Chr{zz}, cp, 58, Words.ueq(cp, 58, eb))
     case False{}:
       lp_5(cp, U32.is_eq(cp, 44), {==}, tt, h)
 
@@ -3125,7 +3127,7 @@ def lp_3(cp, bb, eb, tt, h):
   match bb:
     case True{}:
       %h : lpg(Chr{cp}, _)
-      Equal.cong(U32, Char, zz => Chr{zz}, cp, 125, M13.ueq(cp, 125, eb))
+      Equal.cong(U32, Char, zz => Chr{zz}, cp, 125, Words.ueq(cp, 125, eb))
     case False{}:
       lp_4(cp, U32.is_eq(cp, 58), {==}, tt, h)
 
@@ -3148,7 +3150,7 @@ def lp_2(cp, bb, eb, tt, h):
   match bb:
     case True{}:
       %h : lpg(Chr{cp}, _)
-      Equal.cong(U32, Char, zz => Chr{zz}, cp, 123, M13.ueq(cp, 123, eb))
+      Equal.cong(U32, Char, zz => Chr{zz}, cp, 123, Words.ueq(cp, 123, eb))
     case False{}:
       lp_3(cp, U32.is_eq(cp, 125), {==}, tt, h)
 
@@ -3172,7 +3174,7 @@ def lp_1(cp, bb, eb, tt, h):
   match bb:
     case True{}:
       %h : lpg(Chr{cp}, _)
-      Equal.cong(U32, Char, zz => Chr{zz}, cp, 93, M13.ueq(cp, 93, eb))
+      Equal.cong(U32, Char, zz => Chr{zz}, cp, 93, Words.ueq(cp, 93, eb))
     case False{}:
       lp_2(cp, U32.is_eq(cp, 123), {==}, tt, h)
 
@@ -3197,7 +3199,7 @@ def lp_0(cp, bb, eb, tt, h):
   match bb:
     case True{}:
       %h : lpg(Chr{cp}, _)
-      Equal.cong(U32, Char, zz => Chr{zz}, cp, 91, M13.ueq(cp, 91, eb))
+      Equal.cong(U32, Char, zz => Chr{zz}, cp, 91, Words.ueq(cp, 91, eb))
     case False{}:
       lp_1(cp, U32.is_eq(cp, 93), {==}, tt, h)
 

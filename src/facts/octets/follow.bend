@@ -1,16 +1,16 @@
 # the octet reader against the reader on the text of the octets, from anywhere
 import Base
-import ../../src/value.bend as V
-import ../../src/lex.bend as Lex
-import ../../src/parse.bend as Parse
-import ../../src/read.bend as Read
-import ../../src/utf8.bend as Utf8
-import ../../src/octets.bend as Octets
-import ./LexemeOrder.bend as M2
-import ./HeldWords.bend as M3
-import ./OctetsFed.bend as M4
-import ./OctetStrings.bend as M5
-import ./OctetWords.bend as M6
+import ../../value.bend as V
+import ../../lex.bend as Lex
+import ../../parse.bend as Parse
+import ../../read.bend as Read
+import ../../utf8.bend as Utf8
+import ../../octets.bend as Octets
+import ../../facts.bend as Facts
+import ./held.bend as M3
+import ./fed.bend as M4
+import ./str.bend as M5
+import ./word.bend as M6
 
 # one that is a token by itself, a space, or the quote a string starts with
 law between_same.one:
@@ -58,6 +58,7 @@ law between_same:
   {Octets.run(fuel, Octets.between(ascii, cls, M3.held(tree), M3.octet(tree, at), left, at, top, more)) ==
     M4.said(M3.octets(tree, 1n+left, at), Utf8.Whole{}, Read.idle(top, more)) : Maybe<&2, V.Json>}
 
+# by whether it is ASCII, and what it is
 def between_same(tree, fuel, ih, left, at, top, more, h, ascii, cls, e_ascii, e_cls):
   match ascii cls:
     case False{} _:
@@ -89,6 +90,7 @@ def between_same(tree, fuel, ih, left, at, top, more, h, ascii, cls, e_ascii, e_
     case True{} Lex.CSpace{}:
       between_same.one(tree, fuel, ih, left, at, top, more, h, Lex.CSpace{}, e_ascii, e_cls)
 
+# from between tokens, whatever the characters kept there
 law idle_same:
   for +tree: M3.Tree
   for +fuel: Nat
@@ -102,6 +104,7 @@ law idle_same:
   {Octets.run(fuel, Octets.idle(Octets.peek(M3.held(tree), at), left, at, top, more)) ==
     M4.said(M3.octets(tree, 1n+left, at), Utf8.Whole{}, Read.Read{Lex.Idle{}, buf, top, more}) : Maybe<&2, V.Json>}
 
+# by the octet at the place
 def idle_same(tree, fuel, ih, left, at, buf, top, more, h):
   %M3.peek_same(tree, at) :
     {Octets.run(fuel, Octets.idle(_, left, at, top, more)) ==
@@ -118,6 +121,7 @@ law over_none:
   for h: {M4.over(fuel, left) == True{} : Bool}
   {M4.over(fuel, 0n) == True{} : Bool}
 
+# by both numbers
 def over_none(fuel, left, h):
   match fuel:
     case 0n:
@@ -138,6 +142,7 @@ law alone_same:
   {Octets.run(fuel, Octets.one(Octets.peek(M3.held(tree), at), left, at, utf, rd)) ==
     M4.said(M3.octets(tree, 1n+left, at), utf, rd) : Maybe<&2, V.Json>}
 
+# the octet is read by itself
 def alone_same(tree, fuel, ih, left, at, utf, rd, h):
   %M3.peek_same(tree, at) :
     {Octets.run(fuel, Octets.one(_, left, at, utf, rd)) == M4.said(M3.octets(tree, 1n+left, at), utf, rd) :
@@ -153,6 +158,7 @@ law bad_same:
   for +more: List<&2, Parse.Frame>
   {None{} == M4.said(octets, utf, Read.Read{Lex.Bad{}, buf, top, more}) : Maybe<&2, V.Json>}
 
+# a rejected text stays one
 def bad_same(octets, utf, buf, top, more):
   Equal.sym(Maybe<&2, V.Json>, M4.said(octets, utf, Read.Read{Lex.Bad{}, buf, top, more}), None{},
     M4.run_bad(Utf8.text.go(octets, utf), buf, top, more))
@@ -170,6 +176,7 @@ law step_same:
   {Octets.run(1n+fuel, Octets.Here{M3.held(tree), 1n+left, at, utf, rd}) ==
     M4.said(M3.octets(tree, 1n+left, at), utf, rd) : Maybe<&2, V.Json>}
 
+# by where the reader is
 def step_same(tree, fuel, ih, left, at, utf, rd, h):
   match utf rd:
     case Utf8.Whole{} Read.Read{Lex.Idle{}, +buf, +top, +more}:
@@ -204,6 +211,7 @@ law ended_same:
   for -fuel: Nat
   {Octets.run(1n+fuel, Octets.Here{M3.held(tree), 0n, at, utf, rd}) == M4.said([], utf, rd) : Maybe<&2, V.Json>}
 
+# by the state at the end
 def ended_same(tree, at, utf, rd, fuel):
   match utf rd:
     case +utf Read.Read{Lex.Bad{}, +buf, +top, +more}:
@@ -253,10 +261,11 @@ law run_same:
   {Octets.run(fuel, Octets.Here{M3.held(tree), left, at, utf, rd}) == M4.said(M3.octets(tree, left, at), utf, rd) :
     Maybe<&2, V.Json>}
 
+# by the fuel and the octets left
 def run_same(fuel, tree, left, at, utf, rd, h):
   match fuel left:
     case 0n +left:
-      Empty.absurd({None{} == M4.said(M3.octets(tree, left, at), utf, rd) : Maybe<&2, V.Json>}, M2.false_true(h))
+      Empty.absurd({None{} == M4.said(M3.octets(tree, left, at), utf, rd) : Maybe<&2, V.Json>}, Facts.false_true(h))
     case 1n+fuel 0n:
       ended_same(tree, at, utf, rd, fuel)
     case 1n+fuel 1n+left:
@@ -270,6 +279,7 @@ law over_one:
   for left: Nat
   {M4.over(1n+left, left) == True{} : Bool}
 
+# by the number
 def over_one(left):
   match left:
     case 0n:
@@ -283,6 +293,7 @@ law parse_same:
   for +len: U32
   {Octets.parse(len, M3.held(tree)) == Read.parse(Utf8.text(Octets.octets(len, M3.held(tree)))) : Maybe<&2, V.Json>}
 
+# the run from the start of the text
 def parse_same(tree, len):
   %M3.octets_same(tree, len) :
     {Octets.parse(len, M3.held(tree)) == Read.parse(Utf8.text(_)) : Maybe<&2, V.Json>}

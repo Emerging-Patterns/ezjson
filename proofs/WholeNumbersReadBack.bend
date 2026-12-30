@@ -13,6 +13,7 @@ import ./NumOkIsNumberRule.bend as _P2
 import ./lemmas/LexemeOrder.bend as M2
 import ./lemmas/NatArithmetic.bend as M3
 import ./lemmas/WellFormedCells.bend as M5
+import ../src/facts/words.bend as Words
 
 def Laws.nat_written(nn):
   Facts.num_whole(nn)
@@ -335,7 +336,7 @@ def shown_value_at(uu, fuel, nn, rest, zero, ez, ih):
   match zero:
     case True{}:
       Equal.cong(U32, Nat, xx => L1.dec_val(String.to_list(rest), U32.to_nat(xx)), 0, nn,
-        Equal.sym(U32, nn, 0, M5.ueq(nn, 0, ez)))
+        Equal.sym(U32, nn, 0, Words.ueq(nn, 0, ez)))
     case False{}:
       Equal.trans(Nat, L1.dec_val(String.to_list(U32.show.go(fuel, U32.div(nn, 10), SCon{last(nn), rest})), 0n),
         L1.dec_val(String.to_list(SCon{last(nn), rest}), U32.to_nat(U32.div(nn, 10))),
@@ -496,7 +497,7 @@ law shown_number_at:
 def shown_number_at(uu, fuel, nn, rest, some, none, en, ih):
   match none:
     case True{}:
-      +hq = M5.ueq(U32.div(nn, 10), 0, en)
+      +hq = Words.ueq(U32.div(nn, 10), 0, en)
       Equal.trans(Bool, V.num.ok.go(U32.show.go(fuel, U32.div(nn, 10), SCon{last(nn), rest}), V.NStart{}),
         V.num.ok.go(SCon{last(nn), rest}, V.NStart{}), V.num.ok.go(rest, V.NDig{}),
         Equal.cong(String, Bool, xx => V.num.ok.go(xx, V.NStart{}),
@@ -577,7 +578,7 @@ law text_value:
 def text_value(uu, nn, zero, ez):
   match zero:
     case True{}:
-      Equal.cong(U32, Nat, xx => U32.to_nat(xx), 0, nn, Equal.sym(U32, nn, 0, M5.ueq(nn, 0, ez)))
+      Equal.cong(U32, Nat, xx => U32.to_nat(xx), 0, nn, Equal.sym(U32, nn, 0, Words.ueq(nn, 0, ez)))
     case False{}:
       shown_value(uu, 10n, nn, SNil{}, tenths_end(uu, nn))
 

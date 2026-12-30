@@ -9,6 +9,7 @@ import ./ArrayLength.bend as M1
 import ./WellFormedCells.bend as M2
 import ./PlainCells.bend as M3
 import ../../src/facts.bend as Facts
+import ../../src/facts/words.bend as Words
 
 # one bit of adc_zero_carry, the rest given
 law adc_zero_carry.at:
@@ -117,7 +118,7 @@ law at_step:
 def at_step(hd, tl, idx, bz, ez, ih):
   match bz:
     case True{}:
-      e0 = Equal.sym(U32, idx, 0, M2.ueq(idx, 0, ez))
+      e0 = Equal.sym(U32, idx, 0, Words.ueq(idx, 0, ez))
       %e0 : {hd == D1.nth(hd <> tl, U32.to_nat(_)) : V.Json}
       {==}
     case False{}:
@@ -170,7 +171,7 @@ law span_take.cons:
 def span_take.cons(hd, tl, nn, bz, ez, ih):
   match bz:
     case True{}:
-      e0 = Equal.sym(U32, nn, 0, M2.ueq(nn, 0, ez))
+      e0 = Equal.sym(U32, nn, 0, Words.ueq(nn, 0, ez))
       %e0 : {V.span.str(SCon{hd, tl}, nn, True{}) == D2.take(SCon{hd, tl}, U32.to_nat(_)) : String}
       {==}
     case False{}:

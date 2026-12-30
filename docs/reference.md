@@ -72,6 +72,23 @@ def length_kept(xs):
   Equal.cong(List<&2, V.Json>, Nat, ys => List.length(&2, V.Json, ys), V.items(V.arr(xs)), xs, Facts.items_arr(xs))
 ```
 
+`src/facts/octets.bend` has the same for reading: how `parse_octets` and `parse` go. A project that only imports `main.bend` neither checks nor builds it.
+
+| Fact | What it says |
+| :-- | :-- |
+| `octets_read(len, words)` | `parse_octets(len, words)` is `parse` of the octets' decoded text |
+| `parse_runs(txt)` | `parse(txt)` is `Read.run` over the text from its start state (`src/read.bend`) |
+| `run_next(ch, rest, rd)` | a run feeds `ch` to the state with `Read.feed`, then runs over `rest` |
+| `run_end(rd)` | at the end of the text the value is `Read.finish.word(rd)` |
+| `text_ascii(octet, rest, low)` | an octet under 128 decodes to its character, before the text of `rest` |
+| `octets_from`, `octets_none`, `octets_next`, `octet_at` | `Octets.octets` walked place by place (`src/octets.bend`) |
+
+```bend
+import ezjson@X.Y.Z.0/src/facts/octets.bend as Octs
+```
+
+In both files, only what is marked `LAW:` is a guarantee. The other defs, and everything in `src/facts/octets/` and `src/facts/words.bend`, are lemmas that may change in any release.
+
 ## Specification & scale checks
 
 - Proved RFC 8259 conformance and def guarantees live in [LAWS.bend](../LAWS.bend) / [laws/](../laws/) / [proofs/](../proofs/) (`bend PROOF.bend` prints `ALL PROOFS CHECK`).

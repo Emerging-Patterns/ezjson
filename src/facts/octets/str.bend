@@ -1,17 +1,21 @@
 # the octet reader in a string: the octets that stand for themselves at once
 import Base
-import ../../src/value.bend as V
-import ../../src/lex.bend as Lex
-import ../../src/parse.bend as Parse
-import ../../src/read.bend as Read
-import ../../src/utf8.bend as Utf8
-import ../../src/octets.bend as Octets
-import ./WellFormedCells.bend as M2
-import ./HeldWords.bend as M3
-import ./OctetsFed.bend as M4
+import ../../value.bend as V
+import ../../lex.bend as Lex
+import ../../parse.bend as Parse
+import ../../read.bend as Read
+import ../../utf8.bend as Utf8
+import ../../octets.bend as Octets
+import ../words.bend as Words
+import ./held.bend as M3
+import ./fed.bend as M4
 
 # a string that is open, with these characters
-def open(buf: List<&2, Char>, top: Read.Top, more: List<&2, Parse.Frame>) -> Read.Read:
+def open(  # noqa: L001
+  buf: List<&2, Char>,
+  top: Read.Top,
+  more: List<&2, Parse.Frame>
+) -> Read.Read:
   Read.Read{Lex.Str{}, buf, top, more}
 
 # the run is over: its characters are kept, and the octet after it is read
@@ -59,7 +63,7 @@ law stop.at:
 def stop.at(tree, fuel, ih, left, at, xs, buf, top, more, h, quote, eq):
   match buf quote:
     case Nil{} True{}:
-      %Equal.sym(U32, M3.octet(tree, at), 34, M2.ueq(M3.octet(tree, at), 34, eq)) :
+      %Equal.sym(U32, M3.octet(tree, at), 34, Words.ueq(M3.octet(tree, at), 34, eq)) :
         {Octets.run(fuel, Octets.Here{M3.held(tree), left, U32.add(at, 1), Utf8.Whole{},
           Read.put.str(Lex.text(xs), top, more)}) ==
           M4.said(_ <> M3.octets(tree, left, U32.add(at, 1)), Utf8.Whole{}, open(M4.join(xs, []), top, more)) :
@@ -76,6 +80,7 @@ def stop.at(tree, fuel, ih, left, at, xs, buf, top, more, h, quote, eq):
     case Con{+ch, +buf} False{}:
       stop.one(tree, fuel, ih, left, at, xs, ch <> buf, top, more, h)
 
+# the run is over: its characters are kept, whatever stood before them
 law stop:
   for +tree: M3.Tree
   for +fuel: Nat
@@ -91,6 +96,7 @@ law stop:
     M4.said(M3.octets(tree, 1n+left, at), Utf8.Whole{}, open(M4.join(M3.back(tree, count, at), buf), top, more)) :
     Maybe<&2, V.Json>}
 
+# by the copy, and what stood before
 def stop(tree, fuel, ih, left, at, count, buf, top, more, h):
   %M4.copy_same(tree, count, at) :
     {Octets.run(fuel, Octets.str.at(U32.is_eq(M3.octet(tree, at), 34), _, left, at, M3.octet(tree, at), buf, top,
@@ -113,6 +119,7 @@ law plain_fed:
   {Read.run(txt, open(Chr{octet} <> buf, top, more)) == Read.run(SCon{Chr{octet}, txt}, open(buf, top, more)) :
     Maybe<&2, V.Json>}
 
+# the reader keeps a character that stands for itself
 def plain_fed(octet, txt, buf, top, more, e_quote, e_back, e_ctrl):
   %e_quote :
     {Read.run(txt, open(Chr{octet} <> buf, top, more)) ==
@@ -135,6 +142,7 @@ law ascii_said:
   {Read.run(SCon{Chr{octet}, Utf8.text.go(octets, Utf8.Whole{})}, rd) == M4.said(octet <> octets, Utf8.Whole{}, rd) :
     Maybe<&2, V.Json>}
 
+# the decoder gives an ASCII octet as it is
 def ascii_said(octet, octets, rd, e):
   %e :
     {Read.run(SCon{Chr{octet}, Utf8.text.go(octets, Utf8.Whole{})}, rd) ==
@@ -143,7 +151,7 @@ def ascii_said(octet, octets, rd, e):
   {==}
 
 # the string from an octet that is read, with `count` before it in the run
-def Goes(
+def Goes(  # noqa: L001 only the lemmas read it
   +tree: M3.Tree,
   +fuel: Nat,
   +left: Nat,
@@ -276,6 +284,7 @@ law str_same:
   {Octets.run(fuel, Octets.str(Octets.run.str(1n+left, Octets.mark.str(Octets.peek(M3.held(tree), at)), at, 0n), buf,
     top, more)) == M4.said(M3.octets(tree, 1n+left, at), Utf8.Whole{}, open(buf, top, more)) : Maybe<&2, V.Json>}
 
+# by the run of the string
 def str_same(tree, fuel, ih, left, at, buf, top, more, h, h_0):
   %M3.peek_same(tree, at) :
     {Octets.run(fuel, Octets.str(Octets.run.str(1n+left, Octets.mark.str(_), at, 0n), buf, top, more)) ==
