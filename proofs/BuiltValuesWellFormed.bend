@@ -6,6 +6,7 @@ import ../laws/BuiltValuesWellFormed.bend as Laws
 import ./lemmas/LexemeOrder.bend as M1
 import ./lemmas/ParserStateCloses.bend as M2
 import ./lemmas/PlainCells.bend as M3
+import ../src/facts.bend as Facts
 
 def Laws.wf_scalars(_flag, _txt):
   {==}
@@ -31,7 +32,7 @@ def Laws.wf_num(txt):
 law wf_arr_go:
   for +xs: List<&2, V.Json>
   for +h_all: {Laws.all_wf(xs) == True{} : Bool}
-  {V.wf.go(M3.arr_cells(xs), V.WArr{}) == True{} : Bool}
+  {V.wf.go(Facts.arr_cells(xs), V.WArr{}) == True{} : Bool}
 
 def wf_arr_go(xs, h_all):
   match xs:
@@ -39,7 +40,7 @@ def wf_arr_go(xs, h_all):
       {==}
     case hd <> tl:
       hl = Equal.sym(Bool, V.wf(hd), True{}, M1.and_left(V.wf(hd), Laws.all_wf(tl), h_all))
-      %hl : {Lazy.stop(Bool, Bool.not(_), False{}, _u => V.wf.go(M3.arr_cells(tl), V.WArr{})) == True{} : Bool}
+      %hl : {Lazy.stop(Bool, Bool.not(_), False{}, _u => V.wf.go(Facts.arr_cells(tl), V.WArr{})) == True{} : Bool}
       wf_arr_go(tl, M1.and_right(V.wf(hd), Laws.all_wf(tl), h_all))
 
 # the same of the array
@@ -49,7 +50,7 @@ law wf_arr_plain:
   {V.wf(V.arr(xs)) == True{} : Bool}
 
 def wf_arr_plain(xs, h_all):
-  ea = Equal.sym(V.Json, V.arr(xs), V.JArr{M3.arr_cells(xs)}, M3.arr_plain(xs))
+  ea = Equal.sym(V.Json, V.arr(xs), V.JArr{Facts.arr_cells(xs)}, M3.arr_plain(xs))
   %ea : {V.wf(_) == True{} : Bool}
   wf_arr_go(xs, h_all)
 

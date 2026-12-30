@@ -78,3 +78,4 @@ import ./laws/SkipPassesOneValue.bend as SkipPassesOneValue
 import ./laws/SpansReadAsOwned.bend as SpansReadAsOwned
 import ./laws/TextHoldsOneValue.bend as TextHoldsOneValue
 import ./laws/WhitespaceBetweenTokensIgnored.bend as WhitespaceBetweenTokensIgnored
+import ./laws/WholeNumbersReadBack.bend as WholeNumbersReadBack

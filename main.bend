@@ -8,6 +8,7 @@
 # names and values; set changes one member; is_arr and is_obj tell the
 # containers apart.
 import Base
+import ./src/facts.bend as _Facts
 import ./src/value.bend as Value
 import ./src/parse.bend as Parse
 import ./src/print.bend as Print

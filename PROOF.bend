@@ -51,3 +51,4 @@ import ./proofs/SkipPassesOneValue.bend as PSkipPassesOneValue
 import ./proofs/SpansReadAsOwned.bend as PSpansReadAsOwned
 import ./proofs/TextHoldsOneValue.bend as PTextHoldsOneValue
 import ./proofs/WhitespaceBetweenTokensIgnored.bend as PWhitespaceBetweenTokensIgnored
+import ./proofs/WholeNumbersReadBack.bend as PWholeNumbersReadBack

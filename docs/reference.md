@@ -34,6 +34,32 @@ def owned(cur: Pull.Cur) -> (String & Pull.Cur):
   owned.go(Ezjson.next(cur))
 ```
 
+## In a proof
+
+`src/facts.bend` has laws of ezjson's values with their proofs, for a proof of your own to use. `V` is `src/value.bend`:
+
+| Fact | What it says |
+| :-- | :-- |
+| `items_arr(xs)` | `items` of `arr(xs)` is `xs` |
+| `key_eq(a, b)` | a key search compares as `String.eq` does |
+| `get_pair(name, val, rest, key)` | `get` reads the first pair when `String.eq(name, key)`, else the rest |
+| `has_pair(name, val, rest, key)` | `has`, in the same way |
+| `num_keeps(s, ok)` | `num(s)` is that number when `num.ok(s)` |
+| `num_whole(n)` | `num(Nat.show(n))` is that number, not `null` |
+| `num_below(n)` | the same with a `-` before it |
+
+```bend
+import ezjson@X.Y.Z.0/src/facts.bend as Facts
+import ezjson@X.Y.Z.0/src/value.bend as V
+
+law length_kept:
+  for +xs: List<&2, V.Json>
+  {List.length(&2, V.Json, V.items(V.arr(xs))) == List.length(&2, V.Json, xs) : Nat}
+
+def length_kept(xs):
+  Equal.cong(List<&2, V.Json>, Nat, ys => List.length(&2, V.Json, ys), V.items(V.arr(xs)), xs, Facts.items_arr(xs))
+```
+
 ## Specification & scale checks
 
 - Proved RFC 8259 conformance and def guarantees live in [LAWS.bend](../LAWS.bend) / [laws/](../laws/) / [proofs/](../proofs/) (`bend PROOF.bend` prints `ALL PROOFS CHECK`).

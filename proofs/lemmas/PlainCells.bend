@@ -3,14 +3,7 @@
 # what they have so far, give the same
 import Base
 import ../../src/value.bend as V
-
-# a list's elements as array cells
-def arr_cells(items: List<&2, V.Json>) -> V.Json:
-  match items:
-    case Nil{}:
-      V.JNil{}
-    case hd <> tl:
-      V.JCons{hd, arr_cells(tl)}
+import ../../src/facts.bend as Facts
 
 # a list's pairs as object cells
 def obj_cells(pairs: List<&1, String & V.Json>) -> V.Json:
@@ -40,27 +33,14 @@ def cells_len(cells: V.Json) -> Nat:
     case _:
       0n
 
-# arr.go's cells turned around follow the ones it was given
-law arr_turned:
-  for xs: List<&2, V.Json>
-  for acc: V.Json
-  {V.reverse(V.arr.go(xs, acc), V.JNil{}) == V.reverse(acc, arr_cells(xs)) : V.Json}
-
-def arr_turned(xs, acc):
-  match xs:
-    case Nil{}:
-      {==}
-    case hd <> tl:
-      arr_turned(tl, V.JCons{hd, acc})
-
 # arr builds the plain cells
 law arr_plain:
   for xs: List<&2, V.Json>
-  {V.arr(xs) == V.JArr{arr_cells(xs)} : V.Json}
+  {V.arr(xs) == V.JArr{Facts.arr_cells(xs)} : V.Json}
 
 def arr_plain(xs):
-  Equal.cong(V.Json, V.Json, zz => V.JArr{zz}, V.reverse(V.arr.go(xs, V.JNil{}), V.JNil{}), arr_cells(xs),
-    arr_turned(xs, V.JNil{}))
+  Equal.cong(V.Json, V.Json, zz => V.JArr{zz}, V.reverse(V.arr.go(xs, V.JNil{}), V.JNil{}), Facts.arr_cells(xs),
+    Facts.arr_turned(xs, V.JNil{}))
 
 # obj.go's cells turned around follow the ones it was given
 law obj_turned:

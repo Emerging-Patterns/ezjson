@@ -4,10 +4,10 @@ import ../src/value.bend as V
 import ../main.bend as Ezjson
 import ../laws/ArrOfWritesEachElement.bend as L1
 import ../laws/AsListReadsEveryElement.bend as Laws
-import ./ItemsGivesElements.bend as P2
 import ./lemmas/ArrayLength.bend as M1
 import ./lemmas/LexemeOrder.bend as M2
 import ./lemmas/PlainCells.bend as M3
+import ../src/facts.bend as Facts
 
 # the elements read so far, last first, and then the rest; none when either
 # did not read
@@ -205,7 +205,7 @@ def as_list_written(
     Maybe<&2, List<&2, A>>}:
   %Equal.sym(V.Json, V.arr_of(~A, ~put, xs), V.arr(L1.written(~A, ~put, xs)), L1.arr_of_arr(~A, ~put, xs)) :
     {V.as_list(~A, ~one, _) == Laws.every(~A, ~one, L1.written(~A, ~put, xs)) : Maybe<&2, List<&2, A>>}
-  %P2.items_arr_plain(L1.written(~A, ~put, xs)) :
+  %Facts.items_arr(L1.written(~A, ~put, xs)) :
     {V.as_list(~A, ~one, V.arr(L1.written(~A, ~put, xs))) == Laws.every(~A, ~one, _) : Maybe<&2, List<&2, A>>}
   arr_every(~A, ~one, V.reverse(V.arr.go(L1.written(~A, ~put, xs), V.JNil{}), V.JNil{}))
 
