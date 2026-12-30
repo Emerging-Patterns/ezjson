@@ -1,8 +1,7 @@
 import Base
-import ../ezhttp/src/http.bend as Http
-import ../ezhttp/src/step.bend as Step
-import ../ezhttp/src/wirespec.bend as Spec
-import bend-kit-bytes@0.3.2.0/bytes.bend as Bytes
+import ezjson@1.8.0.0/main.bend as Json
+import ezjson@1.8.0.0/src/value.bend as V
+import ./thalia-base/libs/ezschema/main.bend as T
 
 def arg.go(mb: Maybe<&2, U32>) -> U32:
   match mb:
@@ -42,43 +41,52 @@ def rev(s: String, acc: String) -> String:
 def fresh(s: String) -> String:
   rev(rev(s, ""), "")
 
+def Item() -> T.Shape():
+  T.named("Item", T.record([
+    T.field("id", T.between(0, 1000000)),
+    T.optional("name", "", T.text()),
+    T.optional("active", "", T.flag()),
+    T.optional("tags", "", T.list(T.text())),
+    T.optional("profile", "", T.record([
+      T.field("score", T.whole()),
+      T.optional("note", "", T.text())]))]))
+
+def Body() -> T.Shape():
+  T.record([T.field("items", T.list(Item()))])
+
+def ids(items: List<&2, T.Of(Item())>, +n: U32) -> U32:
+  match items:
+    case Nil{}: n
+    case Con{(id, _), more}: ids(more, U32.add(n, id))
+
 def count(s: String, n: U32) -> U32:
   match s:
     case SNil{}: n
-    case SCon{Chr{c}, t}: count(t, U32.add(n, U32.and(c, 1)))
+    case SCon{_, t}: count(t, U32.add(n, 1))
 
+def errs(xs: List<&2, V.Json>, +n: U32) -> U32:
+  match xs:
+    case Nil{}: n
+    case Con{_, t}: errs(t, U32.add(n, 1))
 
-def bool(b: Bool) -> U32:
-  match b:
-    case True{}: 1
-    case False{}: 0
-
-def req(r: Http.Request) -> U32:
+def told(r: Result<&2, &2, List<&2, V.Json>, T.Of(Body())>) -> U32:
   match r:
-    case Http.Bad{_}: 0
-    case Http.Request{_m, _t, _h, b}: count(b, 0)
+    case Done{(items, _)}: ids(items, 0)
+    case Fail{errors}: U32.sub(0, errs(errors, 0))
 
-def bytes(r: Bytes.Bytes & U32) -> U32:
-  (_b, n) = r
-  n
+def is.some(j: Maybe<&2, V.Json>) -> U32:
+  match j:
+    case Some{_}: 1
+    case None{}: 0
 
-def octets(r: Http.Request) -> U32:
-  match r:
-    case Http.Bad{_}: 0
-    case Http.Request{_m, _t, _h, b}: bytes(Bytes.length(Bytes.from_string(b)))
-
-# 0 the copy alone, 1 where the request stands, 2 the pieces joined and cut,
-# 3 also decoded, 4 only cut and packed
-def stage.at(a: Bool, b: Bool, c: Bool, d: Bool, +s: String) -> U32:
-  match a b c d:
-    case True{} _ _ _: count(s, 0)
-    case False{} True{} _ _: bool(Step.step.wait.done(Step.step.wait.of(s)))
-    case False{} False{} True{} _: req(Http.ask(Spec.wire.join([s])))
-    case False{} False{} False{} True{}: req(Step.step.text(Http.ask(Spec.wire.join([s]))))
-    case False{} False{} False{} False{}: octets(Http.ask(Spec.wire.join([s])))
+def stage.at(a: Bool, b: Bool, s: String) -> U32:
+  match a b:
+    case True{} _: count(s, 0)
+    case False{} True{}: is.some(Json.parse(s))
+    case False{} False{}: told(T.parse(Body(), s))
 
 def stage(+k: U32, s: String) -> U32:
-  stage.at(U32.is_eq(k, 0), U32.is_eq(k, 1), U32.is_eq(k, 2), U32.is_eq(k, 3), s)
+  stage.at(U32.is_eq(k, 0), U32.is_eq(k, 1), s)
 
 def loop(n: Nat, +k: U32, +s: String, +sum: U32) -> U32:
   match n:

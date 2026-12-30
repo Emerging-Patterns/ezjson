@@ -1,0 +1,25 @@
+iteration	timestamp	commit	metric	delta	guard	status	description
+0	2026-12-30	1.9.0	0.68	0	pass	baseline	ezjson parse, 10 KB net ms (stage programs): tokens as a list, keys as spans, one walk for each
+1	2026-12-30	6644a94	0.22	-0.46	pass	keep	ezjson parse, 10 KB net ms (stage programs): a text is read in one walk (#117)
+2	2026-12-30	8d64951	0.20	-0.02	pass	keep	ezjson parse, 10 KB net ms (stage programs): read from packed octets; 5.8 to 2.1 ms at 100 KB (#118)
+3	2026-12-30	-	0.20	0	-	discard	ezjson parse, 10 KB net ms (stage programs): octets: flat test of a word
+4	2026-12-30	-	0.20	0	-	discard	ezjson parse, 10 KB net ms (stage programs): octets: a string's run read from the idle state
+5	2026-12-30	-	0.20	0	-	discard	ezjson parse, 10 KB net ms (stage programs): octets: both of these and punctuation read directly
+6	2026-12-30	-	0.20	0	-	discard	ezjson parse, 10 KB net ms (stage programs): own frame type whose key is a plain text; own type of mode
+7	2026-12-30	-	0.20	0	-	discard	ezjson parse, 10 KB net ms (stage programs): common characters first; numbers first; a literal by its first letter
+8	2026-12-30	-	0.30	0.1	-	discard	ezjson parse, 10 KB net ms (stage programs): String.eq for the test of a word
+9	2026-12-30	6666f9c	334	0	pass	baseline	ezhttp, read 100 items, requests/s on one core: 0.38.0
+10	2026-12-30	1d633c1	1008	674	pass	keep	ezhttp, read 100 items, requests/s on one core: a body stays in its octets (#114)
+11	2026-12-30	-	1687	1353	-	waits	ezhttp, read 100 items, requests/s on one core: the same with #118's parse
+12	2026-12-30	-	2167	1833	-	waits	ezhttp, read 100 items, requests/s on one core: the same with http.serve_octets and parse_octets
+13	2026-12-30	6666f9c	657	0	pass	baseline	ezhttp, small request, thousand instructions: 0.38.0
+14	2026-12-30	1d633c1	570	-87	pass	keep	ezhttp, small request, thousand instructions: #114
+15	2026-12-30	-	648	-9	fail	discard	ezhttp, small request, thousand instructions: 0.38.0 with an early end in the search of a Host's characters
+16	2026-12-30	-	611	-46	unproved	open	ezhttp, small request, thousand instructions: 0.38.0 with a Host's characters told by ranges (programs/host-ranges.patch)
+17	2026-12-30	7c5e627	0.96	0	pass	baseline	ezschema read, 10 KB net ms: origin/main
+18	2026-12-30	cf823f0	0.71	-0.25	pass	keep	ezschema read, 10 KB net ms: no error made beside what is right
+19	2026-12-30	cf823f0	0.54	-0.17	pass	keep	ezschema read, 10 KB net ms: one lookup and one way for each field
+20	2026-12-30	cf823f0	0.50	-0.04	pass	keep	ezschema read, 10 KB net ms: a list without a pair for each value
+21	2026-12-30	cf823f0	0.44	-0.06	pass	keep	ezschema read, 10 KB net ms: has and get in one walk
+22	2026-12-30	-	0.42	-0.02	-	discard	ezschema read, 10 KB net ms: no index made for each value of a list (upper bound: it is left out)
+23	2026-12-30	-	0.43	-0.01	-	discard	ezschema read, 10 KB net ms: a text taken out of its value directly

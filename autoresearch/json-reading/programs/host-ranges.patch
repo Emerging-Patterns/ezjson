@@ -1,0 +1,76 @@
+diff --git a/proofs/RequestNamesItsHost.bend b/proofs/RequestNamesItsHost.bend
+index efcffb5..c615501 100644
+--- a/proofs/RequestNamesItsHost.bend
++++ b/proofs/RequestNamesItsHost.bend
+@@ -242,7 +242,7 @@ law or_is:
+   for a: Bool
+   for b: Bool
+   for e: {a == Bool.not(b) : Bool}
+-  {Bool.or(k, a) == Bool.not(Bool.and(Bool.not(k), b)) : Bool}
++  {Url.holds.step(k, _u => a) == Bool.not(Bool.and(Bool.not(k), b)) : Bool}
+ 
+ def or_is(k, a, b, e):
+   match k:
+diff --git a/src/http.bend b/src/http.bend
+index 2dbf8a3..02bbbd5 100644
+--- a/src/http.bend
++++ b/src/http.bend
+@@ -1834,7 +1834,7 @@ type HostChar is Data:
+ # the characters a host's name is made of, but for `%` and its digits:
+ # unreserved and sub-delims (RFC 3986 §2.2, §2.3, §3.2.2)
+ def host.plain() -> String:
+-  "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._~!$&'()*+,;="
++  "0123456789.-abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_~!$&'()*+,;="
+ 
+ # a character by whether it is a `%`, a `:` or one a name may hold
+ def host.char.of(percent: Bool, colon: Bool, plain: Bool) -> HostChar:
+@@ -1848,10 +1848,21 @@ def host.char.of(percent: Bool, colon: Bool, plain: Bool) -> HostChar:
+     case False{} False{} False{}:
+       Alien{}
+ 
++# is it a digit or a letter?
++def host.word(+u: U32) -> Bool:
++  Bool.or(U32.is_lt(U32.sub(u, 48), 10), U32.is_lt(U32.sub(U32.or(u, 32), 97), 26))
++
++def host.char.ok(alnum: Bool, +c: Char) -> Bool:
++  match alnum:
++    case True{}:
++      True{}
++    case False{}:
++      Url.holds(".-_~!$&'()*+,;=", c)
++
+ # what a character of a Host value is
+ def host.char(+c: Char) -> HostChar:
+   host.char.of(Char.is_eq(c, '%'), Char.is_eq(c, ':'),
+-    Url.holds(host.plain(), c))
++    host.char.ok(host.word(Char.to_u32(c)), c))
+ 
+ # whether a text is digits, or empty: what may follow a host's `:`
+ def host.digits(s: String) -> Bool:
+diff --git a/src/url.bend b/src/url.bend
+index 0bc84cc..8da417a 100644
+--- a/src/url.bend
++++ b/src/url.bend
+@@ -192,13 +192,21 @@ def v6.cut(s: String) -> Cut:
+     case SCon{+c, +t}:
+       v6.cut.on(Char.is_eq(c, ']'), c, t, _u => v6.cut(t))
+ 
++# is it this character, or does the rest hold it? A match ends the search
++def holds.step(here: Bool, rest: Unit -> Bool) -> Bool:
++  match here:
++    case True{}:
++      True{}
++    case False{}:
++      rest(Unit{})
++
+ # does a string hold a character?
+ def holds(s: String, +c: Char) -> Bool:
+   match s:
+     case SNil{}:
+       False{}
+     case SCon{+h, t}:
+-      Bool.or(Char.is_eq(h, c), holds(t, c))
++      holds.step(Char.is_eq(h, c), _u => holds(t, c))
+ 
+ # may a character stand in an IPv6 address: a hex digit, a `:`, or the `.` of
+ # an IPv4 address in its last part?
