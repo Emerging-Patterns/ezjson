@@ -4,57 +4,9 @@ import ../../src/value.bend as V
 import ../../laws/SpansReadAsOwned.bend as L1
 import ../../laws/defs/CursorAndNumberRules.bend as D1
 import ./ArrayLength.bend as M1
+import ../../src/facts.bend as Facts
 
 # laws/SpansReadAsOwned.bend: the readers do not see spans
-
-# a comparison that has missed stays missed
-law find_miss:
-  for +aa: String
-  for +bb: String
-  {V.find.eq.go(aa, bb, False{}) == False{} : Bool}
-
-def find_miss(aa, bb):
-  match aa bb:
-    case SNil{} SNil{}:
-      {==}
-    case SNil{} SCon{_y, _ys}:
-      {==}
-    case SCon{_x, _xs} SNil{}:
-      {==}
-    case SCon{_x, _xs} SCon{_y, _ys}:
-      {==}
-
-# find_str_eq, one character on, with its comparison named
-law find_str_at:
-  for b: Bool
-  for +as: String
-  for +bs: String
-  for ih: {V.find.eq.go(as, bs, True{}) == String.eq(as, bs) : Bool}
-  {V.find.eq.go(as, bs, b) == String.eq.go(as, bs, b) : Bool}
-
-def find_str_at(b, as, bs, ih):
-  match b:
-    case False{}:
-      find_miss(as, bs)
-    case True{}:
-      ih
-
-# find.eq is String.eq
-law find_str_eq:
-  for +aa: String
-  for +bb: String
-  {V.find.eq.go(aa, bb, True{}) == String.eq(aa, bb) : Bool}
-
-def find_str_eq(aa, bb):
-  match aa bb:
-    case SNil{} SNil{}:
-      {==}
-    case SNil{} SCon{_y, _ys}:
-      {==}
-    case SCon{_x, _xs} SNil{}:
-      {==}
-    case SCon{Chr{+xx}, +as} SCon{Chr{+yy}, +bs}:
-      find_str_at(Cmp.is_eq(U32.cmp(xx, yy)), as, bs, find_str_eq(as, bs))
 
 # comparing a span key is comparing the key it covers
 law span_find:
@@ -68,7 +20,7 @@ def span_find(src, nn, key):
     V.find.eq(V.span.str(src, nn, U32.is_zero(nn)), key), M1.span_eq_go(src, U32.is_zero(nn), key, nn),
     Equal.sym(Bool, V.find.eq(V.span.str(src, nn, U32.is_zero(nn)), key), String.eq(V.span.str(src, nn,
       U32.is_zero(nn)),
-      key), find_str_eq(V.span.str(src, nn, U32.is_zero(nn)), key)))
+      key), Facts.key_eq(V.span.str(src, nn, U32.is_zero(nn)), key)))
 
 # the rest of a key search, owned
 law find_at_own:

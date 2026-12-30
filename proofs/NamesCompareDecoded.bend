@@ -23,6 +23,7 @@ import ./lemmas/PrintFix.bend as M10
 import ./lemmas/PrintedStringsParse.bend as M11
 import ./lemmas/StringPieceLexing.bend as M12
 import ./lemmas/StringTokens.bend as M13
+import ../src/facts.bend as Facts
 
 # a one-member object is well-formed when its value is
 law wf_one:
@@ -195,4 +196,4 @@ def Laws.get_decoded(ps, val, key, h_ok, h_sc, h_wf, h_s):
     D1.fix_str(D2.spelled(ps)), D2.spelled(ps), Equal.trans(String, D1.fix_str(D2.spelled(ps)),
     M5.fixs(String.to_list(D2.spelled(ps))), D2.spelled(ps), Equal.sym(String, M5.fixs(String.to_list(D2.spelled(ps))),
     D1.fix_str(D2.spelled(ps)), M10.fixs_eq(D2.spelled(ps))), M11.fixs_id(D2.spelled(ps), h_sc))),
-    M4.find_str_eq(D2.spelled(ps), key))), fat(String.eq(D2.spelled(ps), key), key, D1.fixv(D1.own(val))))))
+    Facts.key_eq(D2.spelled(ps), key))), fat(String.eq(D2.spelled(ps), key), key, D1.fixv(D1.own(val))))))
