@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.12.0](https://github.com/Emerging-Patterns/ezjson/compare/v1.11.0...v1.12.0) (2026-12-30)
+
+
+### Features
+
+* src/facts/octets, octets and text laws a proof outside can import ([#123](https://github.com/Emerging-Patterns/ezjson/issues/123)) ([fe3de2c](https://github.com/Emerging-Patterns/ezjson/commit/fe3de2c7f941f7b8af6a7017bd024d8e9b1deef0))
+
 ## [1.11.0](https://github.com/Emerging-Patterns/ezjson/compare/v1.10.0...v1.11.0) (2026-12-30)
 
 
