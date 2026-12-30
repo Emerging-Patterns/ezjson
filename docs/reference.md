@@ -37,5 +37,4 @@ def owned(cur: Pull.Cur) -> (String & Pull.Cur):
 ## Specification & scale checks
 
 - Proved RFC 8259 conformance and def guarantees live in [LAWS.bend](../LAWS.bend) / [laws/](../laws/) / [proofs/](../proofs/) (`bend PROOF.bend` prints `ALL PROOFS CHECK`).
-- Design notes: [docs/rfc/ezjson-spec.md](rfc/ezjson-spec.md).
 - `scale/` tests streaming pull-walks over 32,000+ row documents.
