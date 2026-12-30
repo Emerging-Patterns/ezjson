@@ -14,12 +14,12 @@ Import directly from the Bend hub (`bend` fetches it on first run):
 
 <!-- x-release-please-start-version -->
 ```bend
-import ezjson@1.13.0.0/main.bend as Ezjson
+import ezjson@1.14.0.0/main.bend as Ezjson
 ```
 <!-- x-release-please-end -->
 
 <!-- x-release-please-start-version -->
-Or pin by content hash using <https://hub.bend-lang.com/name/ezjson@1.13.0.0>.
+Or pin by content hash using <https://hub.bend-lang.com/name/ezjson@1.14.0.0>.
 <!-- x-release-please-end -->
 
 ### With ez
@@ -34,8 +34,8 @@ ez add Emerging-Patterns/ezjson
 
 <!-- x-release-please-start-version -->
 ```bend
-import ezjson@1.13.0.0/main.bend as Ezjson
-import ezjson@1.13.0.0/src/value.bend as Value
+import ezjson@1.14.0.0/main.bend as Ezjson
+import ezjson@1.14.0.0/src/value.bend as Value
 
 def shown(got: Maybe<&2, Value.Json>) -> String:
   match got:

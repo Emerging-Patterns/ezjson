@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.14.0](https://github.com/Emerging-Patterns/ezjson/compare/v1.13.0...v1.14.0) (2026-12-30)
+
+
+### Performance Improvements
+
+* print a string's characters straight onto the text ([#127](https://github.com/Emerging-Patterns/ezjson/issues/127)) ([bffaeae](https://github.com/Emerging-Patterns/ezjson/commit/bffaeae83ffe79ad18d1b74394a492d152ea6907))
+
 ## [1.13.0](https://github.com/Emerging-Patterns/ezjson/compare/v1.12.0...v1.13.0) (2026-12-30)
 
 
