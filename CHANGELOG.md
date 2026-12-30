@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.10.0](https://github.com/Emerging-Patterns/ezjson/compare/v1.9.0...v1.10.0) (2026-12-30)
+
+
+### Features
+
+* **parse:** JSON is read from its octets ([#118](https://github.com/Emerging-Patterns/ezjson/issues/118)) ([b22854c](https://github.com/Emerging-Patterns/ezjson/commit/b22854c3b4f42d30932eb3f3a624f046c2019531))
+
+
+### Performance Improvements
+
+* **parse:** a text is read in one walk ([#117](https://github.com/Emerging-Patterns/ezjson/issues/117)) ([7d1eaf8](https://github.com/Emerging-Patterns/ezjson/commit/7d1eaf8fbda35dfff572d7972be739c28f08c35a))
+
 ## [1.9.0](https://github.com/Emerging-Patterns/ezjson/compare/v1.8.0...v1.9.0) (2026-12-30)
 
 
