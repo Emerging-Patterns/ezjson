@@ -29,7 +29,6 @@ import ./proofs/JsKeepsSignificantDigits.bend as PJsKeepsSignificantDigits
 import ./proofs/JsPlacesPointAsEcmaScript.bend as PJsPlacesPointAsEcmaScript
 import ./proofs/JsReadsJsonNumbers.bend as PJsReadsJsonNumbers
 import ./proofs/LenCountsItems.bend as PLenCountsItems
-import ./proofs/LexersAgree.bend as PLexersAgree
 import ./proofs/MembersGivesPairs.bend as PMembersGivesPairs
 import ./proofs/NamesCompareDecoded.bend as PNamesCompareDecoded
 import ./proofs/NumBuildsOrNull.bend as PNumBuildsOrNull
@@ -43,6 +42,7 @@ import ./proofs/PullFailedSkip.bend as PPullFailedSkip
 import ./proofs/QuoteEscapesExactly.bend as PQuoteEscapesExactly
 import ./proofs/QuotedStringReadsBack.bend as PQuotedStringReadsBack
 import ./proofs/RawControlCharsRefused.bend as PRawControlCharsRefused
+import ./proofs/ReaderFollowsTokens.bend as PReaderFollowsTokens
 import ./proofs/ReadersReadBuilders.bend as PReadersReadBuilders
 import ./proofs/ReadersRefuseOtherKinds.bend as PReadersRefuseOtherKinds
 import ./proofs/SetChangesOneMember.bend as PSetChangesOneMember

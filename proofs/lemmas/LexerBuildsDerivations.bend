@@ -24,6 +24,7 @@ import ./ParserStateCloses.bend as M11
 import ./StringPieceLexing.bend as M12
 import ./CharacterScan.bend as M14
 import ./WellFormedCells.bend as M13
+import ./ReaderFeed.bend as Rd
 
 # whether cells are an array's
 def acells(cells: V.Json) -> Bool:
@@ -552,11 +553,8 @@ def put_ti(stk, root, vv, hs):
           Unit{}
         case Parse.FArr{+items, Parse.SColon{}}:
           Unit{}
-        case Parse.FObj{+items, Parse.KOwn{+txt}, Parse.SValue{}}:
+        case Parse.FObj{+items, +txt, Parse.SValue{}}:
           (rev_o(items, V.JPair{txt, vv, V.JNil{}}, M6.and_left(ocells(items), sok(rest), hs), {==}, {==},
-            Lex.TOpenObj{} <> M9.srev(rest, M9.rrev(root))), hs)
-        case Parse.FObj{+items, Parse.KCut{+src, +nn}, Parse.SValue{}}:
-          (rev_o(items, V.JBind{src, nn, vv, V.JNil{}}, M6.and_left(ocells(items), sok(rest), hs), {==}, {==},
             Lex.TOpenObj{} <> M9.srev(rest, M9.rrev(root))), hs)
         case Parse.FObj{+items, +ky, Parse.SComma{}}:
           Unit{}
@@ -750,7 +748,7 @@ def ca_ti.acolon(items, _rest, _root, _hs):
 # co_ti for one frame, by its cells
 law co_ti.ovalue:
   for items: V.Json
-  for +ky: Parse.Key
+  for +ky: String
   for +rest: List<&2, Parse.Frame>
   for +root: Maybe<&2, V.Json>
   for +hs: {sok(Parse.FObj{items, ky, Parse.SValue{}} <> rest) == True{} : Bool}
@@ -785,7 +783,7 @@ def co_ti.ovalue(items, _ky, _rest, _root, _hs):
 # co_ti for one frame, by its cells
 law co_ti.ocomma:
   for items: V.Json
-  for +ky: Parse.Key
+  for +ky: String
   for +rest: List<&2, Parse.Frame>
   for +root: Maybe<&2, V.Json>
   for +hs: {sok(Parse.FObj{items, ky, Parse.SComma{}} <> rest) == True{} : Bool}
@@ -866,7 +864,7 @@ def co_ti.ocomma(items, _ky, rest, root, hs):
 # co_ti for one frame, by its cells
 law co_ti.okey:
   for items: V.Json
-  for +ky: Parse.Key
+  for +ky: String
   for +rest: List<&2, Parse.Frame>
   for +root: Maybe<&2, V.Json>
   for +hs: {sok(Parse.FObj{items, ky, Parse.SKey{}} <> rest) == True{} : Bool}
@@ -901,7 +899,7 @@ def co_ti.okey(items, _ky, rest, root, hs):
 # co_ti for one frame, by its cells
 law co_ti.ocolon:
   for items: V.Json
-  for +ky: Parse.Key
+  for +ky: String
   for +rest: List<&2, Parse.Frame>
   for +root: Maybe<&2, V.Json>
   for +hs: {sok(Parse.FObj{items, ky, Parse.SColon{}} <> rest) == True{} : Bool}
@@ -972,7 +970,7 @@ def comma_ti.acomma(items, rest, root, hs):
 # comma_ti for one frame, by its cells
 law comma_ti.ocomma:
   for items: V.Json
-  for +ky: Parse.Key
+  for +ky: String
   for +rest: List<&2, Parse.Frame>
   for +root: Maybe<&2, V.Json>
   for +hs: {sok(Parse.FObj{items, ky, Parse.SComma{}} <> rest) == True{} : Bool}
@@ -1162,7 +1160,7 @@ law str_ti:
   for +root: Maybe<&2, V.Json>
   for +txt: String
   for +hs: {sok(stk) == True{} : Bool}
-  ti(Parse.put.str(stk, root, Parse.KOwn{txt}, False{}), Lex.TStr{txt} <> M9.rs(root, stk))
+  ti(Parse.put.str(stk, root, txt, False{}), Lex.TStr{txt} <> M9.rs(root, stk))
 
 def str_ti(stk, root, txt, hs):
   match stk:
@@ -1232,10 +1230,6 @@ def step_ti(tok, root, stk, hs):
       str_ti(stk, root, txt, hs)
     case Lex.TWord{+raw}:
       sw_ti(Parse.word.ok(raw), raw, root, stk, hs)
-    case Lex.TStrS{+src, +nn}:
-      str_ti(stk, root, V.span.str(src, nn, U32.is_zero(nn)), hs)
-    case Lex.TWordS{+src, +nn}:
-      sw_ti(Parse.word.ok(V.span.str(src, nn, U32.is_zero(nn))), V.span.str(src, nn, U32.is_zero(nn)), root, stk, hs)
     case Lex.TBad{}:
       Unit{}
 
@@ -3238,10 +3232,6 @@ def ttag(tt: Lex.Tok) -> U32:
       7
     case Lex.TWord{_}:
       8
-    case Lex.TStrS{_, _}:
-      9
-    case Lex.TWordS{_, _}:
-      10
     case Lex.TBad{}:
       11
 
@@ -5105,7 +5095,7 @@ law lnb.at:
   for bb: Bool
   for +txt: String
   for h_s: {D1.short(txt) == True{} : Bool}
-  for h_p: {D1.is_some(Ezjson.parse(txt)) == True{} : Bool}
+  for h_p: {D1.is_some(Parse.parse(txt)) == True{} : Bool}
   for e: {M5.has_bad(Lex.finish(Lex.run(String.to_list(txt), Lex.Lex{Lex.Idle{}, [], []}))) == bb : Bool}
   {M5.has_bad(Lex.finish(Lex.run(String.to_list(txt), Lex.Lex{Lex.Idle{}, [], []}))) == False{} : Bool}
 
@@ -5113,10 +5103,10 @@ def lnb.at(bb, txt, h_s, h_p, e):
   match bb:
     case True{}:
       M6.no({M5.has_bad(Lex.finish(Lex.run(String.to_list(txt), Lex.Lex{Lex.Idle{}, [], []}))) == False{} : Bool},
-        Equal.trans(Bool, False{}, D1.is_some(Ezjson.parse(txt)),
-        True{}, Equal.sym(Bool, D1.is_some(Ezjson.parse(txt)), False{}, Equal.cong(Maybe<&2, V.Json>, Bool,
+        Equal.trans(Bool, False{}, D1.is_some(Parse.parse(txt)),
+        True{}, Equal.sym(Bool, D1.is_some(Parse.parse(txt)), False{}, Equal.cong(Maybe<&2, V.Json>, Bool,
           zz => D1.is_some(zz),
-        Ezjson.parse(txt), None{}, M5.lex_none(txt, h_s, e))), h_p))
+        Parse.parse(txt), None{}, M5.lex_none(txt, h_s, e))), h_p))
     case False{}:
       e
 
@@ -5124,7 +5114,7 @@ def lnb.at(bb, txt, h_s, h_p, e):
 law lnb:
   for +txt: String
   for h_s: {D1.short(txt) == True{} : Bool}
-  for h_p: {D1.is_some(Ezjson.parse(txt)) == True{} : Bool}
+  for h_p: {D1.is_some(Parse.parse(txt)) == True{} : Bool}
   {M5.has_bad(Lex.finish(Lex.run(String.to_list(txt), Lex.Lex{Lex.Idle{}, [], []}))) == False{} : Bool}
 
 def lnb(txt, h_s, h_p):
@@ -5335,7 +5325,9 @@ def derive_from(its, rws, txt, jv, erc, efin, hok, hws, ptk, la, wfj):
       "", ab, {==}), M6.and2(D2.g.ok(bg, D2.GKVal{}), D1.all_ws(Lex.text(rws)), kb, aw_text(rws, "", hws,
       {==}))))))))
 
-def L3.text_derives(txt, h_s, h_p):
+def L3.text_derives(txt, h_s, h_r):
+  +h_p = Equal.trans(Bool, D1.is_some(Parse.parse(txt)), D1.is_some(Ezjson.parse(txt)), True{}, Equal.cong(Maybe<&2,
+    V.Json>, Bool, zz => D1.is_some(zz), Parse.parse(txt), Ezjson.parse(txt), Rd.told(txt)), h_r)
   use_fin((&wa: String -> &gg: D2.Gv -> &wb: String -> ({txt == wa ++ D2.g.text(gg) ++
     wb : String} & {D2.derived(wa, gg, wb) == True{} : Bool})), Lex.run(String.to_list(txt), Lex.Lex{Lex.Idle{}, [],
     []}), List.reverse.go(&2, Char, String.to_list(txt), []), lx_fin(Lex.run(String.to_list(txt), Lex.Lex{Lex.Idle{},
@@ -5347,8 +5339,8 @@ def L3.text_derives(txt, h_s, h_p):
         Parse.P{False{},
       None{}, Nil{}}))), some_un(Parse.finish(Parse.run(M6.dens(Lex.tokens(txt)), Parse.P{False{}, None{}, Nil{}})),
       Equal.trans(Bool, D1.is_some(Parse.finish(Parse.run(M6.dens(Lex.tokens(txt)), Parse.P{False{}, None{}, Nil{}}))),
-      D1.is_some(D1.own_m(Ezjson.parse(txt))), True{}, Equal.cong(Maybe<&2, V.Json>, Bool, zz => D1.is_some(zz),
-      Parse.finish(Parse.run(M6.dens(Lex.tokens(txt)), Parse.P{False{}, None{}, Nil{}})), D1.own_m(Ezjson.parse(txt)),
+      D1.is_some(D1.own_m(Parse.parse(txt))), True{}, Equal.cong(Maybe<&2, V.Json>, Bool, zz => D1.is_some(zz),
+      Parse.finish(Parse.run(M6.dens(Lex.tokens(txt)), Parse.P{False{}, None{}, Nil{}})), D1.own_m(Parse.parse(txt)),
       Equal.sym(Maybe<&2, V.Json>, D1.own_m(Parse.finish(Parse.run(Lex.tokens(txt), Parse.P{False{}, None{},
       Nil{}}))), Parse.finish(Parse.run(M6.dens(Lex.tokens(txt)), Parse.P{False{}, None{}, Nil{}})),
           Equal.trans(Maybe<&2,
@@ -5358,8 +5350,8 @@ def L3.text_derives(txt, h_s, h_p):
       M9.fin_own(Parse.run(Lex.tokens(txt), Parse.P{False{}, None{}, Nil{}})), Equal.cong(Parse.P, Maybe<&2, V.Json>,
       zz => Parse.finish(zz), M9.ownp(Parse.run(Lex.tokens(txt), Parse.P{False{}, None{}, Nil{}})),
       Parse.run(M6.dens(Lex.tokens(txt)), Parse.P{False{}, None{}, Nil{}}), M9.run_own(Lex.tokens(txt), Parse.P{False{},
-      None{}, Nil{}}))))), Equal.trans(Bool, D1.is_some(D1.own_m(Ezjson.parse(txt))),
-      D1.is_some(Ezjson.parse(txt)), True{}, is_some_own(Ezjson.parse(txt)), h_p)))), M2.lexers_agree(txt, h_s),
+      None{}, Nil{}}))))), Equal.trans(Bool, D1.is_some(D1.own_m(Parse.parse(txt))),
+      D1.is_some(Parse.parse(txt)), True{}, is_some_own(Parse.parse(txt)), h_p)))), {==},
       Equal.trans(Bool, V.wf(M10.unsome(Parse.finish(Parse.run(M6.dens(Lex.tokens(txt)), Parse.P{False{}, None{},
           Nil{}})))),
       L1.wf_m(Parse.finish(Parse.run(M6.dens(Lex.tokens(txt)), Parse.P{False{}, None{}, Nil{}}))), True{},
@@ -5370,8 +5362,8 @@ def L3.text_derives(txt, h_s, h_p):
           Parse.P{False{},
       None{}, Nil{}})))}, some_un(Parse.finish(Parse.run(M6.dens(Lex.tokens(txt)), Parse.P{False{}, None{}, Nil{}})),
       Equal.trans(Bool, D1.is_some(Parse.finish(Parse.run(M6.dens(Lex.tokens(txt)), Parse.P{False{}, None{}, Nil{}}))),
-      D1.is_some(D1.own_m(Ezjson.parse(txt))), True{}, Equal.cong(Maybe<&2, V.Json>, Bool, zz => D1.is_some(zz),
-      Parse.finish(Parse.run(M6.dens(Lex.tokens(txt)), Parse.P{False{}, None{}, Nil{}})), D1.own_m(Ezjson.parse(txt)),
+      D1.is_some(D1.own_m(Parse.parse(txt))), True{}, Equal.cong(Maybe<&2, V.Json>, Bool, zz => D1.is_some(zz),
+      Parse.finish(Parse.run(M6.dens(Lex.tokens(txt)), Parse.P{False{}, None{}, Nil{}})), D1.own_m(Parse.parse(txt)),
       Equal.sym(Maybe<&2, V.Json>, D1.own_m(Parse.finish(Parse.run(Lex.tokens(txt), Parse.P{False{}, None{},
       Nil{}}))), Parse.finish(Parse.run(M6.dens(Lex.tokens(txt)), Parse.P{False{}, None{}, Nil{}})),
           Equal.trans(Maybe<&2,
@@ -5381,8 +5373,8 @@ def L3.text_derives(txt, h_s, h_p):
       M9.fin_own(Parse.run(Lex.tokens(txt), Parse.P{False{}, None{}, Nil{}})), Equal.cong(Parse.P, Maybe<&2, V.Json>,
       zz => Parse.finish(zz), M9.ownp(Parse.run(Lex.tokens(txt), Parse.P{False{}, None{}, Nil{}})),
       Parse.run(M6.dens(Lex.tokens(txt)), Parse.P{False{}, None{}, Nil{}}), M9.run_own(Lex.tokens(txt), Parse.P{False{},
-      None{}, Nil{}}))))), Equal.trans(Bool, D1.is_some(D1.own_m(Ezjson.parse(txt))),
-      D1.is_some(Ezjson.parse(txt)), True{}, is_some_own(Ezjson.parse(txt)), h_p))))),
+      None{}, Nil{}}))))), Equal.trans(Bool, D1.is_some(D1.own_m(Parse.parse(txt))),
+      D1.is_some(Parse.parse(txt)), True{}, is_some_own(Parse.parse(txt)), h_p))))),
       M11.fin_inv(Parse.run(M6.dens(Lex.tokens(txt)), Parse.P{False{}, None{}, Nil{}}),
           M11.run_inv(M6.dens(Lex.tokens(txt)),
       Parse.P{False{}, None{}, Nil{}}, (Unit{}, Unit{}))))))

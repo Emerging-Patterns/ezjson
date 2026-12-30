@@ -156,7 +156,7 @@ def cab(slot, items, rest, root):
 law cob:
   for slot: Parse.Slot
   for pairs: V.Json
-  for +key: Parse.Key
+  for +key: String
   for +rest: List<&2, Parse.Frame>
   for +root: Maybe<&2, V.Json>
   {pbad(Parse.close_obj(Parse.FObj{pairs, key, slot} <> rest, root, True{})) == True{} : Bool}
@@ -346,27 +346,27 @@ def comma_bad(stk, _root):
 law str_bad:
   for +stk: List<&2, Parse.Frame>
   for +root: Maybe<&2, V.Json>
-  for +key: Parse.Key
+  for +key: String
   {pbad(Parse.put.str(stk, root, key, True{})) == True{} : Bool}
 
 def str_bad(stk, root, key):
   match stk:
     case Nil{}:
-      put_bad([], root, Parse.put.text(key))
+      put_bad([], root, V.JStr{key})
     case fr <> +rest:
       match fr:
         case Parse.FArr{+items, +slot}:
-          put_bad(Parse.FArr{items, slot} <> rest, root, Parse.put.text(key))
+          put_bad(Parse.FArr{items, slot} <> rest, root, V.JStr{key})
         case Parse.FObj{+pairs, +k2, slot}:
           match slot:
             case Parse.SValue{}:
-              put_bad(Parse.FObj{pairs, k2, Parse.SValue{}} <> rest, root, Parse.put.text(key))
+              put_bad(Parse.FObj{pairs, k2, Parse.SValue{}} <> rest, root, V.JStr{key})
             case Parse.SComma{}:
-              put_bad(Parse.FObj{pairs, k2, Parse.SComma{}} <> rest, root, Parse.put.text(key))
+              put_bad(Parse.FObj{pairs, k2, Parse.SComma{}} <> rest, root, V.JStr{key})
             case Parse.SKey{}:
               {==}
             case Parse.SColon{}:
-              put_bad(Parse.FObj{pairs, k2, Parse.SColon{}} <> rest, root, Parse.put.text(key))
+              put_bad(Parse.FObj{pairs, k2, Parse.SColon{}} <> rest, root, V.JStr{key})
 
 # opening an array keeps a raised error flag
 law oa_bad:
@@ -410,48 +410,6 @@ def sw_bad(ok, raw, root, stk):
       put_bad(stk, root, Parse.word(raw))
     case False{}:
       {==}
-
-# a number span keeps a raised error flag
-law sk_bad:
-  for ok: Bool
-  for +raw: String
-  for +root: Maybe<&2, V.Json>
-  for +stk: List<&2, Parse.Frame>
-  {pbad(Parse.step.span.open(Parse.P{True{}, root, stk}, Parse.step.span.ok(raw, ok))) == True{} : Bool}
-
-def sk_bad(ok, raw, root, stk):
-  match ok:
-    case True{}:
-      put_bad(stk, root, V.JNum{raw})
-    case False{}:
-      {==}
-
-# a word span keeps a raised error flag
-law sg_bad:
-  for aa: Bool
-  for bb: Bool
-  for cc: Bool
-  for +src: String
-  for +nn: U32
-  for +root: Maybe<&2, V.Json>
-  for +stk: List<&2, Parse.Frame>
-  {pbad(Parse.step.span.open(Parse.P{True{}, root, stk}, Parse.step.span.go(src, nn, aa, bb, cc))) == True{} : Bool}
-
-def sg_bad(aa, bb, cc, src, nn, root, stk):
-  match aa:
-    case True{}:
-      put_bad(stk, root, V.JNull{})
-    case False{}:
-      match bb:
-        case True{}:
-          put_bad(stk, root, V.JBool{True{}})
-        case False{}:
-          match cc:
-            case True{}:
-              put_bad(stk, root, V.JBool{False{}})
-            case False{}:
-              +raw = V.span.text(src, nn)
-              sk_bad(V.num.ok(raw), raw, root, stk)
 
 # one token keeps a raised error flag
 law step_bad:
@@ -503,26 +461,13 @@ def step_bad(tok, st, h):
         case Parse.P{bad, +root, +stk}:
           hs = Equal.sym(Bool, bad, True{}, h)
           %hs : {pbad(Parse.step(Lex.TStr{txt}, Parse.P{_, root, stk})) == True{} : Bool}
-          str_bad(stk, root, Parse.KOwn{txt})
+          str_bad(stk, root, txt)
     case Lex.TWord{+raw}:
       match st:
         case Parse.P{bad, +root, +stk}:
           hs = Equal.sym(Bool, bad, True{}, h)
           %hs : {pbad(Parse.step(Lex.TWord{raw}, Parse.P{_, root, stk})) == True{} : Bool}
           sw_bad(Parse.word.ok(raw), raw, root, stk)
-    case Lex.TStrS{+src, +nn}:
-      match st:
-        case Parse.P{bad, +root, +stk}:
-          hs = Equal.sym(Bool, bad, True{}, h)
-          %hs : {pbad(Parse.step(Lex.TStrS{src, nn}, Parse.P{_, root, stk})) == True{} : Bool}
-          str_bad(stk, root, Parse.KCut{src, nn})
-    case Lex.TWordS{+src, +nn}:
-      match st:
-        case Parse.P{bad, +root, +stk}:
-          hs = Equal.sym(Bool, bad, True{}, h)
-          %hs : {pbad(Parse.step(Lex.TWordS{src, nn}, Parse.P{_, root, stk})) == True{} : Bool}
-          sg_bad(V.span.eq(src, nn, "null"), V.span.eq(src, nn, "true"), V.span.eq(src, nn, "false"), src, nn, root,
-            stk)
     case Lex.TBad{}:
       match st:
         case Parse.P{bad, +root, +stk}:

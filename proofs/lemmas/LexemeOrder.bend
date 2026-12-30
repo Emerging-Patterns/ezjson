@@ -72,10 +72,6 @@ def and_both(aa, bb, h_and):
 # a token with a span replaced by the characters it covers
 def den(tok: Lex.Tok) -> Lex.Tok:
   match tok:
-    case Lex.TStrS{cut, +nn}:
-      Lex.TStr{V.span.str(cut, nn, U32.is_zero(nn))}
-    case Lex.TWordS{cut, +nn}:
-      Lex.TWord{V.span.str(cut, nn, U32.is_zero(nn))}
     case other:
       other
 
@@ -280,7 +276,7 @@ def close_arr_comma(items, _stk, _root, _bad):
 # `}` after an object's cells and a value
 law close_obj_comma:
   for +pairs: V.Json
-  for +key: Parse.Key
+  for +key: String
   for +stk: List<&2, Parse.Frame>
   for +root: Maybe<&2, V.Json>
   for +bad: Bool
@@ -535,6 +531,6 @@ def post(tt: String, rr: (Pull.Ev & Pull.Cur)) -> Type:
     case (Pull.EErr{}, cur):
       {cur == Pull.Cur{"", [], False{}, True{}} : Pull.Cur}
     case (Pull.EEnd{}, _):
-      {D1.is_some(Ezjson.parse(tt)) == True{} : Bool}
+      {D1.is_some(Parse.parse(tt)) == True{} : Bool}
     case (_, cur):
       cinv(tt, cur)

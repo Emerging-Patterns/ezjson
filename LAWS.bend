@@ -15,7 +15,7 @@
 # every number's text is a JSON number. Every value built through `main.bend`
 # or returned by `parse` is well-formed (laws/BuiltValuesWellFormed.bend).
 # `same` is the specification relation "the same JSON value", which ignores
-# whether a string or key is owned or a span of the source. `LAWS.bend`
+# whether a string or key is owned or a span of a longer text. `LAWS.bend`
 # decides it with `own`, which reads every span out into its own string: two
 # values are `same` when their `own` forms are equal.
 #
@@ -56,7 +56,6 @@ import ./laws/JsKeepsSignificantDigits.bend as JsKeepsSignificantDigits
 import ./laws/JsPlacesPointAsEcmaScript.bend as JsPlacesPointAsEcmaScript
 import ./laws/JsReadsJsonNumbers.bend as JsReadsJsonNumbers
 import ./laws/LenCountsItems.bend as LenCountsItems
-import ./laws/LexersAgree.bend as LexersAgree
 import ./laws/MembersGivesPairs.bend as MembersGivesPairs
 import ./laws/NamesCompareDecoded.bend as NamesCompareDecoded
 import ./laws/NumBuildsOrNull.bend as NumBuildsOrNull
@@ -70,6 +69,7 @@ import ./laws/PullFailedSkip.bend as PullFailedSkip
 import ./laws/QuoteEscapesExactly.bend as QuoteEscapesExactly
 import ./laws/QuotedStringReadsBack.bend as QuotedStringReadsBack
 import ./laws/RawControlCharsRefused.bend as RawControlCharsRefused
+import ./laws/ReaderFollowsTokens.bend as ReaderFollowsTokens
 import ./laws/ReadersReadBuilders.bend as ReadersReadBuilders
 import ./laws/ReadersRefuseOtherKinds.bend as ReadersRefuseOtherKinds
 import ./laws/SetChangesOneMember.bend as SetChangesOneMember

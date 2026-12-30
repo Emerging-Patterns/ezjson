@@ -5,8 +5,8 @@ import Base
 import ./lazy.bend as Lazy
 
 # a JSON value; JNil, JCons and JPair are the cells of arrays and objects.
-# JSpan and JBind are the same string and key, as the first `n` chars of a
-# source suffix, so a parse does not copy that text.
+# JSpan and JBind are the same string and key, given as the first `n` chars of
+# a longer text.
 type Json is Data:
   JNull{}
   JBool{b: Bool}

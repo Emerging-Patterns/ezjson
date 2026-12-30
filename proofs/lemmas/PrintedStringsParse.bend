@@ -114,7 +114,7 @@ law tokens_print:
 def tokens_print(val, h_wf, h_s):
   +txt = Plain.print(val)
   +lx = Lex.finish(Lex.run(String.to_list(txt), Lex.Lex{Lex.Idle{}, [], []}))
-  Equal.trans(List<&2, Lex.Tok>, M3.dens(Lex.tokens(txt)), M3.dens(lx), M3.tj(val, V.WVal{}), M1.lexers_agree(txt, h_s),
+  Equal.trans(List<&2, Lex.Tok>, M3.dens(Lex.tokens(txt)), M3.dens(lx), M3.tj(val, V.WVal{}), {==},
     Equal.trans(List<&2, Lex.Tok>, M3.dens(lx), M3.dens(M3.tj(val, V.WVal{})), M3.tj(val, V.WVal{}),
       Equal.cong(List<&2, Lex.Tok>, List<&2, Lex.Tok>, xx => M3.dens(xx), lx, M3.tj(val, V.WVal{}), lex_print(val,
           h_wf)),

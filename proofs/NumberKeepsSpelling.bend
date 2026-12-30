@@ -1,6 +1,7 @@
 # proofs of laws/NumberKeepsSpelling.bend
 import Base
 import ../src/value.bend as V
+import ../src/parse.bend as Parse
 import ../main.bend as Ezjson
 import ../laws/NumberKeepsSpelling.bend as Laws
 import ../laws/ReadersRefuseOtherKinds.bend as L2
@@ -11,6 +12,7 @@ import ./lemmas/OwnedParse.bend as M3
 import ./lemmas/ParserReadsTokens.bend as M4
 import ./lemmas/PlainPrint.bend as Plain
 import ./lemmas/PrintFix.bend as M5
+import ./lemmas/ReaderFeed.bend as Rd
 
 # a value whose owned form is a number is that number
 law own_num:
@@ -76,7 +78,8 @@ def own_m_num(mb, raw, e):
         Equal.cong(Maybe<&2, V.Json>, V.Json, zz => M4.unsome(zz), Some{D1.own(jj)}, Some{V.JNum{raw}}, e)))
 
 def Laws.parse_num(raw, h_ok, h_s):
-  own_m_num(Ezjson.parse(raw), raw, M5.print_parse_plain(V.JNum{raw}, h_ok, h_s))
+  %Rd.told(raw) : {_ == Some{V.JNum{raw}} : Maybe<&2, V.Json>}
+  own_m_num(Parse.parse(raw), raw, M5.print_parse_plain(V.JNum{raw}, h_ok, h_s))
 
 def Laws.print_num(raw):
   Plain.print_plain(V.JNum{raw})

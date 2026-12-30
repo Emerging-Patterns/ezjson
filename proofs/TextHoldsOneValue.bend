@@ -17,6 +17,7 @@ import ./lemmas/LexingPrintedText.bend as M7
 import ./lemmas/OwnedParse.bend as M8
 import ./lemmas/ParserReadsTokens.bend as M9
 import ./lemmas/StringTokens.bend as M10
+import ./lemmas/ReaderFeed.bend as Rd
 
 # laws/TextHoldsOneValue.bend: one value per text
 
@@ -301,10 +302,10 @@ law two_none_plain:
   for +h_j: {V.wf(jj) == True{} : Bool}
   for +h_k: {V.wf(kk) == True{} : Bool}
   for h_s: {D1.short(Plain.print(jj) ++ " " ++ Plain.print(kk)) == True{} : Bool}
-  {Ezjson.parse(Plain.print(jj) ++ " " ++ Plain.print(kk)) == None{} : Maybe<&2, V.Json>}
+  {Parse.parse(Plain.print(jj) ++ " " ++ Plain.print(kk)) == None{} : Maybe<&2, V.Json>}
 
 def two_none_plain(jj, kk, h_j, h_k, h_s):
-  M5.own_m_none(Ezjson.parse(Plain.print(jj) ++ " " ++ Plain.print(kk)),
+  M5.own_m_none(Parse.parse(Plain.print(jj) ++ " " ++ Plain.print(kk)),
     Equal.trans(Maybe<&2, V.Json>,
       D1.own_m(Parse.finish(Parse.run(Lex.tokens(Plain.print(jj) ++ " " ++ Plain.print(kk)), Parse.P{False{}, None{},
       Nil{}}))), Parse.finish(M8.ownp(Parse.run(Lex.tokens(Plain.print(jj) ++ " " ++ Plain.print(kk)), Parse.P{False{},
@@ -326,7 +327,7 @@ def two_none_plain(jj, kk, h_j, h_k, h_s):
         Maybe<&2, V.Json>, zz => Parse.finish(Parse.run(zz, Parse.P{False{}, None{}, Nil{}})),
         M4.dens(Lex.tokens(Plain.print(jj) ++ " " ++ Plain.print(kk))),
         M4.dens(Lex.finish(Lex.run(String.to_list(Plain.print(jj) ++ " " ++ Plain.print(kk)), Lex.Lex{Lex.Idle{}, [],
-        []}))), M2.lexers_agree(Plain.print(jj) ++ " " ++ Plain.print(kk), h_s)),
+        []}))), {==}),
       Equal.trans(Maybe<&2, V.Json>,
         Parse.finish(Parse.run(M4.dens(Lex.finish(Lex.run(String.to_list(Plain.print(jj) ++ " " ++ Plain.print(kk)),
         Lex.Lex{Lex.Idle{}, [], []}))), Parse.P{False{}, None{}, Nil{}})),
@@ -388,5 +389,6 @@ def Laws.two_none(jj, kk, h_j, h_k, h_s):
   +txt = {Ezjson.print(jj) ++ " " ++ Ezjson.print(kk) : String}
   +plain = {Plain.print(jj) ++ " " ++ Plain.print(kk) : String}
   +ep = two_plain(jj, kk)
-  Equal.trans(Maybe<&2, V.Json>, Ezjson.parse(txt), Ezjson.parse(plain), None{}, Equal.cong(String, Maybe<&2, V.Json>,
-    zz => Ezjson.parse(zz), txt, plain, ep), two_none_plain(jj, kk, h_j, h_k, Plain.as_short(txt, plain, ep, h_s)))
+  %Rd.told(txt) : {_ == None{} : Maybe<&2, V.Json>}
+  Equal.trans(Maybe<&2, V.Json>, Parse.parse(txt), Parse.parse(plain), None{}, Equal.cong(String, Maybe<&2, V.Json>,
+    zz => Parse.parse(zz), txt, plain, ep), two_none_plain(jj, kk, h_j, h_k, Plain.as_short(txt, plain, ep, h_s)))

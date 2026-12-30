@@ -3880,10 +3880,6 @@ def ls_punct(tl, fn, tok, stack, dd, gg, ih):
       kr_err(fn, tl, Pull.next.go(1n+fu(tl, 2n+gg), tl, Pull.err.st(Pull.GSkip{dd})), dd)
     case Lex.TWord{_}:
       kr_err(fn, tl, Pull.next.go(1n+fu(tl, 2n+gg), tl, Pull.err.st(Pull.GSkip{dd})), dd)
-    case Lex.TStrS{_, _}:
-      kr_err(fn, tl, Pull.next.go(1n+fu(tl, 2n+gg), tl, Pull.err.st(Pull.GSkip{dd})), dd)
-    case Lex.TWordS{_, _}:
-      kr_err(fn, tl, Pull.next.go(1n+fu(tl, 2n+gg), tl, Pull.err.st(Pull.GSkip{dd})), dd)
     case Lex.TBad{}:
       kr_err(fn, tl, Pull.next.go(1n+fu(tl, 2n+gg), tl, Pull.err.st(Pull.GSkip{dd})), dd)
 

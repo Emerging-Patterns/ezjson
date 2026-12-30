@@ -18,6 +18,7 @@ import ./lemmas/OwnedParse.bend as M7
 import ./lemmas/StringPieceLexing.bend as M9
 import ./lemmas/StringTokens.bend as M8
 import ./lemmas/WellFormedCells.bend as M11
+import ./lemmas/ReaderFeed.bend as Rd
 
 # the character after a backslash, when it is no escape at all
 law esc_to_bad:
@@ -134,12 +135,12 @@ def piece_str(
 def str_parse(
   +txt: String,
   +body: String,
-  h_s: {D1.short(txt) == True{} : Bool},
   h: {Lex.finish(Lex.run(String.to_list(txt), Lex.Lex{Lex.Idle{}, [], []})) == [Lex.TStr{body}] : List<&2, Lex.Tok>}
 ) -> {D1.str_of(Ezjson.parse(txt)) == Some{body} : Maybe<&2, String>}:
+  %Rd.told(txt) : {D1.str_of(_) == Some{body} : Maybe<&2, String>}
   +toks = {Lex.finish(Lex.run(String.to_list(txt), Lex.Lex{Lex.Idle{}, [], []})) : List<&2, Lex.Tok>}
   M8.one_str(Lex.tokens(txt), body, Equal.trans(List<&2, Lex.Tok>, M5.dens(Lex.tokens(txt)), M5.dens(toks),
-    [Lex.TStr{body}], M2.lexers_agree(txt, h_s),
+    [Lex.TStr{body}], {==},
     Equal.cong(List<&2, Lex.Tok>, List<&2, Lex.Tok>, zz => M5.dens(zz), toks, [Lex.TStr{body}], h)))
 
 # the character lexer on a string with a two-character escape
@@ -161,7 +162,7 @@ def esc_lex(pre, uu, cc, post, h_p, h_e, h_q):
 def Laws.esc_decodes(pre, ch, cc, post, h_p, h_e, h_q, h_s):
   match ch:
     case Chr{+uu}:
-      str_parse("\"" ++ pre ++ SCon{'\\', SCon{Chr{uu}, post}} ++ "\"", pre ++ SCon{cc, post}, h_s,
+      str_parse("\"" ++ pre ++ SCon{'\\', SCon{Chr{uu}, post}} ++ "\"", pre ++ SCon{cc, post},
         esc_lex(pre, uu, cc, post, h_p, h_e, h_q))
 
 # the character lexer on a string with a bad escape
@@ -205,6 +206,7 @@ def Laws.esc_bad(pre, ch, rest, h_p, h_e, h_u, h_s):
   match ch:
     case Chr{+uu}:
       +txt = {"\"" ++ pre ++ SCon{'\\', SCon{Chr{uu}, rest}} : String}
+      %Rd.told(txt) : {_ == None{} : Maybe<&2, V.Json>}
       M4.lex_none(txt, h_s, Equal.cong(List<&2, Lex.Tok>, Bool, zz => M4.has_bad(zz),
         Lex.finish(Lex.run(String.to_list(txt), Lex.Lex{Lex.Idle{}, [], []})), [Lex.TBad{}], esc_bad_lex(pre, uu, rest,
           h_p, h_u, h_e)))
@@ -232,7 +234,7 @@ def esc_u_lex(pre, aa, bb, cc, dd, post, h_p, h_h, h_n, h_q):
 
 def Laws.esc_u(pre, aa, bb, cc, dd, post, h_p, h_h, h_n, h_q, h_s):
   str_parse("\"" ++ pre ++ SCon{'\\', SCon{'u', SCon{aa, SCon{bb, SCon{cc, SCon{dd, post}}}}}} ++ "\"",
-    pre ++ SCon{Chr{D2.hex4(aa, bb, cc, dd)}, post}, h_s,
+    pre ++ SCon{Chr{D2.hex4(aa, bb, cc, dd)}, post},
     esc_u_lex(pre, aa, bb, cc, dd, post, h_p, h_h, h_n, h_q))
 
 # the character lexer on a string with a surrogate pair
@@ -267,7 +269,7 @@ def esc_pair_lex(pre, h1, h2, h3, h4, l1, l2, l3, l4, post, h_p, h_h, h_l, h_hi,
 def Laws.esc_pair(pre, h1, h2, h3, h4, l1, l2, l3, l4, post, h_p, h_h, h_l, h_hi, h_lo, h_q, h_s):
   str_parse("\"" ++ pre ++ SCon{'\\', SCon{'u', SCon{h1, SCon{h2, SCon{h3, SCon{h4, SCon{'\\', SCon{'u', SCon{l1,
     SCon{l2, SCon{l3, SCon{l4, post}}}}}}}}}}}} ++ "\"", pre ++ SCon{Chr{D1.pair(D2.hex4(h1, h2, h3, h4), D2.hex4(l1,
-    l2, l3, l4))}, post}, h_s,
+    l2, l3, l4))}, post},
     esc_pair_lex(pre, h1, h2, h3, h4, l1, l2, l3, l4, post, h_p, h_h, h_l, h_hi, h_lo, h_q))
 
 # the rejecting lexer rejects whatever follows
@@ -581,6 +583,7 @@ def pre_u(pre, rest, h_p):
     String.to_list(pre), []), []}, M8.lex_raw(String.to_list(pre), h_p, [], [])))
 
 def Laws.esc_u_bad(pre, rest, h_p, h_x, h_s):
+  %Rd.told("\"" ++ pre ++ SCon{'\\', SCon{'u', rest}}) : {_ == None{} : Maybe<&2, V.Json>}
   M4.lex_none("\"" ++ pre ++ SCon{'\\', SCon{'u', rest}}, h_s, Equal.trans(Bool,
     M4.has_bad(Lex.finish(Lex.run(String.to_list("\"" ++ pre ++ SCon{'\\', SCon{'u', rest}}), Lex.Lex{Lex.Idle{}, [],
     []}))), M4.has_bad(Lex.finish(Lex.run(String.to_list(rest), Lex.Lex{Lex.Uni{3n, 0}, List.reverse.go(&2, Char,
@@ -627,16 +630,18 @@ law parse_lex:
     []}))) : Maybe<&2, V.Json>}
 
 def parse_lex(txt, h_s):
+  %Rd.told(txt) : {D1.own_m(_) == parse_as(Lex.finish(Lex.run(String.to_list(txt), Lex.Lex{Lex.Idle{}, [], []}))) :
+    Maybe<&2, V.Json>}
   +from = {Parse.P{False{}, None{}, Nil{}} : Parse.P}
   +toks = {Lex.finish(Lex.run(String.to_list(txt), Lex.Lex{Lex.Idle{}, [], []})) : List<&2, Lex.Tok>}
-  Equal.trans(Maybe<&2, V.Json>, D1.own_m(Ezjson.parse(txt)), Parse.finish(M7.ownp(Parse.run(Lex.tokens(txt), from))),
+  Equal.trans(Maybe<&2, V.Json>, D1.own_m(Parse.parse(txt)), Parse.finish(M7.ownp(Parse.run(Lex.tokens(txt), from))),
     parse_as(toks), M7.fin_own(Parse.run(Lex.tokens(txt), from)),
     Equal.trans(Maybe<&2, V.Json>, Parse.finish(M7.ownp(Parse.run(Lex.tokens(txt), from))),
       Parse.finish(Parse.run(M5.dens(Lex.tokens(txt)), from)), parse_as(toks),
       Equal.cong(Parse.P, Maybe<&2, V.Json>, zz => Parse.finish(zz), M7.ownp(Parse.run(Lex.tokens(txt), from)),
         Parse.run(M5.dens(Lex.tokens(txt)), from), M7.run_own(Lex.tokens(txt), from)),
       Equal.cong(List<&2, Lex.Tok>, Maybe<&2, V.Json>, zz => Parse.finish(Parse.run(zz, from)),
-        M5.dens(Lex.tokens(txt)), M5.dens(toks), M2.lexers_agree(txt, h_s))))
+        M5.dens(Lex.tokens(txt)), M5.dens(toks), {==})))
 
 # the character lexer's tokens for a string that starts with raw characters
 # and a \u escape

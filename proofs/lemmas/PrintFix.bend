@@ -11,6 +11,7 @@ import ./CanonicalValue.bend as M1
 import ./LexemeOrder.bend as M2
 import ./OwnedParse.bend as M3
 import ./PrintedStringsParse.bend as M4
+import ./ReaderFeed.bend as Rd
 
 # the parser reads a well-formed value's tokens as its canonical form
 law parse_tj:
@@ -225,8 +226,9 @@ def print_parse_plain(val, h_wf, h_s):
 
 # laws/PrintRoundTrips.bend: print then parse gives the value back, owned and fixed
 def L1.print_parse(val, h_wf, h_s):
+  %Rd.told(Ezjson.print(val)) : {D1.own_m(_) == Some{D1.fixv(D1.own(val))} : Maybe<&2, V.Json>}
   +ep = Plain.print_plain(val)
-  Equal.trans(Maybe<&2, V.Json>, D1.own_m(Ezjson.parse(Ezjson.print(val))), D1.own_m(Parse.parse(Plain.print(val))),
+  Equal.trans(Maybe<&2, V.Json>, D1.own_m(Parse.parse(Ezjson.print(val))), D1.own_m(Parse.parse(Plain.print(val))),
     Some{D1.fixv(D1.own(val))}, Equal.cong(String, Maybe<&2, V.Json>, zz => D1.own_m(Parse.parse(zz)),
       Ezjson.print(val), Plain.print(val), ep),
     print_parse_plain(val, h_wf, Plain.as_short(Ezjson.print(val), Plain.print(val), ep, h_s)))

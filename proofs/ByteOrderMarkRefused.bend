@@ -13,6 +13,7 @@ import ./lemmas/LexerErrorSticks.bend as M4
 import ./lemmas/NumOkStates.bend as M5
 import ./lemmas/OwnedParse.bend as M6
 import ./lemmas/WellFormedCells.bend as M7
+import ./lemmas/ReaderFeed.bend as Rd
 
 # a token put at the bottom comes out first
 law fin_head:
@@ -237,7 +238,8 @@ def bom_go(cs, pre):
       bom_step(Lex.classify(hd), hd, tl, pre, {==}, bom_go(tl, List.append(&2, Char, pre, [hd])))
 
 def Laws.bom_none(txt, h_s):
-  M4.own_m_none(Ezjson.parse(SCon{Char.from_u32(65279), txt}),
+  %Rd.told(SCon{Char.from_u32(65279), txt}) : {_ == None{} : Maybe<&2, V.Json>}
+  M4.own_m_none(Parse.parse(SCon{Char.from_u32(65279), txt}),
     Equal.trans(Maybe<&2, V.Json>, D1.own_m(Parse.finish(Parse.run(Lex.tokens(SCon{Char.from_u32(65279), txt}),
       Parse.P{False{}, None{}, Nil{}}))), Parse.finish(M6.ownp(Parse.run(Lex.tokens(SCon{Char.from_u32(65279), txt}),
       Parse.P{False{}, None{}, Nil{}}))), None{}, M6.fin_own(Parse.run(Lex.tokens(SCon{Char.from_u32(65279), txt}),
@@ -255,7 +257,7 @@ def Laws.bom_none(txt, h_s):
         Maybe<&2, V.Json>, zz => Parse.finish(Parse.run(zz, Parse.P{False{}, None{}, Nil{}})),
         M3.dens(Lex.tokens(SCon{Char.from_u32(65279), txt})),
         M3.dens(Lex.finish(Lex.run(String.to_list(SCon{Char.from_u32(65279), txt}), Lex.Lex{Lex.Idle{}, [], []}))),
-        M2.lexers_agree(SCon{Char.from_u32(65279), txt}, h_s)),
+        {==}),
       rej_none(M3.dens(Lex.finish(Lex.run(String.to_list(SCon{Char.from_u32(65279), txt}), Lex.Lex{Lex.Idle{}, [],
           []}))),
         Equal.trans(Bool, wrej(M2.thead(M3.dens(Lex.finish(Lex.run(String.to_list(SCon{Char.from_u32(65279), txt}),
