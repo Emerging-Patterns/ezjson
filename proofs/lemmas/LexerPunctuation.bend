@@ -5,6 +5,7 @@ import ../../src/lex.bend as Lex
 import ../../src/pull.bend as Pull
 import ./LexemeOrder.bend as M1
 import ./WellFormedCells.bend as M2
+import ../../src/facts/words.bend as Words
 
 # whitespace, once whether the code is 13 is known
 law ws_d:
@@ -17,7 +18,7 @@ law ws_d:
 def ws_d(uu, bb, eb, h_ws):
   match bb:
     case True{}:
-      ek = Equal.sym(U32, uu, 13, M2.ueq(uu, 13, eb))
+      ek = Equal.sym(U32, uu, 13, Words.ueq(uu, 13, eb))
       %ek : {Lex.classify(Chr{_}) == Lex.CSpace{} : Lex.Class}
       {==}
     case False{}:
@@ -34,7 +35,7 @@ law ws_c:
 def ws_c(uu, bb, eb, h_ws):
   match bb:
     case True{}:
-      ek = Equal.sym(U32, uu, 10, M2.ueq(uu, 10, eb))
+      ek = Equal.sym(U32, uu, 10, Words.ueq(uu, 10, eb))
       %ek : {Lex.classify(Chr{_}) == Lex.CSpace{} : Lex.Class}
       {==}
     case False{}:
@@ -51,7 +52,7 @@ law ws_b:
 def ws_b(uu, bb, eb, h_ws):
   match bb:
     case True{}:
-      ek = Equal.sym(U32, uu, 9, M2.ueq(uu, 9, eb))
+      ek = Equal.sym(U32, uu, 9, Words.ueq(uu, 9, eb))
       %ek : {Lex.classify(Chr{_}) == Lex.CSpace{} : Lex.Class}
       {==}
     case False{}:
@@ -68,7 +69,7 @@ law ws_a:
 def ws_a(uu, bb, eb, h_ws):
   match bb:
     case True{}:
-      ek = Equal.sym(U32, uu, 32, M2.ueq(uu, 32, eb))
+      ek = Equal.sym(U32, uu, 32, Words.ueq(uu, 32, eb))
       %ek : {Lex.classify(Chr{_}) == Lex.CSpace{} : Lex.Class}
       {==}
     case False{}:

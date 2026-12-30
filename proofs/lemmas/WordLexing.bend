@@ -4,6 +4,7 @@ import ../../src/lex.bend as Lex
 import ./ArrayLength.bend as M1
 import ./LexemeOrder.bend as M2
 import ./WellFormedCells.bend as M3
+import ../../src/facts/words.bend as Words
 
 # WP-L2, words: every character of a JSON number is a word character
 
@@ -102,7 +103,7 @@ def cls_other(
       Empty.absurd({Lex.CPunct{Lex.TOpenArr{}} == Lex.COther{} : Lex.Class}, M1.true_false(Equal.trans(Bool, True{},
         pp(cp), False{},
         Equal.sym(Bool, pp(cp), True{}, h), Equal.trans(Bool, pp(cp), pp(91), False{},
-          Equal.cong(U32, Bool, pp, cp, 91, M3.ueq(cp, 91, e91)), n91))))
+          Equal.cong(U32, Bool, pp, cp, 91, Words.ueq(cp, 91, e91)), n91))))
     case False{}:
       match b93:
         case True{}:
@@ -110,14 +111,14 @@ def cls_other(
               True{},
             pp(cp), False{},
             Equal.sym(Bool, pp(cp), True{}, h), Equal.trans(Bool, pp(cp), pp(93), False{},
-              Equal.cong(U32, Bool, pp, cp, 93, M3.ueq(cp, 93, e93)), n93))))
+              Equal.cong(U32, Bool, pp, cp, 93, Words.ueq(cp, 93, e93)), n93))))
         case False{}:
           match b123:
             case True{}:
               Empty.absurd({Lex.CPunct{Lex.TOpenObj{}} == Lex.COther{} : Lex.Class}, M1.true_false(Equal.trans(Bool,
                 True{}, pp(cp), False{},
                 Equal.sym(Bool, pp(cp), True{}, h), Equal.trans(Bool, pp(cp), pp(123), False{},
-                  Equal.cong(U32, Bool, pp, cp, 123, M3.ueq(cp, 123, e123)), n123))))
+                  Equal.cong(U32, Bool, pp, cp, 123, Words.ueq(cp, 123, e123)), n123))))
             case False{}:
               match b125:
                 case True{}:
@@ -125,7 +126,7 @@ def cls_other(
                       M1.true_false(Equal.trans(Bool,
                     True{}, pp(cp), False{},
                     Equal.sym(Bool, pp(cp), True{}, h), Equal.trans(Bool, pp(cp), pp(125), False{},
-                      Equal.cong(U32, Bool, pp, cp, 125, M3.ueq(cp, 125, e125)), n125))))
+                      Equal.cong(U32, Bool, pp, cp, 125, Words.ueq(cp, 125, e125)), n125))))
                 case False{}:
                   match b58:
                     case True{}:
@@ -133,21 +134,21 @@ def cls_other(
                           M1.true_false(Equal.trans(Bool,
                         True{}, pp(cp), False{},
                         Equal.sym(Bool, pp(cp), True{}, h), Equal.trans(Bool, pp(cp), pp(58), False{},
-                          Equal.cong(U32, Bool, pp, cp, 58, M3.ueq(cp, 58, e58)), n58))))
+                          Equal.cong(U32, Bool, pp, cp, 58, Words.ueq(cp, 58, e58)), n58))))
                     case False{}:
                       match b44:
                         case True{}:
                           Empty.absurd({Lex.CPunct{Lex.TComma{}} == Lex.COther{} : Lex.Class},
                             M1.true_false(Equal.trans(Bool, True{}, pp(cp), False{},
                             Equal.sym(Bool, pp(cp), True{}, h), Equal.trans(Bool, pp(cp), pp(44), False{},
-                              Equal.cong(U32, Bool, pp, cp, 44, M3.ueq(cp, 44, e44)), n44))))
+                              Equal.cong(U32, Bool, pp, cp, 44, Words.ueq(cp, 44, e44)), n44))))
                         case False{}:
                           match b34:
                             case True{}:
                               Empty.absurd({Lex.CQuote{} == Lex.COther{} : Lex.Class}, M1.true_false(Equal.trans(Bool,
                                 True{}, pp(cp), False{},
                                 Equal.sym(Bool, pp(cp), True{}, h), Equal.trans(Bool, pp(cp), pp(34), False{},
-                                  Equal.cong(U32, Bool, pp, cp, 34, M3.ueq(cp, 34, e34)), n34))))
+                                  Equal.cong(U32, Bool, pp, cp, 34, Words.ueq(cp, 34, e34)), n34))))
                             case False{}:
                               match b92:
                                 case True{}:
@@ -155,14 +156,14 @@ def cls_other(
                                       M1.true_false(Equal.trans(Bool,
                                     True{}, pp(cp), False{},
                                     Equal.sym(Bool, pp(cp), True{}, h), Equal.trans(Bool, pp(cp), pp(92), False{},
-                                      Equal.cong(U32, Bool, pp, cp, 92, M3.ueq(cp, 92, e92)), n92))))
+                                      Equal.cong(U32, Bool, pp, cp, 92, Words.ueq(cp, 92, e92)), n92))))
                                 case False{}:
                                   match b32:
                                     case True{}:
                                       Empty.absurd({Lex.CSpace{} == Lex.COther{} : Lex.Class},
                                         M1.true_false(Equal.trans(Bool, True{}, pp(cp), False{},
                                         Equal.sym(Bool, pp(cp), True{}, h), Equal.trans(Bool, pp(cp), pp(32), False{},
-                                          Equal.cong(U32, Bool, pp, cp, 32, M3.ueq(cp, 32, e32)), n32))))
+                                          Equal.cong(U32, Bool, pp, cp, 32, Words.ueq(cp, 32, e32)), n32))))
                                     case False{}:
                                       match b10:
                                         case True{}:
@@ -170,7 +171,7 @@ def cls_other(
                                             M1.true_false(Equal.trans(Bool, True{}, pp(cp), False{},
                                             Equal.sym(Bool, pp(cp), True{}, h), Equal.trans(Bool, pp(cp), pp(10),
                                               False{},
-                                              Equal.cong(U32, Bool, pp, cp, 10, M3.ueq(cp, 10, e10)), n10))))
+                                              Equal.cong(U32, Bool, pp, cp, 10, Words.ueq(cp, 10, e10)), n10))))
                                         case False{}:
                                           match b13:
                                             case True{}:
@@ -178,7 +179,7 @@ def cls_other(
                                                 M1.true_false(Equal.trans(Bool, True{}, pp(cp), False{},
                                                 Equal.sym(Bool, pp(cp), True{}, h), Equal.trans(Bool, pp(cp), pp(13),
                                                   False{},
-                                                  Equal.cong(U32, Bool, pp, cp, 13, M3.ueq(cp, 13, e13)), n13))))
+                                                  Equal.cong(U32, Bool, pp, cp, 13, Words.ueq(cp, 13, e13)), n13))))
                                             case False{}:
                                               match b9:
                                                 case True{}:
@@ -186,7 +187,7 @@ def cls_other(
                                                     M1.true_false(Equal.trans(Bool, True{}, pp(cp), False{},
                                                     Equal.sym(Bool, pp(cp), True{}, h), Equal.trans(Bool, pp(cp),
                                                       pp(9), False{},
-                                                      Equal.cong(U32, Bool, pp, cp, 9, M3.ueq(cp, 9, e9)), n9))))
+                                                      Equal.cong(U32, Bool, pp, cp, 9, Words.ueq(cp, 9, e9)), n9))))
                                                 case False{}:
                                                   {==}
 

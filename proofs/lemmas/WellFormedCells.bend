@@ -10,6 +10,7 @@ import ../../laws/defs/CursorAndNumberRules.bend as D1
 import ../../laws/defs/GrammarDerivations.bend as D2
 import ./ArrayLength.bend as M1
 import ./LexemeOrder.bend as M2
+import ../../src/facts/words.bend as Words
 
 # a bit compares equal to itself
 law fin_self:
@@ -52,70 +53,6 @@ def char_eq_refl(ch):
       %rf : {Cmp.is_eq(_) == True{} : Bool}
       {==}
 
-# words that compare equal, bit by bit past the first: the rest equal, the
-# first bits the same. From bolt's cfg4.weq.arm
-law weq.arm:
-  for -pp: Nat
-  for -at: Word(pp)
-  for -bt: Word(pp)
-  for cc: Cmp
-  for ec: {Word.cmp(pp, at, bt) == cc : Cmp}
-  for ih: {Cmp.is_eq(Word.cmp(pp, at, bt)) == True{} : Bool} -> {at == bt : Word(pp)}
-  for ab: Bool
-  for bb: Bool
-  for ee: {Cmp.is_eq(Word.cmp.fin(ab, bb, cc)) == True{} : Bool}
-  {WCon{ab, at} == WCon{bb, bt} : Word.Con<pp>}
-
-def weq.arm(pp, at, bt, cc, ec, ih, ab, bb, ee):
-  match cc:
-    case LT{}:
-      Empty.absurd({WCon{ab, at} == WCon{bb, bt} : Word.Con<pp>}, M2.false_true(ee))
-    case GT{}:
-      Empty.absurd({WCon{ab, at} == WCon{bb, bt} : Word.Con<pp>}, M2.false_true(ee))
-    case EQ{}:
-      match ab bb:
-        case False{} False{}:
-          Equal.cong(Word(pp), Word.Con<pp>, ww => WCon{False{}, ww}, at, bt,
-            ih(Equal.cong(Cmp, Bool, xx => Cmp.is_eq(xx), Word.cmp(pp, at, bt), EQ{}, ec)))
-        case True{} True{}:
-          Equal.cong(Word(pp), Word.Con<pp>, ww => WCon{True{}, ww}, at, bt,
-            ih(Equal.cong(Cmp, Bool, xx => Cmp.is_eq(xx), Word.cmp(pp, at, bt), EQ{}, ec)))
-        case False{} True{}:
-          Empty.absurd({WCon{False{}, at} == WCon{True{}, bt} : Word.Con<pp>}, M2.false_true(ee))
-        case True{} False{}:
-          Empty.absurd({WCon{True{}, at} == WCon{False{}, bt} : Word.Con<pp>}, M2.false_true(ee))
-
-# words that compare equal are equal. From bolt's cfg4.weq
-law weq:
-  for n: Nat
-  for aw: Word(n)
-  for bw: Word(n)
-  for ee: {Cmp.is_eq(Word.cmp(n, aw, bw)) == True{} : Bool}
-  {aw == bw : Word(n)}
-
-def weq(n, aw, bw, ee):
-  match n:
-    case 0n:
-      match aw bw:
-        case WNil{} WNil{}:
-          {==}
-    case 1n+(+pp):
-      match aw bw:
-        case WCon{ab, +at} WCon{bb, +bt}:
-          weq.arm(pp, at, bt, Word.cmp(pp, at, bt), {==}, xx => weq(pp, at, bt, xx), ab, bb, ee)
-
-# U32s that compare equal are equal. From bolt's cfg4.ueq
-law ueq:
-  for au: U32
-  for bu: U32
-  for ee: {U32.is_eq(au, bu) == True{} : Bool}
-  {au == bu : U32}
-
-def ueq(au, bu, ee):
-  match au bu:
-    case U32{xw} U32{yw}:
-      Equal.cong(Word(32n), U32, ww => U32{ww}, xw, yw, weq(32n, xw, yw, ee))
-
 # find.eq holds of a string and itself
 law find_eq_refl:
   for +txt: String
@@ -141,7 +78,7 @@ law find_eq_cons:
 
 def find_eq_cons(xu, yu, xs, ys, got):
   (eu, es) = got
-  ex = ueq(xu, yu, eu)
+  ex = Words.ueq(xu, yu, eu)
   %ex : {SCon{Chr{xu}, xs} == SCon{Chr{_}, ys} : String}
   %es : {SCon{Chr{xu}, xs} == SCon{Chr{xu}, _} : String}
   {==}
@@ -381,7 +318,7 @@ def neq_cls(bb, uu, kk, eb, h, hk):
         M2.is_other(Lex.classify.go(uu)), False{}, Equal.sym(Bool, M2.is_other(Lex.classify.go(uu)), True{},
           Equal.cong(Lex.Class, Bool, zz => M2.is_other(zz), Lex.classify.go(uu), Lex.COther{}, h)),
         Equal.trans(Bool, M2.is_other(Lex.classify.go(uu)), M2.is_other(Lex.classify.go(kk)), False{},
-          Equal.cong(U32, Bool, zz => M2.is_other(Lex.classify.go(zz)), uu, kk, ueq(uu, kk, eb)), hk))))
+          Equal.cong(U32, Bool, zz => M2.is_other(Lex.classify.go(zz)), uu, kk, Words.ueq(uu, kk, eb)), hk))))
 
 # the tokens of an array's cells after an element
 def ct(rr: D2.Gv) -> List<&2, Lex.Tok>:

@@ -11,6 +11,7 @@ import ./LexemeOrder.bend as M3
 import ./LexerErrorSticks.bend as M4
 import ./OwnedParse.bend as M5
 import ./WellFormedCells.bend as M6
+import ../../src/facts/words.bend as Words
 
 # a character whose class is not a quote is not U+0022
 law nq:
@@ -31,7 +32,7 @@ def nq(bb, uu, cls, eb, ecls, hq):
         M2.is_quote(Lex.classify(Chr{uu})), False{},
         Equal.sym(Bool, M2.is_quote(Lex.classify(Chr{uu})), True{}, Equal.cong(U32, Bool,
           zz => M2.is_quote(Lex.classify(Chr{zz})),
-          uu, 34, M6.ueq(uu, 34, eb))),
+          uu, 34, Words.ueq(uu, 34, eb))),
         Equal.trans(Bool, M2.is_quote(Lex.classify(Chr{uu})), M2.is_quote(cls), False{},
           Equal.cong(Lex.Class, Bool, zz => M2.is_quote(zz), Lex.classify(Chr{uu}), cls, ecls), hq))))
 
@@ -54,7 +55,7 @@ def nb(bb, uu, cls, eb, ecls, hb):
         M2.is_back(Lex.classify(Chr{uu})), False{},
         Equal.sym(Bool, M2.is_back(Lex.classify(Chr{uu})), True{}, Equal.cong(U32, Bool,
           zz => M2.is_back(Lex.classify(Chr{zz})),
-          uu, 92, M6.ueq(uu, 92, eb))),
+          uu, 92, Words.ueq(uu, 92, eb))),
         Equal.trans(Bool, M2.is_back(Lex.classify(Chr{uu})), M2.is_back(cls), False{},
           Equal.cong(Lex.Class, Bool, zz => M2.is_back(zz), Lex.classify(Chr{uu}), cls, ecls), hb))))
 

@@ -4,6 +4,7 @@ import ../src/js.bend as J
 import ../laws/JsKeepsSignificantDigits.bend as Laws
 import ./lemmas/NatArithmetic.bend as N
 import ./lemmas/WellFormedCells.bend as W
+import ../src/facts/words.bend as Words
 
 # a character that is_eq says is a 0 is one
 law js_zero_char:
@@ -15,7 +16,7 @@ def js_zero_char(ch, h):
   match ch:
     case Chr{+xx}:
       Equal.cong(U32, Char, cp => Chr{cp}, 48, xx,
-        Equal.sym(U32, xx, 48, W.ueq(xx, 48, h)))
+        Equal.sym(U32, xx, 48, Words.ueq(xx, 48, h)))
 
 # one more 0 dropped is one more put back
 law js_one_back:

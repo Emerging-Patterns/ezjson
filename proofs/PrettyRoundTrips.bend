@@ -19,6 +19,7 @@ import ./lemmas/LexemeOrder.bend as M4
 import ./lemmas/NumberDigits.bend as M5
 import ./lemmas/ParserReadsTokens.bend as M6
 import ./lemmas/WellFormedCells.bend as M7
+import ../src/facts/words.bend as Words
 
 # laws/PrettyRoundTrips.bend: pretty's text is a derivation of RFC 8259's value rule, so
 # text_some reads it back. First the pieces print writes, one character at a
@@ -288,34 +289,35 @@ law pq.pl_char:
 def pq.pl_char(uu, b34, b92, b8, b12, b10, b13, b9, bc, e34, e92, e8, e12, e10, e13, e9, ec):
   match b34:
     case True{}:
-      Equal.sym(Char, Chr{uu}, Chr{34}, Equal.cong(U32, Char, xx => Chr{xx}, uu, 34, M7.ueq(uu, 34, e34)))
+      Equal.sym(Char, Chr{uu}, Chr{34}, Equal.cong(U32, Char, xx => Chr{xx}, uu, 34, Words.ueq(uu, 34, e34)))
     case False{}:
       match b92:
         case True{}:
-          Equal.sym(Char, Chr{uu}, Chr{92}, Equal.cong(U32, Char, xx => Chr{xx}, uu, 92, M7.ueq(uu, 92, e92)))
+          Equal.sym(Char, Chr{uu}, Chr{92}, Equal.cong(U32, Char, xx => Chr{xx}, uu, 92, Words.ueq(uu, 92, e92)))
         case False{}:
           match b8:
             case True{}:
-              Equal.sym(Char, Chr{uu}, Chr{8}, Equal.cong(U32, Char, xx => Chr{xx}, uu, 8, M7.ueq(uu, 8, e8)))
+              Equal.sym(Char, Chr{uu}, Chr{8}, Equal.cong(U32, Char, xx => Chr{xx}, uu, 8, Words.ueq(uu, 8, e8)))
             case False{}:
               match b12:
                 case True{}:
-                  Equal.sym(Char, Chr{uu}, Chr{12}, Equal.cong(U32, Char, xx => Chr{xx}, uu, 12, M7.ueq(uu, 12, e12)))
+                  Equal.sym(Char, Chr{uu}, Chr{12},
+                    Equal.cong(U32, Char, xx => Chr{xx}, uu, 12, Words.ueq(uu, 12, e12)))
                 case False{}:
                   match b10:
                     case True{}:
-                      Equal.sym(Char, Chr{uu}, Chr{10}, Equal.cong(U32, Char, xx => Chr{xx}, uu, 10, M7.ueq(uu, 10,
+                      Equal.sym(Char, Chr{uu}, Chr{10}, Equal.cong(U32, Char, xx => Chr{xx}, uu, 10, Words.ueq(uu, 10,
                           e10)))
                     case False{}:
                       match b13:
                         case True{}:
-                          Equal.sym(Char, Chr{uu}, Chr{13}, Equal.cong(U32, Char, xx => Chr{xx}, uu, 13, M7.ueq(uu, 13,
-                            e13)))
+                          Equal.sym(Char, Chr{uu}, Chr{13},
+                            Equal.cong(U32, Char, xx => Chr{xx}, uu, 13, Words.ueq(uu, 13, e13)))
                         case False{}:
                           match b9:
                             case True{}:
-                              Equal.sym(Char, Chr{uu}, Chr{9}, Equal.cong(U32, Char, xx => Chr{xx}, uu, 9, M7.ueq(uu, 9,
-                                e9)))
+                              Equal.sym(Char, Chr{uu}, Chr{9},
+                                Equal.cong(U32, Char, xx => Chr{xx}, uu, 9, Words.ueq(uu, 9, e9)))
                             case False{}:
                               match bc:
                                 case True{}:

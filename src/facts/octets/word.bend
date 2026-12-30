@@ -1,22 +1,30 @@
 # the octet reader in a word: its octets at once
 import Base
-import ../../src/value.bend as V
-import ../../src/lex.bend as Lex
-import ../../src/parse.bend as Parse
-import ../../src/read.bend as Read
-import ../../src/utf8.bend as Utf8
-import ../../src/octets.bend as Octets
-import ./ArrayLength.bend as M1
-import ./HeldWords.bend as M3
-import ./OctetsFed.bend as M4
-import ./OctetStrings.bend as M5
+import ../../value.bend as V
+import ../../lex.bend as Lex
+import ../../parse.bend as Parse
+import ../../read.bend as Read
+import ../../utf8.bend as Utf8
+import ../../octets.bend as Octets
+import ../../facts.bend as Facts
+import ./held.bend as M3
+import ./fed.bend as M4
+import ./str.bend as M5
 
 # a word that is open, with these characters
-def open(buf: List<&2, Char>, top: Read.Top, more: List<&2, Parse.Frame>) -> Read.Read:
+def open(  # noqa: L001
+  buf: List<&2, Char>,
+  top: Read.Top,
+  more: List<&2, Parse.Frame>
+) -> Read.Read:
   Read.Read{Lex.Word{}, buf, top, more}
 
 # a word in its place
-def placed(buf: List<&2, Char>, top: Read.Top, more: List<&2, Parse.Frame>) -> Read.Read:
+def placed(  # noqa: L001
+  buf: List<&2, Char>,
+  top: Read.Top,
+  more: List<&2, Parse.Frame>
+) -> Read.Read:
   Read.put.word(Read.word(Lex.text(buf)), top, more)
 
 # after a value the reader is between tokens, or the text is rejected: the
@@ -30,6 +38,7 @@ law put_done:
     Read.after(Read.kind(octet), Chr{octet}, Read.put(val, top, more)) : Read.Read} &
     {Read.finish(Read.put(val, top, more)) == Read.finish.word(Read.put(val, top, more)) : Maybe<&2, V.Json>})
 
+# by where the value lands
 def put_done(_octet, _val, top, _more):
   match top:
     case Read.Start{}:
@@ -53,6 +62,7 @@ def put_done(_octet, _val, top, _more):
     case Read.Open{Parse.FObj{_, _, Parse.SColon{}}}:
       ({==}, {==})
 
+# and so it is after a word, whether it is one or not
 law word_done:
   for +octet: U32
   for +val: Maybe<&2, V.Json>
@@ -62,6 +72,7 @@ law word_done:
     Read.after(Read.kind(octet), Chr{octet}, Read.put.word(val, top, more)) : Read.Read} &
     {Read.finish(Read.put.word(val, top, more)) == Read.finish.word(Read.put.word(val, top, more)) : Maybe<&2, V.Json>})
 
+# by whether it is a word
 def word_done(octet, val, top, more):
   match val:
     case None{}:
@@ -69,16 +80,18 @@ def word_done(octet, val, top, more):
     case Some{val}:
       put_done(octet, val, top, more)
 
-def fst_of(-aa: Type, -bb: Type, both: aa & bb) -> aa:
+# the first of two
+def fst_of(-aa: Type, -bb: Type, both: aa & bb) -> aa:  # noqa: L001 only the lemmas read it
   (one, _) = both
   one
 
-def snd_of(-aa: Type, -bb: Type, both: aa & bb) -> bb:
+# the second of two
+def snd_of(-aa: Type, -bb: Type, both: aa & bb) -> bb:  # noqa: L001 only the lemmas read it
   (_, other) = both
   other
 
 # the word from an octet that is read, with 1 + `count` before it
-def Goes(
+def Goes(  # noqa: L001 only the lemmas read it
   +tree: M3.Tree,
   +fuel: Nat,
   +left: Nat,
@@ -104,6 +117,7 @@ law stop_end:
   for h: {M4.over(fuel, 0n) == True{} : Bool}
   Goes(tree, fuel, 0n, at, count, top, more)
 
+# the word ends with the octets
 def stop_end(tree, fuel, ih, at, count, top, more, h):
   +buf = M3.back(tree, 1n+count, at)
   %M4.copy_same(tree, 1n+count, at) :
@@ -130,11 +144,12 @@ law ended_fed:
   for h: {Octets.wordy(cls, True{}) == False{} : Bool}
   {Read.after(cls, Chr{octet}, placed(buf, top, more)) == Read.feed(Chr{octet}, open(buf, top, more)) : Read.Read}
 
+# by what the character that ends it is
 def ended_fed(octet, cls, buf, top, more, e_cls, h):
   match cls:
     case Lex.COther{}:
       Empty.absurd({Read.after(Lex.COther{}, Chr{octet}, placed(buf, top, more)) ==
-        Read.feed(Chr{octet}, open(buf, top, more)) : Read.Read}, M1.true_false(h))
+        Read.feed(Chr{octet}, open(buf, top, more)) : Read.Read}, Facts.false_true(Equal.sym(Bool, True{}, False{}, h)))
     case Lex.CPunct{+tok}:
       %e_cls :
         {Read.after(Lex.CPunct{tok}, Chr{octet}, placed(buf, top, more)) ==
@@ -175,6 +190,7 @@ law stop_ascii:
     M4.said(M3.octets(tree, 1n+left, at), Utf8.Whole{}, open(M3.back(tree, 1n+count, at), top, more)) :
     Maybe<&2, V.Json>}
 
+# the word is put in its place, and the octet read after it
 def stop_ascii(tree, fuel, ih, left, at, count, top, more, cls, h, e_ascii, e_cls, h_cls):
   +buf = M3.back(tree, 1n+count, at)
   +octet = M3.octet(tree, at)
@@ -226,6 +242,7 @@ law stop_wide:
     M4.said(M3.octets(tree, 1n+left, at), Utf8.Whole{}, open(M3.back(tree, 1n+count, at), top, more)) :
     Maybe<&2, V.Json>}
 
+# the word stays open
 def stop_wide(tree, fuel, ih, left, at, count, top, more, h, e_ascii):
   +buf = M3.back(tree, 1n+count, at)
   %e_ascii :

@@ -1,17 +1,15 @@
 # the octet reader's steps against the reader's own on the text of the octets
 import Base
-import ../../src/value.bend as V
-import ../../src/lex.bend as Lex
-import ../../src/parse.bend as Parse
-import ../../src/read.bend as Read
-import ../../src/utf8.bend as Utf8
-import ../../src/octets.bend as Octets
-import ./ArrayLength.bend as M1
-import ./WellFormedCells.bend as M2
-import ./HeldWords.bend as M3
+import ../../value.bend as V
+import ../../lex.bend as Lex
+import ../../parse.bend as Parse
+import ../../read.bend as Read
+import ../../utf8.bend as Utf8
+import ../../octets.bend as Octets
+import ./held.bend as M3
 
 # whether there is more fuel than octets
-def over(fuel: Nat, left: Nat) -> Bool:
+def over(fuel: Nat, left: Nat) -> Bool:  # noqa: L001 only the lemmas read it
   match fuel left:
     case 0n _:
       False{}
@@ -27,6 +25,7 @@ law over_less:
   for h: {over(fuel, 1n+left) == True{} : Bool}
   {over(fuel, left) == True{} : Bool}
 
+# by both numbers
 def over_less(fuel, left, h):
   match fuel left:
     case 0n _:
@@ -37,11 +36,15 @@ def over_less(fuel, left, h):
       over_less(fuel, left, h)
 
 # the reader on the text of octets, from where the decoding and it stand
-def said(octets: List<&2, U32>, utf: Utf8.Utf, rd: Read.Read) -> Maybe<&2, V.Json>:
+def said(  # noqa: L001
+  octets: List<&2, U32>,
+  utf: Utf8.Utf,
+  rd: Read.Read
+) -> Maybe<&2, V.Json>:
   Read.run(Utf8.text.go(octets, utf), rd)
 
 # with this much fuel the octet reader agrees, from anywhere
-def Agrees(+tree: M3.Tree, +fuel: Nat) -> Type:
+def Agrees(+tree: M3.Tree, +fuel: Nat) -> Type:  # noqa: L001 only the lemmas read it
   @left: Nat -> @at: U32 -> @utf: Utf8.Utf -> @rd: Read.Read -> @h: {over(fuel, left) == True{} : Bool} ->
     {Octets.run(fuel, Octets.Here{M3.held(tree), left, at, utf, rd}) == said(M3.octets(tree, left, at), utf, rd) :
       Maybe<&2, V.Json>}
@@ -53,6 +56,7 @@ law run_feed:
   for +rd: Read.Read
   {Read.run(txt, Octets.feed(chars, rd)) == Read.run(chars ++ txt, rd) : Maybe<&2, V.Json>}
 
+# by the characters
 def run_feed(chars, txt, rd):
   match chars:
     case SNil{}:
@@ -68,6 +72,7 @@ law run_bad:
   for more: List<&2, Parse.Frame>
   {Read.run(txt, Read.Read{Lex.Bad{}, buf, top, more}) == None{} : Maybe<&2, V.Json>}
 
+# by the text
 def run_bad(txt, buf, top, more):
   match txt:
     case SNil{}:
@@ -83,6 +88,7 @@ law run_idle:
   for +more: List<&2, Parse.Frame>
   {Read.run(txt, Read.idle(top, more)) == Read.run(txt, Read.Read{Lex.Idle{}, buf, top, more}) : Maybe<&2, V.Json>}
 
+# by the text
 def run_idle(txt, buf, top, more):
   match txt:
     case SNil{}:
@@ -103,6 +109,7 @@ law one_fed:
   {Octets.run(fuel, Octets.one.fed(step, M3.held(tree), left, at, rd)) ==
     Read.run(Utf8.text.on(step, utf => Utf8.text.go(M3.octets(tree, left, at), utf)), rd) : Maybe<&2, V.Json>}
 
+# the characters the step gives are fed first, then those of the octets after it
 def one_fed(tree, fuel, ih, step, left, at, rd, h):
   match step:
     case Utf8.Step{+chars, +utf}:
@@ -127,6 +134,7 @@ law one_same:
   {Octets.run(fuel, Octets.one((M3.held(tree), octet), left, at, utf, rd)) ==
     said(octet <> M3.octets(tree, left, U32.add(at, 1)), utf, rd) : Maybe<&2, V.Json>}
 
+# by the step the decoder takes
 def one_same(tree, fuel, ih, octet, left, at, utf, rd, h):
   one_fed(tree, fuel, ih, Utf8.step(utf, octet), left, U32.add(at, 1), rd, h)
 
@@ -153,27 +161,31 @@ def copy_same.go(tree, count, at, out):
           Octets.copy.go(1n+count, _, U32.sub(at, 1), out) : Array<U32> & String}
       copy_same.go(tree, count, U32.sub(at, 1), SCon{Chr{M3.octet(tree, U32.sub(at, 1))}, out})
 
+# a copy is the characters before the place, in their order
 law copy_same:
   for +tree: M3.Tree
   for count: Nat
   for +at: U32
   {(M3.held(tree), Lex.text(M3.back(tree, count, at))) == Octets.copy(count, M3.held(tree), at) : Array<U32> & String}
 
+# from no characters kept
 def copy_same(tree, count, at):
   copy_same.go(tree, count, at, "")
 
 # two lists of characters as one
-def join(xs: List<&2, Char>, ys: List<&2, Char>) -> List<&2, Char>:
+def join(xs: List<&2, Char>, ys: List<&2, Char>) -> List<&2, Char>:  # noqa: L001 only the lemmas read it
   match xs:
     case Nil{}:
       ys
     case Con{x, xs}:
       x <> join(xs, ys)
 
+# nothing joined on the right leaves a list as it is
 law join_nil:
   for xs: List<&2, Char>
   {join(xs, []) == xs : List<&2, Char>}
 
+# by the list
 def join_nil(xs):
   match xs:
     case Nil{}:
@@ -196,10 +208,12 @@ def onto_text.go(xs, out, buf):
     case Con{+x, xs}:
       onto_text.go(xs, SCon{x, out}, buf)
 
+# a text of characters kept goes onto others as the list does
 law onto_text:
   for xs: List<&2, Char>
   for +buf: List<&2, Char>
   {Octets.onto(Lex.text(xs), buf) == join(xs, buf) : List<&2, Char>}
 
+# by what it does from an empty text
 def onto_text(xs, buf):
   onto_text.go(xs, "", buf)

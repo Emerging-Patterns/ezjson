@@ -7,41 +7,10 @@ import ../../laws/defs/CursorAndNumberRules.bend as D1
 import ./ArrayLength.bend as M1
 import ./LexemeOrder.bend as M2
 import ./WellFormedCells.bend as M3
+import ../../src/facts/words.bend as Words
 
 # U32 increment and decrement, bit by bit. Word.adc adds the low bit first;
 # with a zero second word it adds or takes away only the carry
-
-# adding the carry then taking it back, from the lowest bit up, is nothing
-law adc_inc_dec:
-  for +qq: Nat
-  for +aw: Word(qq)
-  for cc: Bool
-  {Word.adc(qq, Word.adc(qq, aw, Word.zero(qq), False{}, cc), Word.zero(qq), True{}, Bool.not(cc)) == aw : Word(qq)}
-
-def adc_inc_dec(qq, aw, cc):
-  match qq:
-    case 0n:
-      match aw:
-        case WNil{}:
-          {==}
-    case 1n+(+pp):
-      match aw cc:
-        case WCon{False{}, +at} False{}:
-          Equal.cong(Word(pp), Word.Con<pp>, ww => WCon{False{}, ww},
-            Word.adc(pp, Word.adc(pp, at, Word.zero(pp), False{}, False{}), Word.zero(pp), True{}, True{}), at,
-            adc_inc_dec(pp, at, False{}))
-        case WCon{True{}, +at} False{}:
-          Equal.cong(Word(pp), Word.Con<pp>, ww => WCon{True{}, ww},
-            Word.adc(pp, Word.adc(pp, at, Word.zero(pp), False{}, False{}), Word.zero(pp), True{}, True{}), at,
-            adc_inc_dec(pp, at, False{}))
-        case WCon{False{}, +at} True{}:
-          Equal.cong(Word(pp), Word.Con<pp>, ww => WCon{False{}, ww},
-            Word.adc(pp, Word.adc(pp, at, Word.zero(pp), False{}, False{}), Word.zero(pp), True{}, True{}), at,
-            adc_inc_dec(pp, at, False{}))
-        case WCon{True{}, +at} True{}:
-          Equal.cong(Word(pp), Word.Con<pp>, ww => WCon{True{}, ww},
-            Word.adc(pp, Word.adc(pp, at, Word.zero(pp), False{}, True{}), Word.zero(pp), True{}, False{}), at,
-            adc_inc_dec(pp, at, True{}))
 
 # taking the carry away then adding it back, from the lowest bit up, is nothing
 law adc_dec_inc:
@@ -75,22 +44,6 @@ def adc_dec_inc(qq, aw, cc):
             Word.adc(pp, Word.adc(pp, at, Word.zero(pp), True{}, True{}), Word.zero(pp), False{}, False{}), at,
             adc_dec_inc(pp, at, True{}))
 
-# one more then one less is the same U32
-law u32_dec_inc:
-  for +uu: U32
-  {U32.sub(U32.add(uu, 1), 1) == uu : U32}
-
-def u32_dec_inc(uu):
-  match uu:
-    case U32{WCon{False{}, +at}}:
-      Equal.cong(Word(31n), U32, ww => U32{WCon{False{}, ww}},
-        Word.adc(31n, Word.adc(31n, at, Word.zero(31n), False{}, False{}), Word.zero(31n), True{}, True{}), at,
-        adc_inc_dec(31n, at, False{}))
-    case U32{WCon{True{}, +at}}:
-      Equal.cong(Word(31n), U32, ww => U32{WCon{True{}, ww}},
-        Word.adc(31n, Word.adc(31n, at, Word.zero(31n), False{}, True{}), Word.zero(31n), True{}, False{}), at,
-        adc_inc_dec(31n, at, True{}))
-
 # one less then one more is the same U32
 law u32_inc_dec:
   for +uu: U32
@@ -120,8 +73,8 @@ def inc_nonzero.at(uu, bb, eb, h_top):
     case False{}:
       eb
     case True{}:
-      e0 = M3.ueq(U32.add(uu, 1), 0, eb)
-      back = Equal.sym(U32, U32.sub(U32.add(uu, 1), 1), uu, u32_dec_inc(uu))
+      e0 = Words.ueq(U32.add(uu, 1), 0, eb)
+      back = Equal.sym(U32, U32.sub(U32.add(uu, 1), 1), uu, Words.u32_dec_inc(uu))
       down = Equal.cong(U32, U32, xx => U32.sub(xx, 1), U32.add(uu, 1), 0, e0)
       at_top = Equal.trans(U32, uu, U32.sub(U32.add(uu, 1), 1), 4294967295, back, down)
       top = Equal.cong(U32, Bool, xx => U32.is_eq(xx, 4294967295), uu, 4294967295, at_top)
@@ -164,7 +117,7 @@ def u32_ne_pred(aa, bb, h_ne, bc, ec):
     case False{}:
       ec
     case True{}:
-      eab = M3.ueq(aa, bb, ec)
+      eab = Words.ueq(aa, bb, ec)
       pre = Equal.cong(U32, Bool, xx => U32.is_eq(U32.sub(aa, 1), U32.sub(xx, 1)), aa, bb, eab)
       same = Equal.trans(Bool, True{}, U32.is_eq(U32.sub(aa, 1), U32.sub(aa, 1)), U32.is_eq(U32.sub(aa, 1),
         U32.sub(bb, 1)),
@@ -205,7 +158,7 @@ def zero_ne(nn, bb, e0, h_nz, bc, ec):
     case False{}:
       ec
     case True{}:
-      b0 = Equal.trans(U32, bb, nn, 0, Equal.sym(U32, nn, bb, M3.ueq(nn, bb, ec)), e0)
+      b0 = Equal.trans(U32, bb, nn, 0, Equal.sym(U32, nn, bb, Words.ueq(nn, bb, ec)), e0)
       nz = Equal.cong(U32, Bool, xx => Bool.not(U32.is_zero(xx)), bb, 0, b0)
       Empty.absurd({U32.is_eq(nn, bb) == False{} : Bool},
         M1.true_false(Equal.trans(Bool, True{}, Bool.not(U32.is_zero(bb)), False{}, Equal.sym(Bool,
@@ -258,8 +211,8 @@ def pos_ne(cut, nn, bb, zz, ez, h_b, cc, rest, h_d):
     case SNil{} False{}:
       Empty.absurd({U32.is_eq(nn, bb) == False{} : Bool}, nil_cons(cc, rest, h_d))
     case SCon{hd, tl} True{}:
-      pos_ne.head(nn, bb, tl, M3.ueq(nn, 0, ez), M2.and_both(Bool.not(U32.is_zero(bb)), D1.bounded(tl, U32.sub(bb, 1)),
-        h_b))
+      pos_ne.head(nn, bb, tl, Words.ueq(nn, 0, ez),
+        M2.and_both(Bool.not(U32.is_zero(bb)), D1.bounded(tl, U32.sub(bb, 1)), h_b))
     case SCon{hd, tl} False{}:
       pos_ne.tail(nn, bb, tl, M2.and_both(Bool.not(U32.is_zero(bb)), D1.bounded(tl, U32.sub(bb, 1)), h_b),
         hh => pos_ne(tl, U32.sub(nn, 1), U32.sub(bb, 1), U32.is_zero(U32.sub(nn, 1)), {==}, hh, cc, rest, h_d))
@@ -277,7 +230,7 @@ def pred_ne_top(bb, h_nz, bc, ec):
     case False{}:
       ec
     case True{}:
-      et = M3.ueq(U32.sub(bb, 1), 4294967295, ec)
+      et = Words.ueq(U32.sub(bb, 1), 4294967295, ec)
       up = Equal.cong(U32, U32, xx => U32.add(xx, 1), U32.sub(bb, 1), 4294967295, et)
       b0 = Equal.trans(U32, bb, U32.add(U32.sub(bb, 1), 1), 0, Equal.sym(U32, U32.add(U32.sub(bb, 1), 1), bb,
         u32_inc_dec(bb)), up)
@@ -301,7 +254,7 @@ def bounded_mono.cons(tl, bb, h_top, got, ih):
   (nz, hb) = got
   z1 = Equal.sym(Bool, U32.is_zero(U32.add(bb, 1)), False{}, inc_nonzero(bb, h_top))
   %z1 : {Bool.and(Bool.not(_), D1.bounded(tl, U32.sub(U32.add(bb, 1), 1))) == True{} : Bool}
-  d1 = Equal.sym(U32, U32.sub(U32.add(bb, 1), 1), bb, u32_dec_inc(bb))
+  d1 = Equal.sym(U32, U32.sub(U32.add(bb, 1), 1), bb, Words.u32_dec_inc(bb))
   %d1 : {Bool.and(True{}, D1.bounded(tl, _)) == True{} : Bool}
   i1 = u32_inc_dec(bb)
   %i1 : {Bool.and(True{}, D1.bounded(tl, _)) == True{} : Bool}
@@ -379,7 +332,7 @@ law sdrop_grow.cons:
 def sdrop_grow.cons(hd, tl, nn, h_top, rest, ih):
   z1 = Equal.sym(Bool, U32.is_zero(U32.add(nn, 1)), False{}, inc_nonzero(nn, h_top))
   %z1 : {M3.sdrop(SCon{hd, tl}, U32.add(nn, 1), _) == rest : String}
-  d1 = Equal.sym(U32, U32.sub(U32.add(nn, 1), 1), nn, u32_dec_inc(nn))
+  d1 = Equal.sym(U32, U32.sub(U32.add(nn, 1), 1), nn, Words.u32_dec_inc(nn))
   %d1 : {M3.sdrop(tl, _, U32.is_zero(_)) == rest : String}
   i1 = u32_inc_dec(nn)
   %i1 : {M3.sdrop(tl, _, U32.is_zero(_)) == rest : String}
@@ -406,7 +359,7 @@ def sdrop_grow(cut, nn, zz, ez, h_top, cc, rest, h_d):
       Empty.absurd({M3.sdrop(SNil{}, U32.add(nn, 1), U32.is_zero(U32.add(nn, 1))) == rest : String}, nil_cons(cc, rest,
         h_d))
     case SCon{hd, tl} True{}:
-      e0 = Equal.sym(U32, nn, 0, M3.ueq(nn, 0, ez))
+      e0 = Equal.sym(U32, nn, 0, Words.ueq(nn, 0, ez))
       %e0 : {M3.sdrop(SCon{hd, tl}, U32.add(_, 1), U32.is_zero(U32.add(_, 1))) == rest : String}
       sdrop_zero(tl, rest, Equal.cong(String, String, xx => rest1(xx), SCon{hd, tl}, SCon{cc, rest}, h_d))
     case SCon{hd, tl} False{}:
@@ -780,7 +733,7 @@ def rev_grow.cons(hd, tl, nn, h_top, cc, acc, ih):
   z1 = Equal.sym(Bool, U32.is_zero(U32.add(nn, 1)), False{}, inc_nonzero(nn, h_top))
   %z1 : {Pull.copy.rev(SCon{hd, tl}, U32.add(nn, 1), _, acc)
     == cc <> Pull.copy.rev(SCon{hd, tl}, nn, False{}, acc) : List<&2, Char>}
-  d1 = Equal.sym(U32, U32.sub(U32.add(nn, 1), 1), nn, u32_dec_inc(nn))
+  d1 = Equal.sym(U32, U32.sub(U32.add(nn, 1), 1), nn, Words.u32_dec_inc(nn))
   %d1 : {Pull.copy.rev(tl, _, U32.is_zero(_), hd <> acc)
     == cc <> Pull.copy.rev(tl, U32.sub(nn, 1), U32.is_zero(U32.sub(nn, 1)), hd <> acc) : List<&2, Char>}
   i1 = u32_inc_dec(nn)
@@ -811,7 +764,7 @@ def rev_grow(cut, nn, zz, ez, h_top, cc, rest, h_d, acc):
       Empty.absurd({Pull.copy.rev(SNil{}, U32.add(nn, 1), U32.is_zero(U32.add(nn, 1)), acc)
         == cc <> Pull.copy.rev(SNil{}, nn, False{}, acc) : List<&2, Char>}, nil_cons(cc, rest, h_d))
     case SCon{hd, tl} True{}:
-      e0 = Equal.sym(U32, nn, 0, M3.ueq(nn, 0, ez))
+      e0 = Equal.sym(U32, nn, 0, Words.ueq(nn, 0, ez))
       %e0 : {Pull.copy.rev(SCon{hd, tl}, U32.add(_, 1), U32.is_zero(U32.add(_, 1)), acc) == cc <> acc : List<&2, Char>}
       rz = Equal.sym(List<&2, Char>, Pull.copy.rev(tl, 0, True{}, hd <> acc), hd <> acc, rev_zero(tl, 0, hd <> acc))
       %rz : {_ == cc <> acc : List<&2, Char>}
@@ -940,7 +893,7 @@ law cls_quote_6:
 def cls_quote_6(cp, bb, eb, h_c):
   match bb:
     case True{}:
-      M3.ueq(cp, 34, eb)
+      Words.ueq(cp, 34, eb)
     case False{}:
       cls_quote_7(cp, U32.is_eq(cp, 92), {==}, h_c)
 
@@ -1179,7 +1132,7 @@ law cls_back_7:
 def cls_back_7(cp, bb, eb, h_c):
   match bb:
     case True{}:
-      M3.ueq(cp, 92, eb)
+      Words.ueq(cp, 92, eb)
     case False{}:
       cls_back_8(cp, U32.is_eq(cp, 32), {==}, h_c)
 

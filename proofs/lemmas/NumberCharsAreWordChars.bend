@@ -8,6 +8,7 @@ import ./ArrayLength.bend as M1
 import ./LexemeOrder.bend as M2
 import ./WellFormedCells.bend as M3
 import ./WordLexing.bend as M4
+import ../../src/facts/words.bend as Words
 
 # a digit is a word character
 law oth_digit:
@@ -38,7 +39,7 @@ law oth_cp:
 def oth_cp(ch, kk, h, hk):
   match ch:
     case Chr{+uu}:
-      eu = Equal.sym(U32, uu, kk, M3.ueq(uu, kk, h))
+      eu = Equal.sym(U32, uu, kk, Words.ueq(uu, kk, h))
       %eu : {Lex.classify.go(_) == Lex.COther{} : Lex.Class}
       hk
 
@@ -240,7 +241,7 @@ def str_eq_at(b, xx, yy, t1, t2, eb, h, ih):
       Empty.absurd({SCon{Chr{xx}, t1} == SCon{Chr{yy}, t2} : String}, M2.false_true(h))
     case True{}:
       et = ih(h)
-      ex = M3.ueq(xx, yy, eb)
+      ex = Words.ueq(xx, yy, eb)
       %ex : {SCon{Chr{xx}, t1} == SCon{Chr{_}, t2} : String}
       %et : {SCon{Chr{xx}, t1} == SCon{Chr{xx}, _} : String}
       {==}

@@ -1,16 +1,16 @@
 # arrays of words as data, which a proof may use more than once, and the
 # octets read from them
 import Base
-import ../../src/octets.bend as Octets
-import ./CharacterClasses.bend as M1
+import ../../octets.bend as Octets
+import ../words.bend as Words
 
 # an array of words
-type Tree is Data:
+type Tree is Data:  # noqa: L001 only the lemmas read it
   Leaf{word: U32}
   Node{xs: Tree, ys: Tree}
 
 # the array it says
-def held(tree: Tree) -> Array<U32>:
+def held(tree: Tree) -> Array<U32>:  # noqa: L001 only the lemmas read it
   match tree:
     case Leaf{word}:
       ALeaf{word}
@@ -18,12 +18,12 @@ def held(tree: Tree) -> Array<U32>:
       ANode{held(xs), held(ys)}
 
 # what was read
-def got(pair: Array<U32> & U32) -> U32:
+def got(pair: Array<U32> & U32) -> U32:  # noqa: L001 only the lemmas read it
   (_, word) = pair
   word
 
 # that some data says this array
-def Held(words: Array<U32>) -> Type:
+def Held(words: Array<U32>) -> Type:  # noqa: L001 only the lemmas read it
   &tree: Tree -> {held(tree) == words : Array<U32>}
 
 # two halves that some data says
@@ -39,6 +39,7 @@ law is_held:
   for words: Array<U32>
   Held(words)
 
+# by the array
 def is_held(words):
   match words:
     case ALeaf{+word}:
@@ -76,6 +77,7 @@ law size_same:
   for +tree: Tree
   {(held(tree), got(Array.size(U32, held(tree)))) == Array.size(U32, held(tree)) : Array<U32> & U32}
 
+# by the tree
 def size_same(tree):
   match tree:
     case Leaf{_}:
@@ -92,6 +94,7 @@ law get_same:
   for +at: U32
   {(held(tree), got(Array.get(U32, held(tree), at))) == Array.get(U32, held(tree), at) : Array<U32> & U32}
 
+# by the place its size gives
 def get_same(tree, at):
   %size_same(tree) :
     {(held(tree), got(Array.get.at(U32, at, _))) == Array.get.at(U32, at, _) : Array<U32> & U32}
@@ -100,7 +103,7 @@ def get_same(tree, at):
   get_same.go(tree, size, low, U32.is_lt(low, U32.shr(size)))
 
 # the octet at a place
-def octet(tree: Tree, +at: U32) -> U32:
+def octet(tree: Tree, +at: U32) -> U32:  # noqa: L001 only the lemmas read it
   got(Octets.peek(held(tree), at))
 
 # reading an octet leaves the array as it is
@@ -109,6 +112,7 @@ law peek_same:
   for +at: U32
   {(held(tree), octet(tree, at)) == Octets.peek(held(tree), at) : Array<U32> & U32}
 
+# by the word read
 def peek_same(tree, at):
   %get_same(tree, U32.shrn(at, 2n)) :
     {(held(tree), got(Octets.peek.of(Octets.shift(at), _))) == Octets.peek.of(Octets.shift(at), _) :
@@ -116,7 +120,7 @@ def peek_same(tree, at):
   {==}
 
 # the octets from a place on
-def octets(+tree: Tree, left: Nat, +at: U32) -> List<&2, U32>:
+def octets(+tree: Tree, left: Nat, +at: U32) -> List<&2, U32>:  # noqa: L001 only the lemmas read it
   match left:
     case 0n:
       []
@@ -147,12 +151,13 @@ law octets_same:
   for +len: U32
   {octets(tree, U32.to_nat(len), 0) == Octets.octets(len, held(tree)) : List<&2, U32>}
 
+# from the first place
 def octets_same(tree, len):
   %peek_same(tree, 0) : {octets(tree, U32.to_nat(len), 0) == Octets.octets.go(U32.to_nat(len), _, 0) : List<&2, U32>}
   octets_same.go(tree, U32.to_nat(len), 0)
 
 # the `count` octets before a place as characters, the last first
-def back(+tree: Tree, count: Nat, +at: U32) -> List<&2, Char>:
+def back(+tree: Tree, count: Nat, +at: U32) -> List<&2, Char>:  # noqa: L001 only the lemmas read it
   match count:
     case 0n:
       []
@@ -166,8 +171,9 @@ law back_more:
   for +at: U32
   {Chr{octet(tree, at)} <> back(tree, count, at) == back(tree, 1n+count, U32.add(at, 1)) : List<&2, Char>}
 
+# by the place one more being past it
 def back_more(tree, count, at):
-  %M1.u32_dec_inc(at) :
+  %Words.u32_dec_inc(at) :
     {Chr{octet(tree, _)} <> back(tree, count, _) ==
       Chr{octet(tree, U32.sub(U32.add(at, 1), 1))} <> back(tree, count, U32.sub(U32.add(at, 1), 1)) : List<&2, Char>}
   {==}

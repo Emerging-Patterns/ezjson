@@ -15,6 +15,7 @@ import ./LexerPunctuation.bend as M4
 import ./NumberDigits.bend as M5
 import ./StringTokens.bend as M6
 import ./WellFormedCells.bend as M7
+import ../../src/facts/words.bend as Words
 
 # the lexer on characters named two ways
 law run_as:
@@ -121,31 +122,31 @@ law lex_plain:
 def lex_plain(b34, b92, b8, b12, b10, b13, b9, ct, uu, e34, e92, e8, e12, e10, e13, e9, ect, txt, et, buf, toks):
   match b34:
     case True{}:
-      esc_as(txt, "\\\"", uu, 34, buf, toks, et, M7.ueq(uu, 34, e34), {==})
+      esc_as(txt, "\\\"", uu, 34, buf, toks, et, Words.ueq(uu, 34, e34), {==})
     case False{}:
       match b92:
         case True{}:
-          esc_as(txt, "\\\\", uu, 92, buf, toks, et, M7.ueq(uu, 92, e92), {==})
+          esc_as(txt, "\\\\", uu, 92, buf, toks, et, Words.ueq(uu, 92, e92), {==})
         case False{}:
           match b8:
             case True{}:
-              esc_as(txt, "\\b", uu, 8, buf, toks, et, M7.ueq(uu, 8, e8), {==})
+              esc_as(txt, "\\b", uu, 8, buf, toks, et, Words.ueq(uu, 8, e8), {==})
             case False{}:
               match b12:
                 case True{}:
-                  esc_as(txt, "\\f", uu, 12, buf, toks, et, M7.ueq(uu, 12, e12), {==})
+                  esc_as(txt, "\\f", uu, 12, buf, toks, et, Words.ueq(uu, 12, e12), {==})
                 case False{}:
                   match b10:
                     case True{}:
-                      esc_as(txt, "\\n", uu, 10, buf, toks, et, M7.ueq(uu, 10, e10), {==})
+                      esc_as(txt, "\\n", uu, 10, buf, toks, et, Words.ueq(uu, 10, e10), {==})
                     case False{}:
                       match b13:
                         case True{}:
-                          esc_as(txt, "\\r", uu, 13, buf, toks, et, M7.ueq(uu, 13, e13), {==})
+                          esc_as(txt, "\\r", uu, 13, buf, toks, et, Words.ueq(uu, 13, e13), {==})
                         case False{}:
                           match b9:
                             case True{}:
-                              esc_as(txt, "\\t", uu, 9, buf, toks, et, M7.ueq(uu, 9, e9), {==})
+                              esc_as(txt, "\\t", uu, 9, buf, toks, et, Words.ueq(uu, 9, e9), {==})
                             case False{}:
                               match ct:
                                 case True{}:

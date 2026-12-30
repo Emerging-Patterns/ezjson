@@ -11,6 +11,7 @@ import ./NumberCharsAreWordChars.bend as M5
 import ./StringTokens.bend as M6
 import ./WellFormedCells.bend as M7
 import ./WordLexing.bend as M8
+import ../../src/facts/words.bend as Words
 
 # laws/EscapesDecode.bend: escapes
 
@@ -35,7 +36,7 @@ law esc_to:
 def esc_to(isu, uu, cc, bf, eu, h_e):
   match isu:
     case True{}:
-      ek = Equal.sym(U32, uu, 117, M7.ueq(uu, 117, eu))
+      ek = Equal.sym(U32, uu, 117, Words.ueq(uu, 117, eu))
       e2 = Equal.trans(Maybe<&2, Char>, D2.unesc(Chr{117}), D2.unesc(Chr{uu}), Some{cc},
         Equal.cong(U32, Maybe<&2, Char>, zz => D2.unesc(Chr{zz}), 117, uu, ek), h_e)
       Empty.absurd({Lex.escape.go(Chr{uu}, bf, [], True{}) == Lex.Lex{Lex.Str{}, cc <> bf, []} : Lex.Lex},
@@ -1076,7 +1077,7 @@ def hex_ne.at(bv, ch, cp, e, h, n):
     case True{}:
       Empty.absurd({D1.is_cp(ch, cp) == False{} : Bool}, M1.true_false(Equal.trans(Bool, True{}, hexu(Char.to_u32(ch)),
         False{}, Equal.sym(Bool, D2.hexd(ch), True{}, h), Equal.trans(Bool, hexu(Char.to_u32(ch)), hexu(cp),
-        False{}, Equal.cong(U32, Bool, zz => hexu(zz), Char.to_u32(ch), cp, M7.ueq(Char.to_u32(ch), cp, e)), n))))
+        False{}, Equal.cong(U32, Bool, zz => hexu(zz), Char.to_u32(ch), cp, Words.ueq(Char.to_u32(ch), cp, e)), n))))
 
 law hex_ne:
   for +ch: Char

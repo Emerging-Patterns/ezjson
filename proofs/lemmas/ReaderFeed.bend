@@ -12,6 +12,7 @@ import ./ReaderDeadStates.bend as M1
 import ./ReaderSteps.bend as M3
 import ./StringTokens.bend as M6
 import ./WellFormedCells.bend as M7
+import ../../src/facts/words.bend as Words
 
 # a character that is no bracket, comma or colon, the comparisons named
 law kind_other:
@@ -459,13 +460,13 @@ def in_str(quote, back, ctrl, cp, e34, e92, ect, buf, toks, gd, e):
     case True{} _v1 _v2:
       +top = M1.top_of(gd)
       +more = M1.more_of(gd)
-      %Equal.sym(U32, cp, 34, M7.ueq(cp, 34, e34)) :
+      %Equal.sym(U32, cp, 34, Words.ueq(cp, 34, e34)) :
         {Read.put.str(Lex.text(buf), top, more) == M1.view(Lex.feed(Chr{_}, Lex.Lex{Lex.Str{}, buf, toks})) : Read.Read}
       str_ends(Lex.text(buf), toks, gd, e)
     case False{} True{} _v2:
       +top = M1.top_of(gd)
       +more = M1.more_of(gd)
-      %Equal.sym(U32, cp, 92, M7.ueq(cp, 92, e92)) :
+      %Equal.sym(U32, cp, 92, Words.ueq(cp, 92, e92)) :
         {Read.Read{Lex.Esc{}, buf, top, more} == M1.view(Lex.feed(Chr{_}, Lex.Lex{Lex.Str{}, buf, toks})) : Read.Read}
       kept(Lex.Esc{}, buf, toks, gd, e)
     case False{} False{} True{}:
