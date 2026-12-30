@@ -12,8 +12,8 @@ Net per body on one core, medians of 5 alternating rounds:
 | one walk (ezjson #117) | 18 µs | 0.22 ms | 5.8 ms | 35 ms |
 | from octets (ezjson #118) | 20 µs | 0.20 ms | 2.1 ms | 22 ms |
 | ezhttp 0.38.0, its walks over the text | 97 µs | 0.66 ms | 6.2 ms | 67 ms |
-| ezschema `read`, before | 92 µs | 0.96 ms | not measured | 113 ms |
-| ezschema `read`, after (thalia #9) | 38 µs | 0.44 ms | not measured | 60 ms |
+| ezschema `read`, before | 92 µs | 0.96 ms | 11.3 ms | 113 ms |
+| ezschema `read`, after (thalia #9) | 38 µs | 0.44 ms | 5.9 ms | 60 ms |
 
 Every stage is linear in the size of the body.
 
