@@ -12,6 +12,7 @@ import ./lemmas/LexemeOrder.bend as M2
 import ./lemmas/NumberDigits.bend as M3
 import ./lemmas/OwnedParse.bend as M4
 import ./lemmas/WordLexing.bend as M5
+import ./lemmas/ReaderFeed.bend as Rd
 
 # laws/BareWordsAreLiteralsOrNumbers.bend: a bare word
 
@@ -73,7 +74,7 @@ law bare_toks:
 
 def bare_toks(txt, h_b, h_s):
   Equal.trans(List<&2, Lex.Tok>, M2.dens(Lex.tokens(txt)), M2.dens(Lex.finish(Lex.run(String.to_list(txt),
-    Lex.Lex{Lex.Idle{}, [], []}))), [Lex.TWord{txt}], M1.lexers_agree(txt, h_s),
+    Lex.Lex{Lex.Idle{}, [], []}))), [Lex.TWord{txt}], {==},
     Equal.cong(List<&2, Lex.Tok>, List<&2, Lex.Tok>, zz => M2.dens(zz), Lex.finish(Lex.run(String.to_list(txt),
       Lex.Lex{Lex.Idle{}, [], []})), [Lex.TWord{txt}], bare_lex(txt, h_b)))
 
@@ -91,10 +92,11 @@ def wok(ok, _txt):
       {==}
 
 def Laws.bare_word(txt, h_b, h_s):
-  Equal.trans(Bool, D1.is_some(Ezjson.parse(txt)), D1.is_some(D1.own_m(Parse.finish(Parse.run(Lex.tokens(txt),
+  %Rd.told(txt) : {D1.is_some(_) == D1.lit_or_num(txt) : Bool}
+  Equal.trans(Bool, D1.is_some(Parse.parse(txt)), D1.is_some(D1.own_m(Parse.finish(Parse.run(Lex.tokens(txt),
     Parse.P{False{}, None{}, Nil{}})))), D1.lit_or_num(txt), Equal.sym(Bool,
     D1.is_some(D1.own_m(Parse.finish(Parse.run(Lex.tokens(txt), Parse.P{False{}, None{}, Nil{}})))),
-    D1.is_some(Ezjson.parse(txt)),
+    D1.is_some(Parse.parse(txt)),
     M2.some_own(Parse.finish(Parse.run(Lex.tokens(txt), Parse.P{False{}, None{}, Nil{}})))),
     Equal.trans(Bool, D1.is_some(D1.own_m(Parse.finish(Parse.run(Lex.tokens(txt), Parse.P{False{}, None{},
       Nil{}})))), D1.is_some(Parse.finish(M4.ownp(Parse.run(Lex.tokens(txt), Parse.P{False{}, None{}, Nil{}})))),

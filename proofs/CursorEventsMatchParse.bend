@@ -28,6 +28,7 @@ import ./lemmas/StringTokens.bend as M14
 import ./lemmas/WellFormedCells.bend as M15
 import ./lemmas/WordArithmetic.bend as M16
 import ./lemmas/WordLexing.bend as M17
+import ./lemmas/ReaderFeed.bend as Rd
 
 # laws/CursorEventsMatchParse.bend: the cursor on a derivation's text
 
@@ -560,7 +561,7 @@ def pwrun_ty(ws: String, tail: String, cut: String, buf: List<&2, Char>, nn: U32
   ({Pull.word.run(ws ++ tail, Pull.WMore{buf, nn, num}) == Pull.word.run(tail, Pull.WMore{List.reverse.go(&2, Char,
     String.to_list(ws), buf), addn(ws, nn), M4.nfold(ws, num)}) : (String & Pull.Wst)}
     & ({M15.sdrop(cut, addn(ws, nn), U32.is_zero(addn(ws, nn))) == tail : String}
-      & {Lex.tokens.rev(cut, addn(ws, nn), U32.is_zero(addn(ws, nn)), []) == List.reverse.go(&2, Char,
+      & {Pull.copy.rev(cut, addn(ws, nn), U32.is_zero(addn(ws, nn)), []) == List.reverse.go(&2, Char,
         String.to_list(ws), buf) : List<&2, Char>}))
 
 # a word run over word characters, one character on, the rest given
@@ -574,20 +575,20 @@ law pwrun.cons:
   for +num: V.Num
   for hc: {Lex.classify(ch) == Lex.COther{} : Lex.Class}
   for +h_d: {M15.sdrop(cut, nn, U32.is_zero(nn)) == SCon{ch, tl ++ tail} : String}
-  for h_r: {Lex.tokens.rev(cut, nn, U32.is_zero(nn), []) == buf : List<&2, Char>}
+  for h_r: {Pull.copy.rev(cut, nn, U32.is_zero(nn), []) == buf : List<&2, Char>}
   for h_s: {D1.short(cut) == True{} : Bool}
   for ih: {M15.sdrop(cut, U32.add(nn, 1), U32.is_zero(U32.add(nn, 1))) == tl ++ tail : String}
-    -> {Lex.tokens.rev(cut, U32.add(nn, 1), U32.is_zero(U32.add(nn, 1)), []) == ch <> buf : List<&2, Char>}
+    -> {Pull.copy.rev(cut, U32.add(nn, 1), U32.is_zero(U32.add(nn, 1)), []) == ch <> buf : List<&2, Char>}
     -> pwrun_ty(tl, tail, cut, ch <> buf, U32.add(nn, 1), V.num.ok.step(num, Char.to_u32(ch)))
   pwrun_ty(SCon{ch, tl}, tail, cut, buf, nn, num)
 
 def pwrun.cons(ch, tl, tail, cut, buf, nn, num, hc, h_d, h_r, h_s, ih):
   +top = M2.pos_ne(cut, nn, 4294967295, U32.is_zero(nn), {==}, h_s, ch, tl ++ tail, h_d)
   +ed = M2.sdrop_grow(cut, nn, U32.is_zero(nn), {==}, top, ch, tl ++ tail, h_d)
-  +er = Equal.trans(List<&2, Char>, Lex.tokens.rev(cut, U32.add(nn, 1), U32.is_zero(U32.add(nn, 1)), []),
-    ch <> Lex.tokens.rev(cut, nn, U32.is_zero(nn), []), ch <> buf,
+  +er = Equal.trans(List<&2, Char>, Pull.copy.rev(cut, U32.add(nn, 1), U32.is_zero(U32.add(nn, 1)), []),
+    ch <> Pull.copy.rev(cut, nn, U32.is_zero(nn), []), ch <> buf,
     M2.rev_grow(cut, nn, U32.is_zero(nn), {==}, top, ch, tl ++ tail, h_d, []),
-    Equal.cong(List<&2, Char>, List<&2, Char>, xx => ch <> xx, Lex.tokens.rev(cut, nn, U32.is_zero(nn), []), buf, h_r))
+    Equal.cong(List<&2, Char>, List<&2, Char>, xx => ch <> xx, Pull.copy.rev(cut, nn, U32.is_zero(nn), []), buf, h_r))
 
   dd = Equal.sym(Pull.Wst, Pull.word.decide(ch, Char.to_u32(ch), buf, nn, num),
     Pull.WMore{ch <> buf, U32.add(nn, 1), V.num.ok.step(num, Char.to_u32(ch))}, M4.decide_oth(ch, buf, nn, num, hc))
@@ -595,7 +596,7 @@ def pwrun.cons(ch, tl, tail, cut, buf, nn, num, hc, h_d, h_r, h_s, ih):
     String.to_list(tl), ch <> buf), addn(tl, U32.add(nn, 1)), M4.nfold(tl, V.num.ok.step(num, Char.to_u32(ch)))})
     : (String & Pull.Wst)}
     & ({M15.sdrop(cut, addn(tl, U32.add(nn, 1)), U32.is_zero(addn(tl, U32.add(nn, 1)))) == tail : String}
-      & {Lex.tokens.rev(cut, addn(tl, U32.add(nn, 1)), U32.is_zero(addn(tl, U32.add(nn, 1))), [])
+      & {Pull.copy.rev(cut, addn(tl, U32.add(nn, 1)), U32.is_zero(addn(tl, U32.add(nn, 1))), [])
         == List.reverse.go(&2, Char, String.to_list(tl), ch <> buf) : List<&2, Char>}))
   ih(ed, er)
 
@@ -609,7 +610,7 @@ law pwrun:
   for +num: V.Num
   for h_o: M17.others(String.to_list(ws))
   for h_d: {M15.sdrop(cut, nn, U32.is_zero(nn)) == ws ++ tail : String}
-  for h_r: {Lex.tokens.rev(cut, nn, U32.is_zero(nn), []) == buf : List<&2, Char>}
+  for h_r: {Pull.copy.rev(cut, nn, U32.is_zero(nn), []) == buf : List<&2, Char>}
   for +h_s: {D1.short(cut) == True{} : Bool}
   pwrun_ty(ws, tail, cut, buf, nn, num)
 
@@ -1253,38 +1254,6 @@ def copy_raw(ch, h, tl, buf, stack, done):
   match ch:
     case Chr{+uu}:
       copy_go(Lex.classify(Chr{uu}), uu, {==}, raw34(uu, h), raw92(uu, h), rawlt(uu, h), tl, buf, stack, done)
-
-# the escape copier's reversed prefix is the span scanner's
-law crev0:
-  for +src: String
-  for nn: U32
-  for acc: List<&2, Char>
-  {Pull.copy.rev(src, nn, True{}, acc) == acc : List<&2, Char>}
-
-def crev0(src, _nn, _acc):
-  match src:
-    case SNil{}:
-      {==}
-    case SCon{_, _}:
-      {==}
-
-law crev:
-  for +src: String
-  for +nn: U32
-  for zz: Bool
-  for +acc: List<&2, Char>
-  {Pull.copy.rev(src, nn, zz, acc) == Lex.tokens.rev(src, nn, zz, acc) : List<&2, Char>}
-
-def crev(src, nn, zz, acc):
-  match src zz:
-    case ss True{}:
-      Equal.trans(List<&2, Char>, Pull.copy.rev(ss, nn, True{}, acc), acc, Lex.tokens.rev(ss, nn, True{}, acc),
-        crev0(ss, nn, acc), Equal.sym(List<&2, Char>, Lex.tokens.rev(ss, nn, True{}, acc), acc, M2.rev_zero(ss, nn,
-            acc)))
-    case SNil{} False{}:
-      {==}
-    case SCon{+hd, +tl} False{}:
-      crev(tl, U32.sub(nn, 1), U32.is_zero(U32.sub(nn, 1)), hd <> acc)
 
 # the escape copier's reversed prefix of no characters
 # a two-character escape, once the backslash is in: its character is copied
@@ -2117,7 +2086,7 @@ def back_span(
   +cut: String,
   +nn: U32,
   +bb: List<&2, Char>,
-  e_r: {Lex.tokens.rev(cut, nn, U32.is_zero(nn), []) == bb : List<&2, Char>},
+  e_r: {Pull.copy.rev(cut, nn, U32.is_zero(nn), []) == bb : List<&2, Char>},
   +tl: String,
   +stack: List<&2, Pull.Frame>,
   +done: Bool,
@@ -2125,10 +2094,7 @@ def back_span(
 ) -> {Pull.next.go(1n+ff, SCon{'\\', tl}, Pull.S{Pull.MSpan{cut, nn}, stack, Pull.GNext{}, done,
   False{}}) == Pull.next.go(1n+ff, tl, Pull.S{Pull.MEsc{bb}, stack, Pull.GNext{}, done, False{}})
   : Pull.Out}:
-  %Equal.trans(List<&2, Char>, Pull.copy.rev(cut, nn, U32.is_zero(nn), []), Lex.tokens.rev(cut, nn, U32.is_zero(nn),
-    []),
-    bb, crev(cut, nn, U32.is_zero(nn), []), e_r) :
-    {Pull.next.go(1n+ff, SCon{'\\', tl}, Pull.S{Pull.MSpan{cut, nn}, stack, Pull.GNext{}, done,
+  %e_r : {Pull.next.go(1n+ff, SCon{'\\', tl}, Pull.S{Pull.MSpan{cut, nn}, stack, Pull.GNext{}, done,
       False{}}) == Pull.next.go(1n+ff, tl, Pull.S{Pull.MEsc{_}, stack, Pull.GNext{}, done, False{}}) : Pull.Out}
   {==}
 
@@ -2194,7 +2160,7 @@ law pg_span:
   for +ff: Nat
   for +h_ok: {D2.piece.ok(pc) == True{} : Bool}
   for +e_d: {M15.sdrop(cut, nn, U32.is_zero(nn)) == D2.piece.text(pc) ++ rest : String}
-  for +e_r: {Lex.tokens.rev(cut, nn, U32.is_zero(nn), []) == bb : List<&2, Char>}
+  for +e_r: {Pull.copy.rev(cut, nn, U32.is_zero(nn), []) == bb : List<&2, Char>}
   for +e_s: {D1.short(cut) == True{} : Bool}
   for h_w: waits(pc, bb, rest, stack, done, ff)
   pg_ty(Pull.MSpan{cut, nn}, pc, bb, rest, stack, done, ff)
@@ -2206,10 +2172,10 @@ def pg_span(cut, nn, pc, bb, rest, stack, done, ff, h_ok, e_d, e_r, e_s, h_w):
       (Equal.cong(Pull.Skind, Pull.Out, zz => Pull.next.go(1n+ff, rest, Pull.span.advance(zz, cut, nn, stack,
         Pull.GNext{}, done)), Pull.span.kind.of(ch), Pull.KGo{}, kind_raw(ch, h_ok)),
         (M2.sdrop_grow(cut, nn, U32.is_zero(nn), {==}, top, ch, rest, e_d),
-          (Equal.trans(List<&2, Char>, Lex.tokens.rev(cut, U32.add(nn, 1), U32.is_zero(U32.add(nn, 1)), []),
-            ch <> Lex.tokens.rev(cut, nn, U32.is_zero(nn), []), ch <> bb,
+          (Equal.trans(List<&2, Char>, Pull.copy.rev(cut, U32.add(nn, 1), U32.is_zero(U32.add(nn, 1)), []),
+            ch <> Pull.copy.rev(cut, nn, U32.is_zero(nn), []), ch <> bb,
             M2.rev_grow(cut, nn, U32.is_zero(nn), {==}, top, ch, rest, e_d, []),
-            Equal.cong(List<&2, Char>, List<&2, Char>, xx => ch <> xx, Lex.tokens.rev(cut, nn, U32.is_zero(nn), []), bb,
+            Equal.cong(List<&2, Char>, List<&2, Char>, xx => ch <> xx, Pull.copy.rev(cut, nn, U32.is_zero(nn), []), bb,
               e_r)), e_s)))
     case D2.PEsc{+ch}:
       pg_escaped(Pull.MSpan{cut, nn}, D2.PEsc{ch}, bb, rest, stack, done, ff, h_ok, {==}, h_w, {==}, back_span(cut, nn,
@@ -2621,11 +2587,11 @@ def str_fin_v(mm, bb, tail, stack, h_v, xx, e0, hh):
       (_e_d, (e_r, _e_s)) = hh
       et = Equal.trans(String, D1.take(cut, U32.to_nat(nn)), V.span.str(cut, nn, U32.is_zero(nn)), Lex.text(bb),
         Equal.sym(String, V.span.str(cut, nn, U32.is_zero(nn)), D1.take(cut, U32.to_nat(nn)), M16.span_take(cut, nn)),
-        Equal.trans(String, V.span.str(cut, nn, U32.is_zero(nn)), Lex.text(Lex.tokens.rev(cut, nn, U32.is_zero(nn),
+        Equal.trans(String, V.span.str(cut, nn, U32.is_zero(nn)), Lex.text(Pull.copy.rev(cut, nn, U32.is_zero(nn),
           [])),
-          Lex.text(bb), Equal.sym(String, Lex.text(Lex.tokens.rev(cut, nn, U32.is_zero(nn), [])),
+          Lex.text(bb), Equal.sym(String, Lex.text(Pull.copy.rev(cut, nn, U32.is_zero(nn), [])),
           V.span.str(cut, nn, U32.is_zero(nn)), M2.text_span(cut, nn, U32.is_zero(nn))),
-          Equal.cong(List<&2, Char>, String, zz => Lex.text(zz), Lex.tokens.rev(cut, nn, U32.is_zero(nn), []), bb,
+          Equal.cong(List<&2, Char>, String, zz => Lex.text(zz), Pull.copy.rev(cut, nn, U32.is_zero(nn), []), bb,
             e_r)))
       %et : strm(Pull.Cur{SCon{'"', xx}, stack, False{}, False{}}, [D1.VStr{_}], M4.aft(tail, stack))
       strm_ev(SCon{'"', xx}, stack, Pull.EStrS{cut, nn}, D1.VStr{D1.take(cut, U32.to_nat(nn))}, M4.aft(tail, stack),
@@ -2720,11 +2686,11 @@ def str_fin_k(mm, bb, tail, fr, frames, xx, e0, hh):
       (_e_d, (e_r, _e_s)) = hh
       et = Equal.trans(String, D1.take(cut, U32.to_nat(nn)), V.span.str(cut, nn, U32.is_zero(nn)), Lex.text(bb),
         Equal.sym(String, V.span.str(cut, nn, U32.is_zero(nn)), D1.take(cut, U32.to_nat(nn)), M16.span_take(cut, nn)),
-        Equal.trans(String, V.span.str(cut, nn, U32.is_zero(nn)), Lex.text(Lex.tokens.rev(cut, nn, U32.is_zero(nn),
+        Equal.trans(String, V.span.str(cut, nn, U32.is_zero(nn)), Lex.text(Pull.copy.rev(cut, nn, U32.is_zero(nn),
           [])),
-          Lex.text(bb), Equal.sym(String, Lex.text(Lex.tokens.rev(cut, nn, U32.is_zero(nn), [])),
+          Lex.text(bb), Equal.sym(String, Lex.text(Pull.copy.rev(cut, nn, U32.is_zero(nn), [])),
           V.span.str(cut, nn, U32.is_zero(nn)), M2.text_span(cut, nn, U32.is_zero(nn))),
-          Equal.cong(List<&2, Char>, String, zz => Lex.text(zz), Lex.tokens.rev(cut, nn, U32.is_zero(nn), []), bb,
+          Equal.cong(List<&2, Char>, String, zz => Lex.text(zz), Pull.copy.rev(cut, nn, U32.is_zero(nn), []), bb,
             e_r)))
       %et : strm(Pull.Cur{SCon{'"', xx}, Pull.FObj{Pull.SKey{}, fr} <> frames, False{}, False{}}, [D1.VKey{_}],
         Pull.Cur{tail, Pull.FObj{Pull.SCol{}, False{}} <> frames, False{}, False{}})
@@ -3598,18 +3564,18 @@ law fin_some:
   for e: M6.lx_e(tt, "", lx)
   for hc: {M6.cm(lx, "") == True{} : Bool}
   for hp: {M6.prel(stack, True{}, M6.pst(lx)) == True{} : Bool}
-  {D1.is_some(Ezjson.parse(tt)) == True{} : Bool}
+  {D1.is_some(Parse.parse(tt)) == True{} : Bool}
 
 def fin_some(tt, lx, stack, h_s, e, hc, hp):
   +run = Lex.run(String.to_list(tt), M6.lx0())
   +ed2 = Equal.trans(List<&2, Lex.Tok>, M6.dens(Lex.tokens(tt)), M6.dens(Lex.finish(run)),
-    M6.dens(List.reverse(&2, Lex.Tok, M6.eff(lx))), M2.lexers_agree(tt, h_s),
+    M6.dens(List.reverse(&2, Lex.Tok, M6.eff(lx))), {==},
     Equal.trans(List<&2, Lex.Tok>, M6.dens(Lex.finish(run)), M6.dens(Lex.finish(lx)),
       M6.dens(List.reverse(&2, Lex.Tok, M6.eff(lx))),
       Equal.cong(Lex.Lex, List<&2, Lex.Tok>, xx => M6.dens(Lex.finish(xx)), run, lx, e),
       Equal.cong(List<&2, Lex.Tok>, List<&2, Lex.Tok>, xx => M6.dens(xx), Lex.finish(lx),
         List.reverse(&2, Lex.Tok, M6.eff(lx)), fin_eff(lx, hc))))
-  +eo = Equal.trans(Maybe<&2, V.Json>, D1.own_m(Ezjson.parse(tt)),
+  +eo = Equal.trans(Maybe<&2, V.Json>, D1.own_m(Parse.parse(tt)),
     Parse.finish(M11.ownp(Parse.run(Lex.tokens(tt), M6.pp0()))), Parse.finish(M6.pst(lx)),
     M11.fin_own(Parse.run(Lex.tokens(tt), M6.pp0())),
     Equal.trans(Maybe<&2, V.Json>, Parse.finish(M11.ownp(Parse.run(Lex.tokens(tt), M6.pp0()))),
@@ -3618,11 +3584,11 @@ def fin_some(tt, lx, stack, h_s, e, hc, hp):
         Parse.run(M6.dens(Lex.tokens(tt)), M6.pp0()), M11.run_own(Lex.tokens(tt), M6.pp0())),
       Equal.cong(List<&2, Lex.Tok>, Maybe<&2, V.Json>, xx => Parse.finish(Parse.run(xx, M6.pp0())),
         M6.dens(Lex.tokens(tt)), M6.dens(List.reverse(&2, Lex.Tok, M6.eff(lx))), ed2)))
-  Equal.trans(Bool, D1.is_some(Ezjson.parse(tt)), D1.is_some(D1.own_m(Ezjson.parse(tt))), True{},
-    Equal.sym(Bool, D1.is_some(D1.own_m(Ezjson.parse(tt))), D1.is_some(Ezjson.parse(tt)),
-      M6.some_own(Ezjson.parse(tt))),
-    Equal.trans(Bool, D1.is_some(D1.own_m(Ezjson.parse(tt))), D1.is_some(Parse.finish(M6.pst(lx))), True{},
-      Equal.cong(Maybe<&2, V.Json>, Bool, xx => D1.is_some(xx), D1.own_m(Ezjson.parse(tt)),
+  Equal.trans(Bool, D1.is_some(Parse.parse(tt)), D1.is_some(D1.own_m(Parse.parse(tt))), True{},
+    Equal.sym(Bool, D1.is_some(D1.own_m(Parse.parse(tt))), D1.is_some(Parse.parse(tt)),
+      M6.some_own(Parse.parse(tt))),
+    Equal.trans(Bool, D1.is_some(D1.own_m(Parse.parse(tt))), D1.is_some(Parse.finish(M6.pst(lx))), True{},
+      Equal.cong(Maybe<&2, V.Json>, Bool, xx => D1.is_some(xx), D1.own_m(Parse.parse(tt)),
         Parse.finish(M6.pst(lx)), eo), prel_fin(stack, M6.pst(lx), hp)))
 
 # where the cursor lets a value go, a parser in step lets one go
@@ -3782,10 +3748,10 @@ law ps_put:
   for +stack: List<&2, Pull.Frame>
   for +qs: List<&2, Parse.Frame>
   for +root: Maybe<&2, V.Json>
-  for +key: Parse.Key
+  for +key: String
   for +hp: {M6.prel(stack, False{}, Parse.P{False{}, root, qs}) == True{} : Bool}
   for hv: {Pull.expect.val.go(stack) == True{} : Bool}
-  {Parse.put.str(qs, root, key, False{}) == Parse.put(qs, root, Parse.put.text(key), False{}) : Parse.P}
+  {Parse.put.str(qs, root, key, False{}) == Parse.put(qs, root, V.JStr{key}, False{}) : Parse.P}
 
 def ps_put(stack, qs, root, key, hp, hv):
   match stack:
@@ -3796,15 +3762,15 @@ def ps_put(stack, qs, root, key, hp, hv):
             case None{}:
               {==}
             case Some{+rv}:
-              M6.no({Parse.put.str([], Some{rv}, key, False{}) == Parse.put([], Some{rv}, Parse.put.text(key),
+              M6.no({Parse.put.str([], Some{rv}, key, False{}) == Parse.put([], Some{rv}, V.JStr{key},
                 False{}) : Parse.P}, M6.and_left(M6.rrel(False{}, Some{rv}, []), M6.frels([], []), hp))
         case +q <> +qt:
-          M6.no({Parse.put.str(q <> qt, root, key, False{}) == Parse.put(q <> qt, root, Parse.put.text(key),
+          M6.no({Parse.put.str(q <> qt, root, key, False{}) == Parse.put(q <> qt, root, V.JStr{key},
             False{}) : Parse.P}, M6.and_right(M6.rrel(False{}, root, []), M6.frels([], q <> qt), hp))
     case Pull.FArr{Pull.SVal{}, +fr} <> +st:
       match qs:
         case Nil{}:
-          M6.no({Parse.put.str([], root, key, False{}) == Parse.put([], root, Parse.put.text(key), False{}) : Parse.P},
+          M6.no({Parse.put.str([], root, key, False{}) == Parse.put([], root, V.JStr{key}, False{}) : Parse.P},
             M6.and_right(M6.rrel(False{}, root, Pull.FArr{Pull.SVal{}, fr} <> st), M6.frels(Pull.FArr{Pull.SVal{},
                 fr} <> st,
             []), hp))
@@ -3814,20 +3780,20 @@ def ps_put(stack, qs, root, key, hp, hv):
               {==}
             case Some{+rv}:
               M6.no({Parse.put.str(Parse.FArr{items, Parse.SValue{}} <> qt, Some{rv}, key,
-                False{}) == Parse.put(Parse.FArr{items, Parse.SValue{}} <> qt, Some{rv}, Parse.put.text(key),
+                False{}) == Parse.put(Parse.FArr{items, Parse.SValue{}} <> qt, Some{rv}, V.JStr{key},
                 False{}) : Parse.P}, M6.and_left(M6.rrel(False{}, Some{rv}, Pull.FArr{Pull.SVal{}, fr} <> st),
                 M6.frels(Pull.FArr{Pull.SVal{}, fr} <> st, Parse.FArr{items, Parse.SValue{}} <> qt), hp))
         case Parse.FArr{+items, Parse.SComma{}} <> +qt:
           M6.no({Parse.put.str(Parse.FArr{items, Parse.SComma{}} <> qt, root, key,
               False{}) == Parse.put(Parse.FArr{items,
-            Parse.SComma{}} <> qt, root, Parse.put.text(key), False{}) : Parse.P},
+            Parse.SComma{}} <> qt, root, V.JStr{key}, False{}) : Parse.P},
                 M6.and_left(M6.frel(Pull.FArr{Pull.SVal{},
             fr}, Parse.FArr{items, Parse.SComma{}}), M6.frels(st, qt), M6.and_right(M6.rrel(False{}, root,
             Pull.FArr{Pull.SVal{}, fr} <> st), Bool.and(M6.frel(Pull.FArr{Pull.SVal{}, fr}, Parse.FArr{items,
             Parse.SComma{}}), M6.frels(st, qt)), hp)))
         case Parse.FArr{+items, Parse.SKey{}} <> +qt:
           M6.no({Parse.put.str(Parse.FArr{items, Parse.SKey{}} <> qt, root, key, False{}) == Parse.put(Parse.FArr{items,
-            Parse.SKey{}} <> qt, root, Parse.put.text(key), False{}) : Parse.P},
+            Parse.SKey{}} <> qt, root, V.JStr{key}, False{}) : Parse.P},
                 M6.and_left(M6.frel(Pull.FArr{Pull.SVal{},
             fr}, Parse.FArr{items, Parse.SKey{}}), M6.frels(st, qt), M6.and_right(M6.rrel(False{}, root,
                 Pull.FArr{Pull.SVal{},
@@ -3837,55 +3803,55 @@ def ps_put(stack, qs, root, key, hp, hv):
         case Parse.FArr{+items, Parse.SColon{}} <> +qt:
           M6.no({Parse.put.str(Parse.FArr{items, Parse.SColon{}} <> qt, root, key,
               False{}) == Parse.put(Parse.FArr{items,
-            Parse.SColon{}} <> qt, root, Parse.put.text(key), False{}) : Parse.P},
+            Parse.SColon{}} <> qt, root, V.JStr{key}, False{}) : Parse.P},
                 M6.and_left(M6.frel(Pull.FArr{Pull.SVal{},
             fr}, Parse.FArr{items, Parse.SColon{}}), M6.frels(st, qt), M6.and_right(M6.rrel(False{}, root,
             Pull.FArr{Pull.SVal{}, fr} <> st), Bool.and(M6.frel(Pull.FArr{Pull.SVal{}, fr}, Parse.FArr{items,
             Parse.SColon{}}), M6.frels(st, qt)), hp)))
         case Parse.FObj{+items, +kk, Parse.SValue{}} <> +qt:
           M6.no({Parse.put.str(Parse.FObj{items, kk, Parse.SValue{}} <> qt, root, key,
-            False{}) == Parse.put(Parse.FObj{items, kk, Parse.SValue{}} <> qt, root, Parse.put.text(key),
+            False{}) == Parse.put(Parse.FObj{items, kk, Parse.SValue{}} <> qt, root, V.JStr{key},
             False{}) : Parse.P}, M6.and_left(M6.frel(Pull.FArr{Pull.SVal{}, fr}, Parse.FObj{items, kk, Parse.SValue{}}),
             M6.frels(st, qt), M6.and_right(M6.rrel(False{}, root, Pull.FArr{Pull.SVal{}, fr} <> st),
             Bool.and(M6.frel(Pull.FArr{Pull.SVal{}, fr}, Parse.FObj{items, kk, Parse.SValue{}}), M6.frels(st, qt)),
                 hp)))
         case Parse.FObj{+items, +kk, Parse.SComma{}} <> +qt:
           M6.no({Parse.put.str(Parse.FObj{items, kk, Parse.SComma{}} <> qt, root, key,
-            False{}) == Parse.put(Parse.FObj{items, kk, Parse.SComma{}} <> qt, root, Parse.put.text(key),
+            False{}) == Parse.put(Parse.FObj{items, kk, Parse.SComma{}} <> qt, root, V.JStr{key},
             False{}) : Parse.P}, M6.and_left(M6.frel(Pull.FArr{Pull.SVal{}, fr}, Parse.FObj{items, kk, Parse.SComma{}}),
             M6.frels(st, qt), M6.and_right(M6.rrel(False{}, root, Pull.FArr{Pull.SVal{}, fr} <> st),
             Bool.and(M6.frel(Pull.FArr{Pull.SVal{}, fr}, Parse.FObj{items, kk, Parse.SComma{}}), M6.frels(st, qt)),
                 hp)))
         case Parse.FObj{+items, +kk, Parse.SKey{}} <> +qt:
           M6.no({Parse.put.str(Parse.FObj{items, kk, Parse.SKey{}} <> qt, root, key,
-            False{}) == Parse.put(Parse.FObj{items, kk, Parse.SKey{}} <> qt, root, Parse.put.text(key),
+            False{}) == Parse.put(Parse.FObj{items, kk, Parse.SKey{}} <> qt, root, V.JStr{key},
             False{}) : Parse.P}, M6.and_left(M6.frel(Pull.FArr{Pull.SVal{}, fr}, Parse.FObj{items, kk, Parse.SKey{}}),
             M6.frels(st, qt), M6.and_right(M6.rrel(False{}, root, Pull.FArr{Pull.SVal{}, fr} <> st),
             Bool.and(M6.frel(Pull.FArr{Pull.SVal{}, fr}, Parse.FObj{items, kk, Parse.SKey{}}), M6.frels(st, qt)), hp)))
         case Parse.FObj{+items, +kk, Parse.SColon{}} <> +qt:
           M6.no({Parse.put.str(Parse.FObj{items, kk, Parse.SColon{}} <> qt, root, key,
-            False{}) == Parse.put(Parse.FObj{items, kk, Parse.SColon{}} <> qt, root, Parse.put.text(key),
+            False{}) == Parse.put(Parse.FObj{items, kk, Parse.SColon{}} <> qt, root, V.JStr{key},
             False{}) : Parse.P}, M6.and_left(M6.frel(Pull.FArr{Pull.SVal{}, fr}, Parse.FObj{items, kk, Parse.SColon{}}),
             M6.frels(st, qt), M6.and_right(M6.rrel(False{}, root, Pull.FArr{Pull.SVal{}, fr} <> st),
             Bool.and(M6.frel(Pull.FArr{Pull.SVal{}, fr}, Parse.FObj{items, kk, Parse.SColon{}}), M6.frels(st, qt)),
                 hp)))
     case Pull.FArr{Pull.SCom{}, +fr} <> +st:
-      M6.no({Parse.put.str(qs, root, key, False{}) == Parse.put(qs, root, Parse.put.text(key), False{}) : Parse.P}, hv)
+      M6.no({Parse.put.str(qs, root, key, False{}) == Parse.put(qs, root, V.JStr{key}, False{}) : Parse.P}, hv)
     case Pull.FArr{Pull.SKey{}, +fr} <> +st:
-      M6.no({Parse.put.str(qs, root, key, False{}) == Parse.put(qs, root, Parse.put.text(key), False{}) : Parse.P}, hv)
+      M6.no({Parse.put.str(qs, root, key, False{}) == Parse.put(qs, root, V.JStr{key}, False{}) : Parse.P}, hv)
     case Pull.FArr{Pull.SCol{}, +fr} <> +st:
-      M6.no({Parse.put.str(qs, root, key, False{}) == Parse.put(qs, root, Parse.put.text(key), False{}) : Parse.P}, hv)
+      M6.no({Parse.put.str(qs, root, key, False{}) == Parse.put(qs, root, V.JStr{key}, False{}) : Parse.P}, hv)
     case Pull.FObj{Pull.SVal{}, +fr} <> +st:
       match qs:
         case Nil{}:
-          M6.no({Parse.put.str([], root, key, False{}) == Parse.put([], root, Parse.put.text(key), False{}) : Parse.P},
+          M6.no({Parse.put.str([], root, key, False{}) == Parse.put([], root, V.JStr{key}, False{}) : Parse.P},
             M6.and_right(M6.rrel(False{}, root, Pull.FObj{Pull.SVal{}, fr} <> st), M6.frels(Pull.FObj{Pull.SVal{},
                 fr} <> st,
             []), hp))
         case Parse.FArr{+items, Parse.SValue{}} <> +qt:
           M6.no({Parse.put.str(Parse.FArr{items, Parse.SValue{}} <> qt, root, key,
               False{}) == Parse.put(Parse.FArr{items,
-            Parse.SValue{}} <> qt, root, Parse.put.text(key), False{}) : Parse.P},
+            Parse.SValue{}} <> qt, root, V.JStr{key}, False{}) : Parse.P},
                 M6.and_left(M6.frel(Pull.FObj{Pull.SVal{},
             fr}, Parse.FArr{items, Parse.SValue{}}), M6.frels(st, qt), M6.and_right(M6.rrel(False{}, root,
             Pull.FObj{Pull.SVal{}, fr} <> st), Bool.and(M6.frel(Pull.FObj{Pull.SVal{}, fr}, Parse.FArr{items,
@@ -3893,14 +3859,14 @@ def ps_put(stack, qs, root, key, hp, hv):
         case Parse.FArr{+items, Parse.SComma{}} <> +qt:
           M6.no({Parse.put.str(Parse.FArr{items, Parse.SComma{}} <> qt, root, key,
               False{}) == Parse.put(Parse.FArr{items,
-            Parse.SComma{}} <> qt, root, Parse.put.text(key), False{}) : Parse.P},
+            Parse.SComma{}} <> qt, root, V.JStr{key}, False{}) : Parse.P},
                 M6.and_left(M6.frel(Pull.FObj{Pull.SVal{},
             fr}, Parse.FArr{items, Parse.SComma{}}), M6.frels(st, qt), M6.and_right(M6.rrel(False{}, root,
             Pull.FObj{Pull.SVal{}, fr} <> st), Bool.and(M6.frel(Pull.FObj{Pull.SVal{}, fr}, Parse.FArr{items,
             Parse.SComma{}}), M6.frels(st, qt)), hp)))
         case Parse.FArr{+items, Parse.SKey{}} <> +qt:
           M6.no({Parse.put.str(Parse.FArr{items, Parse.SKey{}} <> qt, root, key, False{}) == Parse.put(Parse.FArr{items,
-            Parse.SKey{}} <> qt, root, Parse.put.text(key), False{}) : Parse.P},
+            Parse.SKey{}} <> qt, root, V.JStr{key}, False{}) : Parse.P},
                 M6.and_left(M6.frel(Pull.FObj{Pull.SVal{},
             fr}, Parse.FArr{items, Parse.SKey{}}), M6.frels(st, qt), M6.and_right(M6.rrel(False{}, root,
                 Pull.FObj{Pull.SVal{},
@@ -3910,7 +3876,7 @@ def ps_put(stack, qs, root, key, hp, hv):
         case Parse.FArr{+items, Parse.SColon{}} <> +qt:
           M6.no({Parse.put.str(Parse.FArr{items, Parse.SColon{}} <> qt, root, key,
               False{}) == Parse.put(Parse.FArr{items,
-            Parse.SColon{}} <> qt, root, Parse.put.text(key), False{}) : Parse.P},
+            Parse.SColon{}} <> qt, root, V.JStr{key}, False{}) : Parse.P},
                 M6.and_left(M6.frel(Pull.FObj{Pull.SVal{},
             fr}, Parse.FArr{items, Parse.SColon{}}), M6.frels(st, qt), M6.and_right(M6.rrel(False{}, root,
             Pull.FObj{Pull.SVal{}, fr} <> st), Bool.and(M6.frel(Pull.FObj{Pull.SVal{}, fr}, Parse.FArr{items,
@@ -3921,35 +3887,35 @@ def ps_put(stack, qs, root, key, hp, hv):
               {==}
             case Some{+rv}:
               M6.no({Parse.put.str(Parse.FObj{items, kk, Parse.SValue{}} <> qt, Some{rv}, key,
-                False{}) == Parse.put(Parse.FObj{items, kk, Parse.SValue{}} <> qt, Some{rv}, Parse.put.text(key),
+                False{}) == Parse.put(Parse.FObj{items, kk, Parse.SValue{}} <> qt, Some{rv}, V.JStr{key},
                 False{}) : Parse.P}, M6.and_left(M6.rrel(False{}, Some{rv}, Pull.FObj{Pull.SVal{}, fr} <> st),
                 M6.frels(Pull.FObj{Pull.SVal{}, fr} <> st, Parse.FObj{items, kk, Parse.SValue{}} <> qt), hp))
         case Parse.FObj{+items, +kk, Parse.SComma{}} <> +qt:
           M6.no({Parse.put.str(Parse.FObj{items, kk, Parse.SComma{}} <> qt, root, key,
-            False{}) == Parse.put(Parse.FObj{items, kk, Parse.SComma{}} <> qt, root, Parse.put.text(key),
+            False{}) == Parse.put(Parse.FObj{items, kk, Parse.SComma{}} <> qt, root, V.JStr{key},
             False{}) : Parse.P}, M6.and_left(M6.frel(Pull.FObj{Pull.SVal{}, fr}, Parse.FObj{items, kk, Parse.SComma{}}),
             M6.frels(st, qt), M6.and_right(M6.rrel(False{}, root, Pull.FObj{Pull.SVal{}, fr} <> st),
             Bool.and(M6.frel(Pull.FObj{Pull.SVal{}, fr}, Parse.FObj{items, kk, Parse.SComma{}}), M6.frels(st, qt)),
                 hp)))
         case Parse.FObj{+items, +kk, Parse.SKey{}} <> +qt:
           M6.no({Parse.put.str(Parse.FObj{items, kk, Parse.SKey{}} <> qt, root, key,
-            False{}) == Parse.put(Parse.FObj{items, kk, Parse.SKey{}} <> qt, root, Parse.put.text(key),
+            False{}) == Parse.put(Parse.FObj{items, kk, Parse.SKey{}} <> qt, root, V.JStr{key},
             False{}) : Parse.P}, M6.and_left(M6.frel(Pull.FObj{Pull.SVal{}, fr}, Parse.FObj{items, kk, Parse.SKey{}}),
             M6.frels(st, qt), M6.and_right(M6.rrel(False{}, root, Pull.FObj{Pull.SVal{}, fr} <> st),
             Bool.and(M6.frel(Pull.FObj{Pull.SVal{}, fr}, Parse.FObj{items, kk, Parse.SKey{}}), M6.frels(st, qt)), hp)))
         case Parse.FObj{+items, +kk, Parse.SColon{}} <> +qt:
           M6.no({Parse.put.str(Parse.FObj{items, kk, Parse.SColon{}} <> qt, root, key,
-            False{}) == Parse.put(Parse.FObj{items, kk, Parse.SColon{}} <> qt, root, Parse.put.text(key),
+            False{}) == Parse.put(Parse.FObj{items, kk, Parse.SColon{}} <> qt, root, V.JStr{key},
             False{}) : Parse.P}, M6.and_left(M6.frel(Pull.FObj{Pull.SVal{}, fr}, Parse.FObj{items, kk, Parse.SColon{}}),
             M6.frels(st, qt), M6.and_right(M6.rrel(False{}, root, Pull.FObj{Pull.SVal{}, fr} <> st),
             Bool.and(M6.frel(Pull.FObj{Pull.SVal{}, fr}, Parse.FObj{items, kk, Parse.SColon{}}), M6.frels(st, qt)),
                 hp)))
     case Pull.FObj{Pull.SCom{}, +fr} <> +st:
-      M6.no({Parse.put.str(qs, root, key, False{}) == Parse.put(qs, root, Parse.put.text(key), False{}) : Parse.P}, hv)
+      M6.no({Parse.put.str(qs, root, key, False{}) == Parse.put(qs, root, V.JStr{key}, False{}) : Parse.P}, hv)
     case Pull.FObj{Pull.SKey{}, +fr} <> +st:
-      M6.no({Parse.put.str(qs, root, key, False{}) == Parse.put(qs, root, Parse.put.text(key), False{}) : Parse.P}, hv)
+      M6.no({Parse.put.str(qs, root, key, False{}) == Parse.put(qs, root, V.JStr{key}, False{}) : Parse.P}, hv)
     case Pull.FObj{Pull.SCol{}, +fr} <> +st:
-      M6.no({Parse.put.str(qs, root, key, False{}) == Parse.put(qs, root, Parse.put.text(key), False{}) : Parse.P}, hv)
+      M6.no({Parse.put.str(qs, root, key, False{}) == Parse.put(qs, root, V.JStr{key}, False{}) : Parse.P}, hv)
 
 # a container closed: where a value may go, the cursor is past it as after a value
 law cl_inv_a:
@@ -5043,10 +5009,10 @@ def p_comma(tt, tl, lx, stack, qs, root, h_s, e, hc, hp, eq):
             case None{}:
               (h_s, (lx, (e, (hc, Equal.trans(Bool, M6.prel(Pull.FObj{Pull.SKey{}, False{}} <> st, False{}, M6.pst(lx)),
                 M6.prel(Pull.FObj{Pull.SKey{}, False{}} <> st, False{},
-                Parse.P{False{}, None{}, Parse.FObj{items, Parse.KOwn{""}, Parse.SKey{}} <> qt}), True{},
+                Parse.P{False{}, None{}, Parse.FObj{items, "", Parse.SKey{}} <> qt}), True{},
                   Equal.cong(Parse.P, Bool, xx => M6.prel(Pull.FObj{Pull.SKey{}, False{}} <> st, False{}, xx),
                       M6.pst(lx),
-                Parse.P{False{}, None{}, Parse.FObj{items, Parse.KOwn{""}, Parse.SKey{}} <> qt}, eq), hp)))))
+                Parse.P{False{}, None{}, Parse.FObj{items, "", Parse.SKey{}} <> qt}, eq), hp)))))
             case Some{+rv}:
               M6.no(M4.sinv(tt, tl, Pull.punct.comma(Pull.FObj{Pull.SCom{}, ff} <> st, Pull.GNext{})),
                   M6.and_left(M6.rrel(False{},
@@ -5106,10 +5072,6 @@ def punct_inv(tok, tt, tl, lx, stack, qs, root, h_s, e, hc, hp, eq):
     case Lex.TStr{_}:
       Unit{}
     case Lex.TWord{_}:
-      Unit{}
-    case Lex.TStrS{_, _}:
-      Unit{}
-    case Lex.TWordS{_, _}:
       Unit{}
     case Lex.TBad{}:
       Unit{}
@@ -5445,7 +5407,7 @@ law land_here:
   for +e: M6.lx_e(tt, tl, lx)
   for +hc: {M6.cm(lx, tl) == True{} : Bool}
   for +hp: {M6.prel(stack, False{}, Parse.P{False{}, root, qs}) == True{} : Bool}
-  for +eq: {M6.pst(lx) == Parse.put.str(qs, root, Parse.KOwn{ss}, False{}) : Parse.P}
+  for +eq: {M6.pst(lx) == Parse.put.str(qs, root, ss, False{}) : Parse.P}
   M4.sinv(tt, tl, Pull.str.place.here(pc, stack, Pull.GNext{}))
 
 def land_here(tt, tl, lx, ss, stack, pc, qs, root, h_s, e, hc, hp, eq):
@@ -5454,24 +5416,24 @@ def land_here(tt, tl, lx, ss, stack, pc, qs, root, h_s, e, hc, hp, eq):
       match pc:
         case Pull.PSpan{+c1, +n1}:
           M4.land_c(tt, tl, lx, [], qs, root, V.JStr{ss}, h_s, e, hc, hp, {==}, Equal.trans(Parse.P, M6.pst(lx),
-            Parse.put.str(qs, root, Parse.KOwn{ss}, False{}), Parse.put(qs, root, V.JStr{ss}, False{}), eq,
-            ps_put([], qs, root, Parse.KOwn{ss}, hp, {==})))
+            Parse.put.str(qs, root, ss, False{}), Parse.put(qs, root, V.JStr{ss}, False{}), eq,
+            ps_put([], qs, root, ss, hp, {==})))
         case Pull.POwn{+b1}:
           M4.land_c(tt, tl, lx, [], qs, root, V.JStr{ss}, h_s, e, hc, hp, {==}, Equal.trans(Parse.P, M6.pst(lx),
-            Parse.put.str(qs, root, Parse.KOwn{ss}, False{}), Parse.put(qs, root, V.JStr{ss}, False{}), eq,
-            ps_put([], qs, root, Parse.KOwn{ss}, hp, {==})))
+            Parse.put.str(qs, root, ss, False{}), Parse.put(qs, root, V.JStr{ss}, False{}), eq,
+            ps_put([], qs, root, ss, hp, {==})))
     case Pull.FArr{Pull.SVal{}, +ff} <> +st:
       match pc:
         case Pull.PSpan{+c1, +n1}:
           M4.land_c(tt, tl, lx, Pull.FArr{Pull.SVal{}, ff} <> st, qs, root, V.JStr{ss}, h_s, e, hc, hp, {==},
             Equal.trans(Parse.P, M6.pst(lx),
-            Parse.put.str(qs, root, Parse.KOwn{ss}, False{}), Parse.put(qs, root, V.JStr{ss}, False{}), eq,
-            ps_put(Pull.FArr{Pull.SVal{}, ff} <> st, qs, root, Parse.KOwn{ss}, hp, {==})))
+            Parse.put.str(qs, root, ss, False{}), Parse.put(qs, root, V.JStr{ss}, False{}), eq,
+            ps_put(Pull.FArr{Pull.SVal{}, ff} <> st, qs, root, ss, hp, {==})))
         case Pull.POwn{+b1}:
           M4.land_c(tt, tl, lx, Pull.FArr{Pull.SVal{}, ff} <> st, qs, root, V.JStr{ss}, h_s, e, hc, hp, {==},
             Equal.trans(Parse.P, M6.pst(lx),
-            Parse.put.str(qs, root, Parse.KOwn{ss}, False{}), Parse.put(qs, root, V.JStr{ss}, False{}), eq,
-            ps_put(Pull.FArr{Pull.SVal{}, ff} <> st, qs, root, Parse.KOwn{ss}, hp, {==})))
+            Parse.put.str(qs, root, ss, False{}), Parse.put(qs, root, V.JStr{ss}, False{}), eq,
+            ps_put(Pull.FArr{Pull.SVal{}, ff} <> st, qs, root, ss, hp, {==})))
     case Pull.FArr{Pull.SCom{}, +ff} <> +st:
       Unit{}
     case Pull.FArr{Pull.SKey{}, +ff} <> +st:
@@ -5483,13 +5445,13 @@ def land_here(tt, tl, lx, ss, stack, pc, qs, root, h_s, e, hc, hp, eq):
         case Pull.PSpan{+c1, +n1}:
           M4.land_c(tt, tl, lx, Pull.FObj{Pull.SVal{}, ff} <> st, qs, root, V.JStr{ss}, h_s, e, hc, hp, {==},
             Equal.trans(Parse.P, M6.pst(lx),
-            Parse.put.str(qs, root, Parse.KOwn{ss}, False{}), Parse.put(qs, root, V.JStr{ss}, False{}), eq,
-            ps_put(Pull.FObj{Pull.SVal{}, ff} <> st, qs, root, Parse.KOwn{ss}, hp, {==})))
+            Parse.put.str(qs, root, ss, False{}), Parse.put(qs, root, V.JStr{ss}, False{}), eq,
+            ps_put(Pull.FObj{Pull.SVal{}, ff} <> st, qs, root, ss, hp, {==})))
         case Pull.POwn{+b1}:
           M4.land_c(tt, tl, lx, Pull.FObj{Pull.SVal{}, ff} <> st, qs, root, V.JStr{ss}, h_s, e, hc, hp, {==},
             Equal.trans(Parse.P, M6.pst(lx),
-            Parse.put.str(qs, root, Parse.KOwn{ss}, False{}), Parse.put(qs, root, V.JStr{ss}, False{}), eq,
-            ps_put(Pull.FObj{Pull.SVal{}, ff} <> st, qs, root, Parse.KOwn{ss}, hp, {==})))
+            Parse.put.str(qs, root, ss, False{}), Parse.put(qs, root, V.JStr{ss}, False{}), eq,
+            ps_put(Pull.FObj{Pull.SVal{}, ff} <> st, qs, root, ss, hp, {==})))
     case Pull.FObj{Pull.SCom{}, +ff} <> +st:
       Unit{}
     case Pull.FObj{Pull.SKey{}, +ff} <> +st:
@@ -5551,10 +5513,10 @@ def land_here(tt, tl, lx, ss, stack, pc, qs, root, h_s, e, hc, hp, eq):
                   (h_s, (lx, (e, (hc, Equal.trans(Bool, M6.prel(Pull.FObj{Pull.SCol{}, False{}} <> st, False{},
                       M6.pst(lx)),
                     M6.prel(Pull.FObj{Pull.SCol{}, False{}} <> st, False{}, Parse.P{False{}, None{}, Parse.FObj{items,
-                      Parse.KOwn{ss}, Parse.SColon{}} <> qt}), True{},
+                      ss, Parse.SColon{}} <> qt}), True{},
                     Equal.cong(Parse.P, Bool, xx => M6.prel(Pull.FObj{Pull.SCol{}, False{}} <> st, False{}, xx),
                         M6.pst(lx),
-                    Parse.P{False{}, None{}, Parse.FObj{items, Parse.KOwn{ss}, Parse.SColon{}} <> qt}, eq),
+                    Parse.P{False{}, None{}, Parse.FObj{items, ss, Parse.SColon{}} <> qt}, eq),
                       M6.and_right(M6.frel(Pull.FObj{Pull.SKey{}, ff}, Parse.FObj{items, kk, Parse.SKey{}}),
                           M6.frels(st, qt),
                       M6.and_right(M6.rrel(False{}, None{}, Pull.FObj{Pull.SKey{}, ff} <> st),
@@ -5623,10 +5585,10 @@ def land_here(tt, tl, lx, ss, stack, pc, qs, root, h_s, e, hc, hp, eq):
                   (h_s, (lx, (e, (hc, Equal.trans(Bool, M6.prel(Pull.FObj{Pull.SCol{}, False{}} <> st, False{},
                       M6.pst(lx)),
                     M6.prel(Pull.FObj{Pull.SCol{}, False{}} <> st, False{}, Parse.P{False{}, None{}, Parse.FObj{items,
-                      Parse.KOwn{ss}, Parse.SColon{}} <> qt}), True{},
+                      ss, Parse.SColon{}} <> qt}), True{},
                     Equal.cong(Parse.P, Bool, xx => M6.prel(Pull.FObj{Pull.SCol{}, False{}} <> st, False{}, xx),
                         M6.pst(lx),
-                    Parse.P{False{}, None{}, Parse.FObj{items, Parse.KOwn{ss}, Parse.SColon{}} <> qt}, eq),
+                    Parse.P{False{}, None{}, Parse.FObj{items, ss, Parse.SColon{}} <> qt}, eq),
                       M6.and_right(M6.frel(Pull.FObj{Pull.SKey{}, ff}, Parse.FObj{items, kk, Parse.SKey{}}),
                           M6.frels(st, qt),
                       M6.and_right(M6.rrel(False{}, None{}, Pull.FObj{Pull.SKey{}, ff} <> st),
@@ -5663,7 +5625,7 @@ law land_own:
   for +e: M6.lx_e(tt, tl, lx)
   for +hc: {M6.cm(lx, tl) == True{} : Bool}
   for +hp: {M6.prel(stack, False{}, Parse.P{False{}, root, qs}) == True{} : Bool}
-  for +eq: {M6.pst(lx) == Parse.put.str(qs, root, Parse.KOwn{ss}, False{}) : Parse.P}
+  for +eq: {M6.pst(lx) == Parse.put.str(qs, root, ss, False{}) : Parse.P}
   M4.sinv(tt, tl, Pull.str.place(pc, tl, stack, Pull.GNext{}))
 
 def land_own(tt, tl, lx, ss, stack, pc, qs, root, h_s, e, hc, hp, eq):
@@ -5672,24 +5634,24 @@ def land_own(tt, tl, lx, ss, stack, pc, qs, root, h_s, e, hc, hp, eq):
       match pc:
         case Pull.PSpan{+c1, +n1}:
           M4.land_c(tt, tl, lx, [], qs, root, V.JStr{ss}, h_s, e, hc, hp, {==}, Equal.trans(Parse.P, M6.pst(lx),
-            Parse.put.str(qs, root, Parse.KOwn{ss}, False{}), Parse.put(qs, root, V.JStr{ss}, False{}), eq,
-            ps_put([], qs, root, Parse.KOwn{ss}, hp, {==})))
+            Parse.put.str(qs, root, ss, False{}), Parse.put(qs, root, V.JStr{ss}, False{}), eq,
+            ps_put([], qs, root, ss, hp, {==})))
         case Pull.POwn{+b1}:
           M4.land_c(tt, tl, lx, [], qs, root, V.JStr{ss}, h_s, e, hc, hp, {==}, Equal.trans(Parse.P, M6.pst(lx),
-            Parse.put.str(qs, root, Parse.KOwn{ss}, False{}), Parse.put(qs, root, V.JStr{ss}, False{}), eq,
-            ps_put([], qs, root, Parse.KOwn{ss}, hp, {==})))
+            Parse.put.str(qs, root, ss, False{}), Parse.put(qs, root, V.JStr{ss}, False{}), eq,
+            ps_put([], qs, root, ss, hp, {==})))
     case Pull.FArr{Pull.SVal{}, +ff} <> +st:
       match pc:
         case Pull.PSpan{+c1, +n1}:
           M4.land_c(tt, tl, lx, Pull.FArr{Pull.SVal{}, ff} <> st, qs, root, V.JStr{ss}, h_s, e, hc, hp, {==},
             Equal.trans(Parse.P, M6.pst(lx),
-            Parse.put.str(qs, root, Parse.KOwn{ss}, False{}), Parse.put(qs, root, V.JStr{ss}, False{}), eq,
-            ps_put(Pull.FArr{Pull.SVal{}, ff} <> st, qs, root, Parse.KOwn{ss}, hp, {==})))
+            Parse.put.str(qs, root, ss, False{}), Parse.put(qs, root, V.JStr{ss}, False{}), eq,
+            ps_put(Pull.FArr{Pull.SVal{}, ff} <> st, qs, root, ss, hp, {==})))
         case Pull.POwn{+b1}:
           M4.land_c(tt, tl, lx, Pull.FArr{Pull.SVal{}, ff} <> st, qs, root, V.JStr{ss}, h_s, e, hc, hp, {==},
             Equal.trans(Parse.P, M6.pst(lx),
-            Parse.put.str(qs, root, Parse.KOwn{ss}, False{}), Parse.put(qs, root, V.JStr{ss}, False{}), eq,
-            ps_put(Pull.FArr{Pull.SVal{}, ff} <> st, qs, root, Parse.KOwn{ss}, hp, {==})))
+            Parse.put.str(qs, root, ss, False{}), Parse.put(qs, root, V.JStr{ss}, False{}), eq,
+            ps_put(Pull.FArr{Pull.SVal{}, ff} <> st, qs, root, ss, hp, {==})))
     case Pull.FArr{Pull.SCom{}, +ff} <> +st:
       Unit{}
     case Pull.FArr{Pull.SKey{}, +ff} <> +st:
@@ -5701,13 +5663,13 @@ def land_own(tt, tl, lx, ss, stack, pc, qs, root, h_s, e, hc, hp, eq):
         case Pull.PSpan{+c1, +n1}:
           M4.land_c(tt, tl, lx, Pull.FObj{Pull.SVal{}, ff} <> st, qs, root, V.JStr{ss}, h_s, e, hc, hp, {==},
             Equal.trans(Parse.P, M6.pst(lx),
-            Parse.put.str(qs, root, Parse.KOwn{ss}, False{}), Parse.put(qs, root, V.JStr{ss}, False{}), eq,
-            ps_put(Pull.FObj{Pull.SVal{}, ff} <> st, qs, root, Parse.KOwn{ss}, hp, {==})))
+            Parse.put.str(qs, root, ss, False{}), Parse.put(qs, root, V.JStr{ss}, False{}), eq,
+            ps_put(Pull.FObj{Pull.SVal{}, ff} <> st, qs, root, ss, hp, {==})))
         case Pull.POwn{+b1}:
           M4.land_c(tt, tl, lx, Pull.FObj{Pull.SVal{}, ff} <> st, qs, root, V.JStr{ss}, h_s, e, hc, hp, {==},
             Equal.trans(Parse.P, M6.pst(lx),
-            Parse.put.str(qs, root, Parse.KOwn{ss}, False{}), Parse.put(qs, root, V.JStr{ss}, False{}), eq,
-            ps_put(Pull.FObj{Pull.SVal{}, ff} <> st, qs, root, Parse.KOwn{ss}, hp, {==})))
+            Parse.put.str(qs, root, ss, False{}), Parse.put(qs, root, V.JStr{ss}, False{}), eq,
+            ps_put(Pull.FObj{Pull.SVal{}, ff} <> st, qs, root, ss, hp, {==})))
     case Pull.FObj{Pull.SCom{}, +ff} <> +st:
       Unit{}
     case Pull.FObj{Pull.SKey{}, +ff} <> +st:
@@ -5769,10 +5731,10 @@ def land_own(tt, tl, lx, ss, stack, pc, qs, root, h_s, e, hc, hp, eq):
                   (h_s, (lx, (e, (hc, Equal.trans(Bool, M6.prel(Pull.FObj{Pull.SCol{}, False{}} <> st, False{},
                       M6.pst(lx)),
                     M6.prel(Pull.FObj{Pull.SCol{}, False{}} <> st, False{}, Parse.P{False{}, None{}, Parse.FObj{items,
-                      Parse.KOwn{ss}, Parse.SColon{}} <> qt}), True{},
+                      ss, Parse.SColon{}} <> qt}), True{},
                     Equal.cong(Parse.P, Bool, xx => M6.prel(Pull.FObj{Pull.SCol{}, False{}} <> st, False{}, xx),
                         M6.pst(lx),
-                    Parse.P{False{}, None{}, Parse.FObj{items, Parse.KOwn{ss}, Parse.SColon{}} <> qt}, eq),
+                    Parse.P{False{}, None{}, Parse.FObj{items, ss, Parse.SColon{}} <> qt}, eq),
                       M6.and_right(M6.frel(Pull.FObj{Pull.SKey{}, ff}, Parse.FObj{items, kk, Parse.SKey{}}),
                           M6.frels(st, qt),
                       M6.and_right(M6.rrel(False{}, None{}, Pull.FObj{Pull.SKey{}, ff} <> st),
@@ -5841,10 +5803,10 @@ def land_own(tt, tl, lx, ss, stack, pc, qs, root, h_s, e, hc, hp, eq):
                   (h_s, (lx, (e, (hc, Equal.trans(Bool, M6.prel(Pull.FObj{Pull.SCol{}, False{}} <> st, False{},
                       M6.pst(lx)),
                     M6.prel(Pull.FObj{Pull.SCol{}, False{}} <> st, False{}, Parse.P{False{}, None{}, Parse.FObj{items,
-                      Parse.KOwn{ss}, Parse.SColon{}} <> qt}), True{},
+                      ss, Parse.SColon{}} <> qt}), True{},
                     Equal.cong(Parse.P, Bool, xx => M6.prel(Pull.FObj{Pull.SCol{}, False{}} <> st, False{}, xx),
                         M6.pst(lx),
-                    Parse.P{False{}, None{}, Parse.FObj{items, Parse.KOwn{ss}, Parse.SColon{}} <> qt}, eq),
+                    Parse.P{False{}, None{}, Parse.FObj{items, ss, Parse.SColon{}} <> qt}, eq),
                       M6.and_right(M6.frel(Pull.FObj{Pull.SKey{}, ff}, Parse.FObj{items, kk, Parse.SKey{}}),
                           M6.frels(st, qt),
                       M6.and_right(M6.rrel(False{}, None{}, Pull.FObj{Pull.SKey{}, ff} <> st),
@@ -7476,14 +7438,14 @@ law ends_at:
   for he: {D1.is_end(D1.ev_of(Ezjson.next(D1.nexts(kk, D1.cur_of(rr))))) == True{} : Bool}
   for ih: @cc: Pull.Cur -> M6.cinv(tt, cc) -> {D1.is_end(D1.ev_of(Ezjson.next(D1.nexts(kk,
     cc)))) == True{} : Bool} ->
-    {D1.is_some(Ezjson.parse(tt)) == True{} : Bool}
-  {D1.is_some(Ezjson.parse(tt)) == True{} : Bool}
+    {D1.is_some(Parse.parse(tt)) == True{} : Bool}
+  {D1.is_some(Parse.parse(tt)) == True{} : Bool}
 
 def ends_at(tt, kk, rr, hp, he, ih):
   match rr:
     case (Pull.EErr{}, +cur):
       ef = Equal.sym(Pull.Cur, cur, Pull.Cur{"", [], False{}, True{}}, hp)
-      M6.no({D1.is_some(Ezjson.parse(tt)) == True{} : Bool}, Equal.trans(Bool, False{},
+      M6.no({D1.is_some(Parse.parse(tt)) == True{} : Bool}, Equal.trans(Bool, False{},
         D1.is_end(D1.ev_of(Ezjson.next(D1.nexts(kk, Pull.Cur{"", [], False{}, True{}})))), True{},
         Equal.cong(Pull.Cur, Bool, zz => D1.is_end(D1.ev_of(Ezjson.next(zz))), Pull.Cur{"", [], False{}, True{}},
           D1.nexts(kk, Pull.Cur{"", [], False{}, True{}}), Equal.sym(Pull.Cur, D1.nexts(kk, Pull.Cur{"", [],
@@ -7524,36 +7486,36 @@ law ends_now:
   for rr: (Pull.Ev & Pull.Cur)
   for hp: M6.post(tt, rr)
   for he: {D1.is_end(D1.ev_of(rr)) == True{} : Bool}
-  {D1.is_some(Ezjson.parse(tt)) == True{} : Bool}
+  {D1.is_some(Parse.parse(tt)) == True{} : Bool}
 
 def ends_now(tt, rr, hp, he):
   match rr:
     case (Pull.EEnd{}, _):
       hp
     case (Pull.EErr{}, _):
-      M6.no({D1.is_some(Ezjson.parse(tt)) == True{} : Bool}, he)
+      M6.no({D1.is_some(Parse.parse(tt)) == True{} : Bool}, he)
     case (Pull.ENull{}, _):
-      M6.no({D1.is_some(Ezjson.parse(tt)) == True{} : Bool}, he)
+      M6.no({D1.is_some(Parse.parse(tt)) == True{} : Bool}, he)
     case (Pull.EBool{+x1}, _):
-      M6.no({D1.is_some(Ezjson.parse(tt)) == True{} : Bool}, he)
+      M6.no({D1.is_some(Parse.parse(tt)) == True{} : Bool}, he)
     case (Pull.ENum{+x1, +x2}, _):
-      M6.no({D1.is_some(Ezjson.parse(tt)) == True{} : Bool}, he)
+      M6.no({D1.is_some(Parse.parse(tt)) == True{} : Bool}, he)
     case (Pull.EStr{+x1}, _):
-      M6.no({D1.is_some(Ezjson.parse(tt)) == True{} : Bool}, he)
+      M6.no({D1.is_some(Parse.parse(tt)) == True{} : Bool}, he)
     case (Pull.EStrS{+x1, +x2}, _):
-      M6.no({D1.is_some(Ezjson.parse(tt)) == True{} : Bool}, he)
+      M6.no({D1.is_some(Parse.parse(tt)) == True{} : Bool}, he)
     case (Pull.EKey{+x1}, _):
-      M6.no({D1.is_some(Ezjson.parse(tt)) == True{} : Bool}, he)
+      M6.no({D1.is_some(Parse.parse(tt)) == True{} : Bool}, he)
     case (Pull.EKeyS{+x1, +x2}, _):
-      M6.no({D1.is_some(Ezjson.parse(tt)) == True{} : Bool}, he)
+      M6.no({D1.is_some(Parse.parse(tt)) == True{} : Bool}, he)
     case (Pull.EBeginArr{}, _):
-      M6.no({D1.is_some(Ezjson.parse(tt)) == True{} : Bool}, he)
+      M6.no({D1.is_some(Parse.parse(tt)) == True{} : Bool}, he)
     case (Pull.EEndArr{}, _):
-      M6.no({D1.is_some(Ezjson.parse(tt)) == True{} : Bool}, he)
+      M6.no({D1.is_some(Parse.parse(tt)) == True{} : Bool}, he)
     case (Pull.EBeginObj{}, _):
-      M6.no({D1.is_some(Ezjson.parse(tt)) == True{} : Bool}, he)
+      M6.no({D1.is_some(Parse.parse(tt)) == True{} : Bool}, he)
     case (Pull.EEndObj{}, _):
-      M6.no({D1.is_some(Ezjson.parse(tt)) == True{} : Bool}, he)
+      M6.no({D1.is_some(Parse.parse(tt)) == True{} : Bool}, he)
 
 # a cursor in step whose events reach the end: its text parses
 law ends_parse:
@@ -7563,7 +7525,7 @@ law ends_parse:
   for hc: M6.cinv(tt, cur)
   for +hst: {D1.short(tt) == True{} : Bool}
   for he: {D1.is_end(D1.ev_of(Ezjson.next(D1.nexts(kk, cur)))) == True{} : Bool}
-  {D1.is_some(Ezjson.parse(tt)) == True{} : Bool}
+  {D1.is_some(Parse.parse(tt)) == True{} : Bool}
 
 def ends_parse(tt, kk, cur, hc, hst, he):
   match kk:
@@ -7579,7 +7541,7 @@ law pull_end:
   for +kk: Nat
   for +h_s: {D1.short(txt) == True{} : Bool}
   for he: {D1.is_end(D1.ev_of(Ezjson.next(D1.nexts(kk, Ezjson.cursor(txt))))) == True{} : Bool}
-  {D1.is_some(Ezjson.parse(txt)) == True{} : Bool}
+  {D1.is_some(Parse.parse(txt)) == True{} : Bool}
 
 def pull_end(txt, kk, h_s, he):
   ends_parse(txt, kk, Ezjson.cursor(txt), (h_s, (M6.lx0(), ({==}, ({==}, {==})))), h_s, he)
@@ -7588,4 +7550,5 @@ def Laws.pull_events(txt, jj, h_s, h_p):
   pull_ev(txt, jj, h_s, h_p)
 
 def Laws.pull_ends(txt, kk, h_s, h_e):
+  %Rd.told(txt) : {D1.is_some(_) == True{} : Bool}
   pull_end(txt, kk, h_s, h_e)

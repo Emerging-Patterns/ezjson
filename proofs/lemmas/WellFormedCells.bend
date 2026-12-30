@@ -348,20 +348,16 @@ def cons_wf(vv, items, hv, hi):
 
 # a well-formed value under a key, in front of well-formed cells
 law pair_wf:
-  for key: Parse.Key
+  for key: String
   for +vv: V.Json
   for +pairs: V.Json
   for hv: {V.wf(vv) == True{} : Bool}
   for hp: {V.wf.go(pairs, V.WObj{}) == True{} : Bool}
-  {V.wf.go(Parse.put.pair(key, vv, pairs), V.WObj{}) == True{} : Bool}
+  {V.wf.go(V.JPair{key, vv, pairs}, V.WObj{}) == True{} : Bool}
 
 def pair_wf(key, vv, pairs, hv, hp):
   match key:
-    case Parse.KOwn{_txt}:
-      hs = Equal.sym(Bool, V.wf(vv), True{}, hv)
-      %hs : {Lazy.stop(Bool, Bool.not(_), False{}, _u => V.wf.go(pairs, V.WObj{})) == True{} : Bool}
-      hp
-    case Parse.KCut{_src, _nn}:
+    case _txt:
       hs = Equal.sym(Bool, V.wf(vv), True{}, hv)
       %hs : {Lazy.stop(Bool, Bool.not(_), False{}, _u => V.wf.go(pairs, V.WObj{})) == True{} : Bool}
       hp
@@ -519,7 +515,7 @@ def hold(m: Pull.Mode, x: String, bb: List<&2, Char>) -> Type:
       ({bb == [] : List<&2, Char>} & {D1.short(x) == True{} : Bool})
     case Pull.MSpan{+cut, +nn}:
       ({sdrop(cut, nn, U32.is_zero(nn)) == x : String}
-        & ({Lex.tokens.rev(cut, nn, U32.is_zero(nn), []) == bb : List<&2, Char>} & {D1.short(cut) == True{} : Bool}))
+        & ({Pull.copy.rev(cut, nn, U32.is_zero(nn), []) == bb : List<&2, Char>} & {D1.short(cut) == True{} : Bool}))
     case Pull.MCopy{buf}:
       {buf == bb : List<&2, Char>}
     case _:

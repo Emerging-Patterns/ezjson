@@ -14,8 +14,6 @@ type Tok is Data:
   TComma{}
   TStr{s: String}
   TWord{raw: String}
-  TStrS{src: String, n: U32}
-  TWordS{src: String, n: U32}
   TBad{}
 
 # what a char is: punctuation (with its token), a quote, whitespace, or a
@@ -314,110 +312,6 @@ def finish(st: Lex) -> List<&2, Tok>:
     case other:
       List.reverse(&2, Tok, TBad{} <> toks)
 
-# the first n chars of src, reversed, for the escape fallback's buffer
-def tokens.rev(src: String, +nn: U32, zero: Bool, acc: List<&2, Char>) -> List<&2, Char>:
-  match src zero:
-    case s True{}:
-      acc
-    case SNil{} False{}:
-      acc
-    case SCon{h, t} False{}:
-      tokens.rev(t, U32.sub(nn, 1), U32.is_zero(U32.sub(nn, 1)), h <> acc)
-
-def tokens.push(cut: String, nn: U32, word: Bool, toks: List<&2, Tok>) -> List<&2, Tok>:
-  match word:
-    case True{}:
-      TWordS{cut, nn} <> toks
-    case False{}:
-      TStrS{cut, nn} <> toks
-
-# what the span scanner is inside: nothing, a word, a string, or a rejected text
-type Span is Data:
-  GIdle{}
-  GWord{}
-  GStr{}
-  GBad{}
-
-# `cut` is the suffix where the open word or string began, so closing it does
-# not walk the text again. Between spans it is all that is left to read, so a
-# word starts at the text itself and not at a copy of it. Old means a
-# backslash handed the tail to the copier
-type Scan is Data:
-  Go{cut: String, n: U32, mode: Span, toks: List<&2, Tok>}
-  Old{st: Lex}
-
-def tokens.hit(
-  tail: String,
-  cut: String,
-  +size: U32,
-  mode: Span,
-  toks: List<&2, Tok>,
-  cls: Class,
-  ctrl: Bool
-) -> Scan:
-  match mode cls ctrl:
-    case GIdle{} CSpace{} b:
-      Go{tail, 0, GIdle{}, toks}
-    case GIdle{} CPunct{p} b:
-      Go{tail, 0, GIdle{}, p <> toks}
-    case GIdle{} CQuote{} b:
-      Go{tail, 0, GStr{}, toks}
-    case GIdle{} CBack{} b:
-      Go{cut, size, GBad{}, toks}
-    case GIdle{} COther{} b:
-      Go{cut, 1, GWord{}, toks}
-    case GWord{} COther{} b:
-      Go{cut, U32.add(size, 1), GWord{}, toks}
-    case GWord{} CPunct{p} b:
-      Go{tail, 0, GIdle{}, p <> tokens.push(cut, size, True{}, toks)}
-    case GWord{} CQuote{} b:
-      Go{tail, 0, GStr{}, tokens.push(cut, size, True{}, toks)}
-    case GWord{} CBack{} b:
-      Go{cut, size, GBad{}, toks}
-    case GWord{} k b:
-      Go{tail, 0, GIdle{}, tokens.push(cut, size, True{}, toks)}
-    case GStr{} k True{}:
-      Go{cut, size, GBad{}, toks}
-    case GStr{} CQuote{} False{}:
-      Go{tail, 0, GIdle{}, tokens.push(cut, size, False{}, toks)}
-    case GStr{} CBack{} False{}:
-      Old{feed('\\', Lex{Str{}, tokens.rev(cut, size, U32.is_zero(size), []), toks})}
-    case GStr{} k False{}:
-      Go{cut, U32.add(size, 1), GStr{}, toks}
-    case GBad{} k b:
-      Go{cut, size, GBad{}, toks}
-
-def tokens.done(cut: String, nn: U32, mode: Span, toks: List<&2, Tok>) -> List<&2, Tok>:
-  match mode:
-    case GIdle{}:
-      List.reverse(&2, Tok, toks)
-    case GWord{}:
-      List.reverse(&2, Tok, tokens.push(cut, nn, True{}, toks))
-    case _:
-      List.reverse(&2, Tok, TBad{} <> toks)
-
-def tokens.end(st: Scan) -> List<&2, Tok>:
-  match st:
-    case Old{lex}:
-      finish(lex)
-    case Go{cut, n, mode, toks}:
-      tokens.done(cut, n, mode, toks)
-
-def tokens.feed(+ch: Char, tail: String, st: Scan) -> Scan:
-  match st:
-    case Old{lex}:
-      Old{feed(ch, lex)}
-    case Go{cut, n, mode, toks}:
-      tokens.hit(tail, cut, n, mode, toks, classify(ch), U32.is_lt(Char.to_u32(ch), 32))
-
-# match only the text, so a literal unrolls. The tail is where the next span starts
-def tokens.go(txt: String, st: Scan) -> List<&2, Tok>:
-  match txt:
-    case SNil{}:
-      tokens.end(st)
-    case SCon{+c, +t}:
-      tokens.go(t, tokens.feed(c, t, st))
-
-# a text as tokens. Clean words and strings are spans of the text
-def tokens(+txt: String) -> List<&2, Tok>:
-  tokens.go(txt, Go{txt, 0, GIdle{}, []})
+# a text as tokens
+def tokens(txt: String) -> List<&2, Tok>:
+  finish(run(String.to_list(txt), Lex{Idle{}, [], []}))

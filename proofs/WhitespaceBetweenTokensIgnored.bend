@@ -952,10 +952,6 @@ def cl_o_oo.s(la, da, lb, cls, ch, l):
                   Unit{}
                 case Lex.TWord{_x0}:
                   Unit{}
-                case Lex.TStrS{_x0, _x1}:
-                  Unit{}
-                case Lex.TWordS{_x0, _x1}:
-                  Unit{}
                 case Lex.TBad{}:
                   Unit{}
             case Lex.CQuote{}:
@@ -985,10 +981,6 @@ def cl_o_oo.s(la, da, lb, cls, ch, l):
                 case Lex.TStr{_x0}:
                   Unit{}
                 case Lex.TWord{_x0}:
-                  Unit{}
-                case Lex.TStrS{_x0, _x1}:
-                  Unit{}
-                case Lex.TWordS{_x0, _x1}:
                   Unit{}
                 case Lex.TBad{}:
                   Unit{}
@@ -1025,10 +1017,6 @@ def cl_o_oo.s(la, da, lb, cls, ch, l):
                 case Lex.TStr{_x0}:
                   Unit{}
                 case Lex.TWord{_x0}:
-                  Unit{}
-                case Lex.TStrS{_x0, _x1}:
-                  Unit{}
-                case Lex.TWordS{_x0, _x1}:
                   Unit{}
                 case Lex.TBad{}:
                   Unit{}
@@ -1067,10 +1055,6 @@ def cl_o_oo.s(la, da, lb, cls, ch, l):
                 case Lex.TStr{_x0}:
                   Unit{}
                 case Lex.TWord{_x0}:
-                  Unit{}
-                case Lex.TStrS{_x0, _x1}:
-                  Unit{}
-                case Lex.TWordS{_x0, _x1}:
                   Unit{}
                 case Lex.TBad{}:
                   Unit{}
@@ -1135,10 +1119,6 @@ def cl_o_ww.s(ba, da, cls, ch):
         case Lex.TStr{_x0}:
           pick_lr_o(D1.lit_or_num(Lex.text(ba)), M3.SBad{}, M3.SBad{}, Unit{})
         case Lex.TWord{_x0}:
-          pick_lr_o(D1.lit_or_num(Lex.text(ba)), M3.SBad{}, M3.SBad{}, Unit{})
-        case Lex.TStrS{_x0, _x1}:
-          pick_lr_o(D1.lit_or_num(Lex.text(ba)), M3.SBad{}, M3.SBad{}, Unit{})
-        case Lex.TWordS{_x0, _x1}:
           pick_lr_o(D1.lit_or_num(Lex.text(ba)), M3.SBad{}, M3.SBad{}, Unit{})
         case Lex.TBad{}:
           pick_lr_o(D1.lit_or_num(Lex.text(ba)), M3.SBad{}, M3.SBad{}, Unit{})
@@ -1536,10 +1516,6 @@ def cl_c_oo.s(la, lb, db, cls, ch, l):
                   Unit{}
                 case Lex.TWord{_x0}:
                   Unit{}
-                case Lex.TStrS{_x0, _x1}:
-                  Unit{}
-                case Lex.TWordS{_x0, _x1}:
-                  Unit{}
                 case Lex.TBad{}:
                   Unit{}
             case Lex.CQuote{}:
@@ -1578,10 +1554,6 @@ def cl_c_oo.s(la, lb, db, cls, ch, l):
                   Unit{}
                 case Lex.TWord{_x0}:
                   Unit{}
-                case Lex.TStrS{_x0, _x1}:
-                  Unit{}
-                case Lex.TWordS{_x0, _x1}:
-                  Unit{}
                 case Lex.TBad{}:
                   Unit{}
             case Lex.CQuote{}:
@@ -1611,10 +1583,6 @@ def cl_c_oo.s(la, lb, db, cls, ch, l):
                 case Lex.TStr{_x0}:
                   Unit{}
                 case Lex.TWord{_x0}:
-                  Unit{}
-                case Lex.TStrS{_x0, _x1}:
-                  Unit{}
-                case Lex.TWordS{_x0, _x1}:
                   Unit{}
                 case Lex.TBad{}:
                   Unit{}
@@ -1651,10 +1619,6 @@ def cl_c_oo.s(la, lb, db, cls, ch, l):
                 case Lex.TStr{_x0}:
                   Unit{}
                 case Lex.TWord{_x0}:
-                  Unit{}
-                case Lex.TStrS{_x0, _x1}:
-                  Unit{}
-                case Lex.TWordS{_x0, _x1}:
                   Unit{}
                 case Lex.TBad{}:
                   Unit{}
@@ -1719,10 +1683,6 @@ def cl_c_ww.s(ba, db, cls, ch):
         case Lex.TStr{_x0}:
           pick_lr_c(D1.lit_or_num(Lex.text(ba)), M3.SBad{}, M3.SBad{}, Unit{})
         case Lex.TWord{_x0}:
-          pick_lr_c(D1.lit_or_num(Lex.text(ba)), M3.SBad{}, M3.SBad{}, Unit{})
-        case Lex.TStrS{_x0, _x1}:
-          pick_lr_c(D1.lit_or_num(Lex.text(ba)), M3.SBad{}, M3.SBad{}, Unit{})
-        case Lex.TWordS{_x0, _x1}:
           pick_lr_c(D1.lit_or_num(Lex.text(ba)), M3.SBad{}, M3.SBad{}, Unit{})
         case Lex.TBad{}:
           pick_lr_c(D1.lit_or_num(Lex.text(ba)), M3.SBad{}, M3.SBad{}, Unit{})
@@ -1797,10 +1757,6 @@ def cl_c_wo.s(ba, lb, db, cls, ch, l):
             case Lex.TStr{_x0}:
               pick_l_c(D1.lit_or_num(Lex.text(ba)), M3.SBad{}, M3.SBad{}, Unit{})
             case Lex.TWord{_x0}:
-              pick_l_c(D1.lit_or_num(Lex.text(ba)), M3.SBad{}, M3.SBad{}, Unit{})
-            case Lex.TStrS{_x0, _x1}:
-              pick_l_c(D1.lit_or_num(Lex.text(ba)), M3.SBad{}, M3.SBad{}, Unit{})
-            case Lex.TWordS{_x0, _x1}:
               pick_l_c(D1.lit_or_num(Lex.text(ba)), M3.SBad{}, M3.SBad{}, Unit{})
             case Lex.TBad{}:
               pick_l_c(D1.lit_or_num(Lex.text(ba)), M3.SBad{}, M3.SBad{}, Unit{})
@@ -2139,10 +2095,6 @@ def cl_s_oo.s(la, da, lb, db, cls, ch, l):
                   Unit{}
                 case Lex.TWord{_x0}:
                   Unit{}
-                case Lex.TStrS{_x0, _x1}:
-                  Unit{}
-                case Lex.TWordS{_x0, _x1}:
-                  Unit{}
                 case Lex.TBad{}:
                   Unit{}
             case Lex.CQuote{}:
@@ -2438,10 +2390,6 @@ def cl_w_ow.s(cc, hn, la, da, db, cls, ch, l):
               pick_f_w(cc, D1.lit_or_num(Lex.text([cc])), M3.SBad{}, M3.SBad{}, lon1(cc, hn))
             case Lex.TWord{_x0}:
               pick_f_w(cc, D1.lit_or_num(Lex.text([cc])), M3.SBad{}, M3.SBad{}, lon1(cc, hn))
-            case Lex.TStrS{_x0, _x1}:
-              pick_f_w(cc, D1.lit_or_num(Lex.text([cc])), M3.SBad{}, M3.SBad{}, lon1(cc, hn))
-            case Lex.TWordS{_x0, _x1}:
-              pick_f_w(cc, D1.lit_or_num(Lex.text([cc])), M3.SBad{}, M3.SBad{}, lon1(cc, hn))
             case Lex.TBad{}:
               pick_f_w(cc, D1.lit_or_num(Lex.text([cc])), M3.SBad{}, M3.SBad{}, lon1(cc, hn))
         case Lex.CQuote{}:
@@ -2471,10 +2419,6 @@ def cl_w_ow.s(cc, hn, la, da, db, cls, ch, l):
             case Lex.TStr{_x0}:
               pick_f_w(cc, D1.lit_or_num(Lex.text([cc])), M3.SBad{}, M3.SBad{}, lon1(cc, hn))
             case Lex.TWord{_x0}:
-              pick_f_w(cc, D1.lit_or_num(Lex.text([cc])), M3.SBad{}, M3.SBad{}, lon1(cc, hn))
-            case Lex.TStrS{_x0, _x1}:
-              pick_f_w(cc, D1.lit_or_num(Lex.text([cc])), M3.SBad{}, M3.SBad{}, lon1(cc, hn))
-            case Lex.TWordS{_x0, _x1}:
               pick_f_w(cc, D1.lit_or_num(Lex.text([cc])), M3.SBad{}, M3.SBad{}, lon1(cc, hn))
             case Lex.TBad{}:
               pick_f_w(cc, D1.lit_or_num(Lex.text([cc])), M3.SBad{}, M3.SBad{}, lon1(cc, hn))
@@ -2581,12 +2525,6 @@ def cl_w_ww.s(cc, hn, ba, da, db, cls, ch):
           pick2_w(cc, D1.lit_or_num(Lex.text(ba)), D1.lit_or_num(Lex.text(List.append(&2, Char, ba, [cc]))),
             M3.SBad{}, M3.SBad{}, ee => lon_app(cc, hn, ba, ee))
         case Lex.TWord{_x0}:
-          pick2_w(cc, D1.lit_or_num(Lex.text(ba)), D1.lit_or_num(Lex.text(List.append(&2, Char, ba, [cc]))),
-            M3.SBad{}, M3.SBad{}, ee => lon_app(cc, hn, ba, ee))
-        case Lex.TStrS{_x0, _x1}:
-          pick2_w(cc, D1.lit_or_num(Lex.text(ba)), D1.lit_or_num(Lex.text(List.append(&2, Char, ba, [cc]))),
-            M3.SBad{}, M3.SBad{}, ee => lon_app(cc, hn, ba, ee))
-        case Lex.TWordS{_x0, _x1}:
           pick2_w(cc, D1.lit_or_num(Lex.text(ba)), D1.lit_or_num(Lex.text(List.append(&2, Char, ba, [cc]))),
             M3.SBad{}, M3.SBad{}, ee => lon_app(cc, hn, ba, ee))
         case Lex.TBad{}:
@@ -2979,10 +2917,6 @@ def cl_q_oi.s(la, da, db, cls, ch):
           Unit{}
         case Lex.TWord{_x0}:
           Unit{}
-        case Lex.TStrS{_x0, _x1}:
-          Unit{}
-        case Lex.TWordS{_x0, _x1}:
-          Unit{}
         case Lex.TBad{}:
           Unit{}
     case Lex.CQuote{}:
@@ -3049,10 +2983,6 @@ def cl_q_wi.s(ba, da, db, cls, ch):
         case Lex.TStr{_x0}:
           pick_l_q(D1.lit_or_num(Lex.text(ba)), M3.SBad{}, M3.SIn{db}, Unit{})
         case Lex.TWord{_x0}:
-          pick_l_q(D1.lit_or_num(Lex.text(ba)), M3.SBad{}, M3.SIn{db}, Unit{})
-        case Lex.TStrS{_x0, _x1}:
-          pick_l_q(D1.lit_or_num(Lex.text(ba)), M3.SBad{}, M3.SIn{db}, Unit{})
-        case Lex.TWordS{_x0, _x1}:
           pick_l_q(D1.lit_or_num(Lex.text(ba)), M3.SBad{}, M3.SIn{db}, Unit{})
         case Lex.TBad{}:
           pick_l_q(D1.lit_or_num(Lex.text(ba)), M3.SBad{}, M3.SIn{db}, Unit{})
@@ -3237,10 +3167,6 @@ def cl_q_io.s(da, lb, db, cls, ch):
           Unit{}
         case Lex.TWord{_x0}:
           Unit{}
-        case Lex.TStrS{_x0, _x1}:
-          Unit{}
-        case Lex.TWordS{_x0, _x1}:
-          Unit{}
         case Lex.TBad{}:
           Unit{}
     case Lex.CQuote{}:
@@ -3307,10 +3233,6 @@ def cl_q_iw.s(da, b2, db, cls, ch):
         case Lex.TStr{_x0}:
           pick_r_q(D1.lit_or_num(Lex.text(b2)), M3.SIn{da}, M3.SBad{}, Unit{})
         case Lex.TWord{_x0}:
-          pick_r_q(D1.lit_or_num(Lex.text(b2)), M3.SIn{da}, M3.SBad{}, Unit{})
-        case Lex.TStrS{_x0, _x1}:
-          pick_r_q(D1.lit_or_num(Lex.text(b2)), M3.SIn{da}, M3.SBad{}, Unit{})
-        case Lex.TWordS{_x0, _x1}:
           pick_r_q(D1.lit_or_num(Lex.text(b2)), M3.SIn{da}, M3.SBad{}, Unit{})
         case Lex.TBad{}:
           pick_r_q(D1.lit_or_num(Lex.text(b2)), M3.SIn{da}, M3.SBad{}, Unit{})
@@ -4646,10 +4568,6 @@ def cpo(lt, dd, ww, cls, ch):
           Unit{}
         case Lex.TWord{_x0}:
           Unit{}
-        case Lex.TStrS{_x0, _x1}:
-          Unit{}
-        case Lex.TWordS{_x0, _x1}:
-          Unit{}
         case Lex.TBad{}:
           Unit{}
     case Lex.CQuote{}:
@@ -4713,10 +4631,6 @@ def cpw.t(ba, dd, cls, ch):
         case Lex.TStr{_x0}:
           pick_cp(D1.lit_or_num(Lex.text(ba)), M3.SBad{}, Laws.GpOut{False{}}, Unit{})
         case Lex.TWord{_x0}:
-          pick_cp(D1.lit_or_num(Lex.text(ba)), M3.SBad{}, Laws.GpOut{False{}}, Unit{})
-        case Lex.TStrS{_x0, _x1}:
-          pick_cp(D1.lit_or_num(Lex.text(ba)), M3.SBad{}, Laws.GpOut{False{}}, Unit{})
-        case Lex.TWordS{_x0, _x1}:
           pick_cp(D1.lit_or_num(Lex.text(ba)), M3.SBad{}, Laws.GpOut{False{}}, Unit{})
         case Lex.TBad{}:
           pick_cp(D1.lit_or_num(Lex.text(ba)), M3.SBad{}, Laws.GpOut{False{}}, Unit{})
@@ -5155,10 +5069,6 @@ def tbad(tk: Lex.Tok) -> Bool:
       True{}
     case Lex.TWord{_}:
       True{}
-    case Lex.TStrS{_, _}:
-      True{}
-    case Lex.TWordS{_, _}:
-      True{}
     case Lex.TBad{}:
       True{}
     case _:
@@ -5201,10 +5111,6 @@ def ib_o(cls, cc, lt, dd, hbad):
           Unit{}
         case Lex.TWord{_x0}:
           Unit{}
-        case Lex.TStrS{_x0, _x1}:
-          Unit{}
-        case Lex.TWordS{_x0, _x1}:
-          Unit{}
         case Lex.TBad{}:
           Unit{}
     case Lex.CQuote{}:
@@ -5243,10 +5149,6 @@ def ib_w(cls, cc, ba, dd, hbad):
         case Lex.TStr{_x0}:
           pick_r_s(D1.lit_or_num(Lex.text(ba)), M3.SWord{ba, dd}, M3.SBad{}, Unit{})
         case Lex.TWord{_x0}:
-          pick_r_s(D1.lit_or_num(Lex.text(ba)), M3.SWord{ba, dd}, M3.SBad{}, Unit{})
-        case Lex.TStrS{_x0, _x1}:
-          pick_r_s(D1.lit_or_num(Lex.text(ba)), M3.SWord{ba, dd}, M3.SBad{}, Unit{})
-        case Lex.TWordS{_x0, _x1}:
           pick_r_s(D1.lit_or_num(Lex.text(ba)), M3.SWord{ba, dd}, M3.SBad{}, Unit{})
         case Lex.TBad{}:
           pick_r_s(D1.lit_or_num(Lex.text(ba)), M3.SWord{ba, dd}, M3.SBad{}, Unit{})
@@ -5330,10 +5232,6 @@ def by_cls.at(yy, hb, post, hg, ha, cc, hn, hw, cls, e):
           cls_b(yy, hb, post, ha, cc, Lex.CPunct{Lex.TStr{x0}}, {==})
         case Lex.TWord{x0}:
           cls_b(yy, hb, post, ha, cc, Lex.CPunct{Lex.TWord{x0}}, {==})
-        case Lex.TStrS{x0, x1}:
-          cls_b(yy, hb, post, ha, cc, Lex.CPunct{Lex.TStrS{x0, x1}}, {==})
-        case Lex.TWordS{x0, x1}:
-          cls_b(yy, hb, post, ha, cc, Lex.CPunct{Lex.TWordS{x0, x1}}, {==})
         case Lex.TBad{}:
           cls_b(yy, hb, post, ha, cc, Lex.CPunct{Lex.TBad{}}, {==})
     case Lex.CQuote{}:

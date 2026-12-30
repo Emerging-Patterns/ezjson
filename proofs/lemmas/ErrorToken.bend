@@ -136,12 +136,6 @@ def hb_dens(xs):
         case Lex.TWord{+t1}:
           Equal.cong(Bool, Bool, zz => Bool.or(is_tbad(Lex.TWord{t1}), zz), has_bad(M3.dens(tl)), has_bad(tl),
               hb_dens(tl))
-        case Lex.TStrS{+t1, +t2}:
-          Equal.cong(Bool, Bool, zz => Bool.or(is_tbad(Lex.TStrS{t1, t2}), zz), has_bad(M3.dens(tl)), has_bad(tl),
-            hb_dens(tl))
-        case Lex.TWordS{+t1, +t2}:
-          Equal.cong(Bool, Bool, zz => Bool.or(is_tbad(Lex.TWordS{t1, t2}), zz), has_bad(M3.dens(tl)), has_bad(tl),
-            hb_dens(tl))
         case Lex.TBad{}:
           Equal.cong(Bool, Bool, zz => Bool.or(is_tbad(Lex.TBad{}), zz), has_bad(M3.dens(tl)), has_bad(tl), hb_dens(tl))
 
@@ -184,10 +178,6 @@ def bad_none(xs, st, h):
           bad_none(tl, Parse.step(Lex.TStr{t1}, st), h)
         case Lex.TWord{+t1}:
           bad_none(tl, Parse.step(Lex.TWord{t1}, st), h)
-        case Lex.TStrS{+t1, +t2}:
-          bad_none(tl, Parse.step(Lex.TStrS{t1, t2}, st), h)
-        case Lex.TWordS{+t1, +t2}:
-          bad_none(tl, Parse.step(Lex.TWordS{t1, t2}, st), h)
         case Lex.TBad{}:
           M4.fin_bad(Parse.run(tl, Parse.step(Lex.TBad{}, st)), M4.run_bad(tl, Parse.step(Lex.TBad{}, st),
               tbad_bad(st)))
@@ -203,10 +193,10 @@ law lex_none:
   for +txt: String
   for h_s: {D1.short(txt) == True{} : Bool}
   for h: rj(Lex.run(String.to_list(txt), Lex.Lex{Lex.Idle{}, [], []}))
-  {Ezjson.parse(txt) == None{} : Maybe<&2, V.Json>}
+  {Parse.parse(txt) == None{} : Maybe<&2, V.Json>}
 
 def lex_none(txt, h_s, h):
-  M4.own_m_none(Ezjson.parse(txt), Equal.trans(Maybe<&2, V.Json>, D1.own_m(Parse.finish(Parse.run(Lex.tokens(txt),
+  M4.own_m_none(Parse.parse(txt), Equal.trans(Maybe<&2, V.Json>, D1.own_m(Parse.finish(Parse.run(Lex.tokens(txt),
     Parse.P{False{}, None{}, Nil{}}))), Parse.finish(M5.ownp(Parse.run(Lex.tokens(txt), Parse.P{False{}, None{},
     Nil{}}))), None{}, M5.fin_own(Parse.run(Lex.tokens(txt), Parse.P{False{}, None{}, Nil{}})), Equal.trans(Maybe<&2,
     V.Json>, Parse.finish(M5.ownp(Parse.run(Lex.tokens(txt), Parse.P{False{}, None{}, Nil{}}))),
@@ -217,7 +207,7 @@ def lex_none(txt, h_s, h):
     None{}, Nil{}})), Parse.finish(Parse.run(M3.dens(Lex.finish(Lex.run(String.to_list(txt), Lex.Lex{Lex.Idle{}, [],
     []}))), Parse.P{False{}, None{}, Nil{}})), None{}, Equal.cong(List<&2, Lex.Tok>, Maybe<&2, V.Json>,
     zz => Parse.finish(Parse.run(zz, Parse.P{False{}, None{}, Nil{}})), M3.dens(Lex.tokens(txt)),
-    M3.dens(Lex.finish(Lex.run(String.to_list(txt), Lex.Lex{Lex.Idle{}, [], []}))), M2.lexers_agree(txt, h_s)),
+    M3.dens(Lex.finish(Lex.run(String.to_list(txt), Lex.Lex{Lex.Idle{}, [], []}))), {==}),
     bad_none(M3.dens(Lex.finish(Lex.run(String.to_list(txt), Lex.Lex{Lex.Idle{}, [], []}))), Parse.P{False{}, None{},
     Nil{}}, Equal.trans(Bool, has_bad(M3.dens(Lex.finish(Lex.run(String.to_list(txt), Lex.Lex{Lex.Idle{}, [], []})))),
     has_bad(Lex.finish(Lex.run(String.to_list(txt), Lex.Lex{Lex.Idle{}, [], []}))), True{},

@@ -264,10 +264,6 @@ def quote_span(src, nn, out):
 
 # --- compact text ---
 
-# a value's text onto `out`, backwards
-def onto_ok(val: V.Json, out: String) -> Type:
-  {Print.print.onto(val, out) == String.reverse.go(print(val), out) : String}
-
 # a cell and the chain after it: the first text, `ch`, and the rest
 law then:
   for +one: String

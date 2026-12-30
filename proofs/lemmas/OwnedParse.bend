@@ -10,21 +10,13 @@ import ./LexemeOrder.bend as M3
 import ./WellFormedCells.bend as M4
 import ./PlainPrint.bend as M5
 
-# a key with its span read out
-def ownk(key: Parse.Key) -> Parse.Key:
-  match key:
-    case Parse.KOwn{txt}:
-      Parse.KOwn{txt}
-    case Parse.KCut{src, +nn}:
-      Parse.KOwn{V.span.str(src, nn, U32.is_zero(nn))}
-
 # an open frame with its spans read out
 def ownf(fr: Parse.Frame) -> Parse.Frame:
   match fr:
     case Parse.FArr{items, slot}:
       Parse.FArr{D1.own(items), slot}
     case Parse.FObj{pairs, key, slot}:
-      Parse.FObj{D1.own(pairs), ownk(key), slot}
+      Parse.FObj{D1.own(pairs), key, slot}
 
 # the open frames with their spans read out
 def owns(stk: List<&2, Parse.Frame>) -> List<&2, Parse.Frame>:
@@ -79,29 +71,21 @@ def ready_own(stk, root):
 
 # a pair put under a key, owned
 law pair_own:
-  for key: Parse.Key
+  for key: String
   for +vv: V.Json
   for +pairs: V.Json
-  {D1.own(Parse.put.pair(key, vv, pairs)) == Parse.put.pair(ownk(key), D1.own(vv), D1.own(pairs)) : V.Json}
+  {D1.own(V.JPair{key, vv, pairs}) == V.JPair{key, D1.own(vv), D1.own(pairs)} : V.Json}
 
 def pair_own(key, _vv, _pairs):
-  match key:
-    case Parse.KOwn{_txt}:
-      {==}
-    case Parse.KCut{_src, _nn}:
-      {==}
+  {==}
 
 # a string key's value, owned
 law text_own:
-  for key: Parse.Key
-  {D1.own(Parse.put.text(key)) == Parse.put.text(ownk(key)) : V.Json}
+  for key: String
+  {D1.own(V.JStr{key}) == V.JStr{key} : V.Json}
 
 def text_own(key):
-  match key:
-    case Parse.KOwn{_txt}:
-      {==}
-    case Parse.KCut{_src, _nn}:
-      {==}
+  {==}
 
 # put, owned, is put of the owned value on the owned state
 law put_own:
@@ -134,9 +118,9 @@ def put_own(stk, root, vv, bad):
         case Parse.FObj{+pairs, +key, slot}:
           match slot:
             case Parse.SValue{}:
-              Equal.cong(V.Json, Parse.P, zz => Parse.P{bad, D1.own_m(root), Parse.FObj{zz, Parse.KOwn{""},
+              Equal.cong(V.Json, Parse.P, zz => Parse.P{bad, D1.own_m(root), Parse.FObj{zz, "",
                 Parse.SComma{}} <> owns(rest)},
-                D1.own(Parse.put.pair(key, vv, pairs)), Parse.put.pair(ownk(key), D1.own(vv), D1.own(pairs)),
+                D1.own(V.JPair{key, vv, pairs}), V.JPair{key, D1.own(vv), D1.own(pairs)},
                 pair_own(key, vv, pairs))
             case Parse.SComma{}:
               {==}
@@ -286,7 +270,7 @@ def ca_own(slot, items, rest, root, bad):
 law co_own:
   for slot: Parse.Slot
   for pairs: V.Json
-  for +key: Parse.Key
+  for +key: String
   for +rest: List<&2, Parse.Frame>
   for +root: Maybe<&2, V.Json>
   for +bad: Bool
@@ -323,23 +307,23 @@ def co_own(slot, pairs, key, rest, root, bad):
       +it = pairs
       Equal.trans(Parse.P, ownp(Parse.close_obj(Parse.FObj{it, key, Parse.SComma{}} <> rest, root, bad)),
         ownp(Parse.put(rest, root, V.JObj{V.reverse(it, V.JNil{})}, bad)), Parse.close_obj(Parse.FObj{D1.own(it),
-        ownk(key), Parse.SComma{}} <> owns(rest), D1.own_m(root), bad), Equal.cong(Parse.P, Parse.P, zz => ownp(zz),
+        key, Parse.SComma{}} <> owns(rest), D1.own_m(root), bad), Equal.cong(Parse.P, Parse.P, zz => ownp(zz),
         Parse.close_obj(Parse.FObj{it, key, Parse.SComma{}} <> rest, root, bad), Parse.put(rest, root,
         V.JObj{V.reverse(it, V.JNil{})}, bad),
         M3.close_obj_comma(it, key, rest, root, bad)),
         Equal.trans(Parse.P, ownp(Parse.put(rest, root, V.JObj{V.reverse(it, V.JNil{})}, bad)), Parse.put(owns(rest),
           D1.own_m(root), V.JObj{D1.own(V.reverse(it, V.JNil{}))}, bad), Parse.close_obj(Parse.FObj{D1.own(it),
-          ownk(key), Parse.SComma{}} <> owns(rest), D1.own_m(root), bad), put_own(rest, root, V.JObj{V.reverse(it,
+          key, Parse.SComma{}} <> owns(rest), D1.own_m(root), bad), put_own(rest, root, V.JObj{V.reverse(it,
           V.JNil{})}, bad),
         Equal.trans(Parse.P, Parse.put(owns(rest), D1.own_m(root), V.JObj{D1.own(V.reverse(it, V.JNil{}))}, bad),
           Parse.put(owns(rest), D1.own_m(root), V.JObj{V.reverse(D1.own(it), V.JNil{})}, bad),
-          Parse.close_obj(Parse.FObj{D1.own(it), ownk(key), Parse.SComma{}} <> owns(rest), D1.own_m(root), bad),
+          Parse.close_obj(Parse.FObj{D1.own(it), key, Parse.SComma{}} <> owns(rest), D1.own_m(root), bad),
           Equal.cong(V.Json, Parse.P, zz => Parse.put(owns(rest), D1.own_m(root), V.JObj{zz}, bad),
           D1.own(V.reverse(it, V.JNil{})),
         V.reverse(D1.own(it), V.JNil{}), own_rev(it, V.JNil{})),
-        Equal.sym(Parse.P, Parse.close_obj(Parse.FObj{D1.own(it), ownk(key), Parse.SComma{}} <> owns(rest),
+        Equal.sym(Parse.P, Parse.close_obj(Parse.FObj{D1.own(it), key, Parse.SComma{}} <> owns(rest),
           D1.own_m(root), bad), Parse.put(owns(rest), D1.own_m(root), V.JObj{V.reverse(D1.own(it), V.JNil{})},
-          bad), M3.close_obj_comma(D1.own(it), ownk(key), owns(rest), D1.own_m(root), bad)))))
+          bad), M3.close_obj_comma(D1.own(it), key, owns(rest), D1.own_m(root), bad)))))
     case Parse.SValue{}:
       match pairs:
         case V.JNull{}:
@@ -497,66 +481,66 @@ def comma_own(stk, _root, _bad):
 law str_own:
   for +stk: List<&2, Parse.Frame>
   for +root: Maybe<&2, V.Json>
-  for +key: Parse.Key
+  for +key: String
   for +bad: Bool
-  {ownp(Parse.put.str(stk, root, key, bad)) == Parse.put.str(owns(stk), D1.own_m(root), ownk(key), bad) : Parse.P}
+  {ownp(Parse.put.str(stk, root, key, bad)) == Parse.put.str(owns(stk), D1.own_m(root), key, bad) : Parse.P}
 
 def str_own(stk, root, key, bad):
   match stk:
     case Nil{}:
-      Equal.trans(Parse.P, ownp(Parse.put([], root, Parse.put.text(key), bad)),
-        Parse.put(owns([]), D1.own_m(root), D1.own(Parse.put.text(key)), bad),
-        Parse.put(owns([]), D1.own_m(root), Parse.put.text(ownk(key)), bad),
-        put_own([], root, Parse.put.text(key), bad),
-        Equal.cong(V.Json, Parse.P, zz => Parse.put(owns([]), D1.own_m(root), zz, bad), D1.own(Parse.put.text(key)),
-          Parse.put.text(ownk(key)), text_own(key)))
+      Equal.trans(Parse.P, ownp(Parse.put([], root, V.JStr{key}, bad)),
+        Parse.put(owns([]), D1.own_m(root), D1.own(V.JStr{key}), bad),
+        Parse.put(owns([]), D1.own_m(root), V.JStr{key}, bad),
+        put_own([], root, V.JStr{key}, bad),
+        Equal.cong(V.Json, Parse.P, zz => Parse.put(owns([]), D1.own_m(root), zz, bad), D1.own(V.JStr{key}),
+          V.JStr{key}, text_own(key)))
     case fr <> +rest:
       match fr:
         case Parse.FArr{+items, +slot}:
-          Equal.trans(Parse.P, ownp(Parse.put(Parse.FArr{items, slot} <> rest, root, Parse.put.text(key), bad)),
-            Parse.put(owns(Parse.FArr{items, slot} <> rest), D1.own_m(root), D1.own(Parse.put.text(key)), bad),
-            Parse.put(owns(Parse.FArr{items, slot} <> rest), D1.own_m(root), Parse.put.text(ownk(key)), bad),
-            put_own(Parse.FArr{items, slot} <> rest, root, Parse.put.text(key), bad),
+          Equal.trans(Parse.P, ownp(Parse.put(Parse.FArr{items, slot} <> rest, root, V.JStr{key}, bad)),
+            Parse.put(owns(Parse.FArr{items, slot} <> rest), D1.own_m(root), D1.own(V.JStr{key}), bad),
+            Parse.put(owns(Parse.FArr{items, slot} <> rest), D1.own_m(root), V.JStr{key}, bad),
+            put_own(Parse.FArr{items, slot} <> rest, root, V.JStr{key}, bad),
             Equal.cong(V.Json, Parse.P, zz => Parse.put(owns(Parse.FArr{items, slot} <> rest), D1.own_m(root), zz,
-              bad), D1.own(Parse.put.text(key)),
-              Parse.put.text(ownk(key)), text_own(key)))
+              bad), D1.own(V.JStr{key}),
+              V.JStr{key}, text_own(key)))
         case Parse.FObj{+pairs, +k2, slot}:
           match slot:
             case Parse.SKey{}:
               {==}
             case Parse.SValue{}:
               Equal.trans(Parse.P, ownp(Parse.put(Parse.FObj{pairs, k2, Parse.SValue{}} <> rest, root,
-                Parse.put.text(key), bad)),
+                V.JStr{key}, bad)),
                 Parse.put(owns(Parse.FObj{pairs, k2, Parse.SValue{}} <> rest), D1.own_m(root),
-                  D1.own(Parse.put.text(key)), bad),
+                  D1.own(V.JStr{key}), bad),
                 Parse.put(owns(Parse.FObj{pairs, k2, Parse.SValue{}} <> rest), D1.own_m(root),
-                  Parse.put.text(ownk(key)), bad),
-                put_own(Parse.FObj{pairs, k2, Parse.SValue{}} <> rest, root, Parse.put.text(key), bad),
+                  V.JStr{key}, bad),
+                put_own(Parse.FObj{pairs, k2, Parse.SValue{}} <> rest, root, V.JStr{key}, bad),
                 Equal.cong(V.Json, Parse.P, zz => Parse.put(owns(Parse.FObj{pairs, k2, Parse.SValue{}} <> rest),
-                  D1.own_m(root), zz, bad), D1.own(Parse.put.text(key)),
-                  Parse.put.text(ownk(key)), text_own(key)))
+                  D1.own_m(root), zz, bad), D1.own(V.JStr{key}),
+                  V.JStr{key}, text_own(key)))
             case Parse.SComma{}:
               Equal.trans(Parse.P, ownp(Parse.put(Parse.FObj{pairs, k2, Parse.SComma{}} <> rest, root,
-                Parse.put.text(key), bad)),
+                V.JStr{key}, bad)),
                 Parse.put(owns(Parse.FObj{pairs, k2, Parse.SComma{}} <> rest), D1.own_m(root),
-                  D1.own(Parse.put.text(key)), bad),
+                  D1.own(V.JStr{key}), bad),
                 Parse.put(owns(Parse.FObj{pairs, k2, Parse.SComma{}} <> rest), D1.own_m(root),
-                  Parse.put.text(ownk(key)), bad),
-                put_own(Parse.FObj{pairs, k2, Parse.SComma{}} <> rest, root, Parse.put.text(key), bad),
+                  V.JStr{key}, bad),
+                put_own(Parse.FObj{pairs, k2, Parse.SComma{}} <> rest, root, V.JStr{key}, bad),
                 Equal.cong(V.Json, Parse.P, zz => Parse.put(owns(Parse.FObj{pairs, k2, Parse.SComma{}} <> rest),
-                  D1.own_m(root), zz, bad), D1.own(Parse.put.text(key)),
-                  Parse.put.text(ownk(key)), text_own(key)))
+                  D1.own_m(root), zz, bad), D1.own(V.JStr{key}),
+                  V.JStr{key}, text_own(key)))
             case Parse.SColon{}:
               Equal.trans(Parse.P, ownp(Parse.put(Parse.FObj{pairs, k2, Parse.SColon{}} <> rest, root,
-                Parse.put.text(key), bad)),
+                V.JStr{key}, bad)),
                 Parse.put(owns(Parse.FObj{pairs, k2, Parse.SColon{}} <> rest), D1.own_m(root),
-                  D1.own(Parse.put.text(key)), bad),
+                  D1.own(V.JStr{key}), bad),
                 Parse.put(owns(Parse.FObj{pairs, k2, Parse.SColon{}} <> rest), D1.own_m(root),
-                  Parse.put.text(ownk(key)), bad),
-                put_own(Parse.FObj{pairs, k2, Parse.SColon{}} <> rest, root, Parse.put.text(key), bad),
+                  V.JStr{key}, bad),
+                put_own(Parse.FObj{pairs, k2, Parse.SColon{}} <> rest, root, V.JStr{key}, bad),
                 Equal.cong(V.Json, Parse.P, zz => Parse.put(owns(Parse.FObj{pairs, k2, Parse.SColon{}} <> rest),
-                  D1.own_m(root), zz, bad), D1.own(Parse.put.text(key)),
-                  Parse.put.text(ownk(key)), text_own(key)))
+                  D1.own_m(root), zz, bad), D1.own(V.JStr{key}),
+                  V.JStr{key}, text_own(key)))
 
 # a word's value, with the literal tests named, holds no span
 law word_own.go:
@@ -604,124 +588,6 @@ def sw_own(ok, raw, bad, root, stk):
           Parse.word(raw), word_own.go(String.eq(raw, "null"), String.eq(raw, "true"), String.eq(raw, "false"), raw)))
     case False{}:
       {==}
-
-# the literal a word is, by its tests
-law word_is:
-  for b1: Bool
-  for b2: Bool
-  for b3: Bool
-  for +raw: String
-  for e1: {String.eq(raw, "null") == b1 : Bool}
-  for e2: {String.eq(raw, "true") == b2 : Bool}
-  for e3: {String.eq(raw, "false") == b3 : Bool}
-  {Parse.word(raw) == Bool.pick(V.Json, b1, V.JNull{}, Bool.pick(V.Json, b2, V.JBool{True{}}, Bool.pick(V.Json, b3,
-    V.JBool{False{}}, V.JNum{raw}))) : V.Json}
-
-def word_is(_b1, b2, b3, raw, e1, e2, e3):
-  %e1 : {Parse.word(raw) == Bool.pick(V.Json, _, V.JNull{}, Bool.pick(V.Json, b2, V.JBool{True{}}, Bool.pick(V.Json,
-    b3, V.JBool{False{}}, V.JNum{raw}))) : V.Json}
-  %e2 : {Parse.word(raw) == Bool.pick(V.Json, String.eq(raw, "null"), V.JNull{}, Bool.pick(V.Json, _, V.JBool{True{}},
-    Bool.pick(V.Json, b3, V.JBool{False{}}, V.JNum{raw}))) : V.Json}
-  %e3 : {Parse.word(raw) == Bool.pick(V.Json, String.eq(raw, "null"), V.JNull{}, Bool.pick(V.Json, String.eq(raw,
-    "true"), V.JBool{True{}}, Bool.pick(V.Json, _, V.JBool{False{}}, V.JNum{raw}))) : V.Json}
-  {==}
-
-# a number span's check, against the word's
-law sk_word:
-  for ok: Bool
-  for +raw: String
-  for +bad: Bool
-  for +root: Maybe<&2, V.Json>
-  for +stk: List<&2, Parse.Frame>
-  for ew: {Parse.word(raw) == V.JNum{raw} : V.Json}
-  {Parse.step.span.open(Parse.P{bad, root, stk}, Parse.step.span.ok(raw, ok)) == Parse.step.word.go(raw, Parse.P{bad,
-    root, stk}, ok) : Parse.P}
-
-def sk_word(ok, raw, bad, root, stk, ew):
-  match ok:
-    case True{}:
-      Equal.cong(V.Json, Parse.P, zz => Parse.put(stk, root, zz, bad), V.JNum{raw}, Parse.word(raw),
-        Equal.sym(V.Json, Parse.word(raw), V.JNum{raw}, ew))
-    case False{}:
-      {==}
-
-# a word span against its word, with the literal tests named
-law span_word.go:
-  for b1: Bool
-  for b2: Bool
-  for b3: Bool
-  for +src: String
-  for +nn: U32
-  for +bad: Bool
-  for +root: Maybe<&2, V.Json>
-  for +stk: List<&2, Parse.Frame>
-  for +e1: {String.eq(V.span.str(src, nn, U32.is_zero(nn)), "null") == b1 : Bool}
-  for +e2: {String.eq(V.span.str(src, nn, U32.is_zero(nn)), "true") == b2 : Bool}
-  for +e3: {String.eq(V.span.str(src, nn, U32.is_zero(nn)), "false") == b3 : Bool}
-  {Parse.step.span.open(Parse.P{bad, root, stk}, Parse.step.span.go(src, nn, b1, b2, b3)) ==
-    Parse.step.word.go(V.span.str(src, nn, U32.is_zero(nn)), Parse.P{bad, root, stk}, Bool.or(b1, Bool.or(b2,
-      Bool.or(b3, V.num.ok(V.span.str(src, nn, U32.is_zero(nn))))))) : Parse.P}
-
-def span_word.go(b1, b2, b3, src, nn, bad, root, stk, e1, e2, e3):
-  match b1:
-    case True{}:
-      Equal.cong(V.Json, Parse.P, zz => Parse.put(stk, root, zz, bad), V.JNull{}, Parse.word(V.span.str(src, nn,
-        U32.is_zero(nn))),
-        Equal.sym(V.Json, Parse.word(V.span.str(src, nn, U32.is_zero(nn))), V.JNull{}, word_is(True{}, b2, b3,
-          V.span.str(src, nn, U32.is_zero(nn)), e1, e2, e3)))
-    case False{}:
-      match b2:
-        case True{}:
-          Equal.cong(V.Json, Parse.P, zz => Parse.put(stk, root, zz, bad), V.JBool{True{}}, Parse.word(V.span.str(src,
-            nn, U32.is_zero(nn))),
-            Equal.sym(V.Json, Parse.word(V.span.str(src, nn, U32.is_zero(nn))), V.JBool{True{}}, word_is(False{},
-              True{}, b3, V.span.str(src, nn, U32.is_zero(nn)), e1, e2, e3)))
-        case False{}:
-          match b3:
-            case True{}:
-              Equal.cong(V.Json, Parse.P, zz => Parse.put(stk, root, zz, bad), V.JBool{False{}},
-                Parse.word(V.span.str(src, nn, U32.is_zero(nn))),
-                Equal.sym(V.Json, Parse.word(V.span.str(src, nn, U32.is_zero(nn))), V.JBool{False{}}, word_is(False{},
-                  False{}, True{}, V.span.str(src, nn, U32.is_zero(nn)), e1, e2, e3)))
-            case False{}:
-              +raw = {V.span.str(src, nn, U32.is_zero(nn)) : String}
-              et = Equal.sym(String, V.span.text(src, nn), raw, M5.span_text(src, nn))
-              %et : {Parse.step.span.open(Parse.P{bad, root, stk}, Parse.step.span.use(_)) == Parse.step.word.go(raw,
-                Parse.P{bad, root, stk}, V.num.ok(raw)) : Parse.P}
-              sk_word(V.num.ok(V.span.str(src, nn, U32.is_zero(nn))), V.span.str(src, nn, U32.is_zero(nn)), bad, root,
-                stk,
-                word_is(False{}, False{}, False{}, V.span.str(src, nn, U32.is_zero(nn)), e1, e2, e3))
-
-# a word span acts as the word it covers
-law span_word:
-  for +src: String
-  for +nn: U32
-  for +bad: Bool
-  for +root: Maybe<&2, V.Json>
-  for +stk: List<&2, Parse.Frame>
-  {Parse.step.span(src, nn, Parse.P{bad, root, stk}) == Parse.step.word(V.span.str(src, nn, U32.is_zero(nn)),
-    Parse.P{bad, root, stk}) : Parse.P}
-
-def span_word(src, nn, bad, root, stk):
-  +zz = U32.is_zero(nn)
-  s1 = Equal.sym(Bool, V.span.eq(src, nn, "null"), String.eq(V.span.str(src, nn, U32.is_zero(nn)), "null"),
-    M1.span_eq_go(src, zz, "null", nn))
-  s2 = Equal.sym(Bool, V.span.eq(src, nn, "true"), String.eq(V.span.str(src, nn, U32.is_zero(nn)), "true"),
-    M1.span_eq_go(src, zz, "true", nn))
-  s3 = Equal.sym(Bool, V.span.eq(src, nn, "false"), String.eq(V.span.str(src, nn, U32.is_zero(nn)), "false"),
-    M1.span_eq_go(src, zz, "false", nn))
-  %s1 : {Parse.step.span.open(Parse.P{bad, root, stk}, Parse.step.span.go(src, nn, _, V.span.eq(src, nn, "true"),
-    V.span.eq(src, nn, "false"))) == Parse.step.word(V.span.str(src, nn, U32.is_zero(nn)), Parse.P{bad, root,
-      stk}) : Parse.P}
-  %s2 : {Parse.step.span.open(Parse.P{bad, root, stk}, Parse.step.span.go(src, nn, String.eq(V.span.str(src, nn,
-    U32.is_zero(nn)), "null"), _,
-    V.span.eq(src, nn, "false"))) == Parse.step.word(V.span.str(src, nn, U32.is_zero(nn)), Parse.P{bad, root,
-      stk}) : Parse.P}
-  %s3 : {Parse.step.span.open(Parse.P{bad, root, stk}, Parse.step.span.go(src, nn, String.eq(V.span.str(src, nn,
-    U32.is_zero(nn)), "null"), String.eq(V.span.str(src, nn, U32.is_zero(nn)), "true"),
-    _)) == Parse.step.word(V.span.str(src, nn, U32.is_zero(nn)), Parse.P{bad, root, stk}) : Parse.P}
-  span_word.go(String.eq(V.span.str(src, nn, U32.is_zero(nn)), "null"), String.eq(V.span.str(src, nn, U32.is_zero(nn)),
-    "true"), String.eq(V.span.str(src, nn, U32.is_zero(nn)), "false"), src, nn, bad, root, stk, {==}, {==}, {==})
 
 # opening an array, owned
 law oa_own:
@@ -807,26 +673,11 @@ def step_own(tok, st):
     case Lex.TStr{+txt}:
       match st:
         case Parse.P{+bad, +root, +stk}:
-          str_own(stk, root, Parse.KOwn{txt}, bad)
+          str_own(stk, root, txt, bad)
     case Lex.TWord{+raw}:
       match st:
         case Parse.P{+bad, +root, +stk}:
           sw_own(Parse.word.ok(raw), raw, bad, root, stk)
-    case Lex.TStrS{+src, +nn}:
-      match st:
-        case Parse.P{+bad, +root, +stk}:
-          str_own(stk, root, Parse.KCut{src, nn}, bad)
-    case Lex.TWordS{+src, +nn}:
-      match st:
-        case Parse.P{+bad, +root, +stk}:
-          Equal.trans(Parse.P, ownp(Parse.step.span(src, nn, Parse.P{bad, root, stk})),
-            ownp(Parse.step.word(V.span.str(src, nn, U32.is_zero(nn)), Parse.P{bad, root, stk})),
-            Parse.step.word(V.span.str(src, nn, U32.is_zero(nn)), Parse.P{bad, D1.own_m(root), owns(stk)}),
-            Equal.cong(Parse.P, Parse.P, zz => ownp(zz), Parse.step.span(src, nn, Parse.P{bad, root, stk}),
-              Parse.step.word(V.span.str(src, nn, U32.is_zero(nn)), Parse.P{bad, root, stk}), span_word(src, nn, bad,
-                root, stk)),
-            sw_own(Parse.word.ok(V.span.str(src, nn, U32.is_zero(nn))), V.span.str(src, nn, U32.is_zero(nn)), bad,
-              root, stk))
     case Lex.TBad{}:
       match st:
         case Parse.P{+bad, +root, +stk}:
@@ -969,12 +820,10 @@ def run_pass(cs, lx, tt):
 # laws/ParsesExactlyJsonTexts.bend: the tokens of a text parse accepts are its value's
 
 # the token a key stands for
-def ktok(key: Parse.Key) -> Lex.Tok:
+def ktok(key: String) -> Lex.Tok:
   match key:
-    case Parse.KOwn{txt}:
+    case txt:
       Lex.TStr{txt}
-    case Parse.KCut{src, +nn}:
-      Lex.TStr{V.span.str(src, nn, U32.is_zero(nn))}
 
 # a comma on top when cells came before
 def sepr(cells: V.Json, acc: List<&2, Lex.Tok>) -> List<&2, Lex.Tok>:

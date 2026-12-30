@@ -23,6 +23,7 @@ import ./StringTokens.bend as M11
 import ./WellFormedCells.bend as M12
 import ./WordArithmetic.bend as M13
 import ./WordLexing.bend as M14
+import ./ReaderFeed.bend as Rd
 
 # WP-P1: parse on a well-formed value's tokens gives the value back, strings
 # owned and fixed
@@ -239,27 +240,6 @@ def str_in(ps, h, acc):
     Lex.run(String.to_list(D2.spell(ps) ++ "\""), Lex.Lex{Lex.Str{}, [], acc}), Lex.Lex{Lex.Idle{}, [],
     Lex.TStr{D2.spelled(ps)} <> acc}, M11.seq("\"", D2.spell(ps) ++ "\"", Lex.Lex{Lex.Idle{}, [], acc},
     Lex.Lex{Lex.Str{}, [], acc}, {==}), M10.spell_in(ps, h, "", acc))
-
-# the lexer on three strings, the last split off
-law run_assoc:
-  for +aa: String
-  for +bb: String
-  for +cc: String
-  for +st: Lex.Lex
-  {Lex.run(String.to_list(aa ++ bb ++ cc), st) == Lex.run(String.to_list(cc), Lex.run(String.to_list(aa ++ bb),
-    st)) : Lex.Lex}
-
-def run_assoc(aa, bb, cc, st):
-  Equal.trans(Lex.Lex, Lex.run(String.to_list(aa ++ bb ++ cc), st), Lex.run(String.to_list(bb ++ cc),
-    Lex.run(String.to_list(aa), st)), Lex.run(String.to_list(cc), Lex.run(String.to_list(aa ++ bb), st)),
-        M11.run_app(aa,
-    bb ++ cc, st), Equal.trans(Lex.Lex, Lex.run(String.to_list(bb ++ cc), Lex.run(String.to_list(aa), st)),
-    Lex.run(String.to_list(cc), Lex.run(String.to_list(bb), Lex.run(String.to_list(aa), st))),
-    Lex.run(String.to_list(cc), Lex.run(String.to_list(aa ++ bb), st)), M11.run_app(bb, cc, Lex.run(String.to_list(aa),
-    st)), Equal.cong(Lex.Lex, Lex.Lex, zz => Lex.run(String.to_list(cc), zz), Lex.run(String.to_list(bb),
-    Lex.run(String.to_list(aa), st)), Lex.run(String.to_list(aa ++ bb), st), Equal.sym(Lex.Lex,
-    Lex.run(String.to_list(aa ++ bb), st), Lex.run(String.to_list(bb), Lex.run(String.to_list(aa), st)), M11.run_app(aa,
-    bb, st)))))
 
 # an object member's name, colon and whitespace, between tokens, are their
 # tokens
@@ -986,7 +966,7 @@ def gwf(gg, kk, h):
     case D2.GObj{+a1, +a2, +a3, +a4, +a5, +a6, +a7}:
       match kk:
         case D2.GKVal{}:
-          M12.pair_wf(Parse.KOwn{D2.spelled(a2)}, L2.g.val(a5), L2.g.val(a7), gwf(a5, D2.GKVal{},
+          M12.pair_wf(D2.spelled(a2), L2.g.val(a5), L2.g.val(a7), gwf(a5, D2.GKVal{},
             M4.and_left(D2.g.ok(a5, D2.GKVal{}), Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{})),
             M4.and_right(D1.all_ws(a4), Bool.and(D2.g.ok(a5, D2.GKVal{}), Bool.and(D1.all_ws(a6), D2.g.ok(a7,
             D2.GKObj{}))), M4.and_right(D1.all_ws(a3), Bool.and(D1.all_ws(a4), Bool.and(D2.g.ok(a5, D2.GKVal{}),
@@ -1035,7 +1015,7 @@ def gwf(gg, kk, h):
         case D2.GKArr{}:
           M4.no({V.wf.go(L2.g.val(D2.GNextM{a1, a2, a3, a4, a5, a6, a7}), shp(D2.GKArr{})) == True{} : Bool}, h)
         case D2.GKObj{}:
-          M12.pair_wf(Parse.KOwn{D2.spelled(a2)}, L2.g.val(a5), L2.g.val(a7), gwf(a5, D2.GKVal{},
+          M12.pair_wf(D2.spelled(a2), L2.g.val(a5), L2.g.val(a7), gwf(a5, D2.GKVal{},
             M4.and_left(D2.g.ok(a5, D2.GKVal{}), Bool.and(D1.all_ws(a6), D2.g.ok(a7, D2.GKObj{})),
             M4.and_right(D1.all_ws(a4), Bool.and(D2.g.ok(a5, D2.GKVal{}), Bool.and(D1.all_ws(a6), D2.g.ok(a7,
             D2.GKObj{}))), M4.and_right(D1.all_ws(a3), Bool.and(D1.all_ws(a4), Bool.and(D2.g.ok(a5, D2.GKVal{}),
@@ -1254,6 +1234,7 @@ def lex_text(gg, wa, wb, h_g, h_a, h_b):
     V.WVal{})))))))))
 
 def L2.text_some(gg, wa, wb, h_g, h_a, h_b, h_s):
+  %Rd.told(wa ++ D2.g.text(gg) ++ wb) : {D1.own_m(_) == Some{L2.g.val(gg)} : Maybe<&2, V.Json>}
   Equal.trans(Maybe<&2, V.Json>, D1.own_m(Parse.finish(Parse.run(Lex.tokens(wa ++ D2.g.text(gg) ++ wb),
     Parse.P{False{}, None{}, Nil{}}))), Parse.finish(M8.ownp(Parse.run(Lex.tokens(wa ++ D2.g.text(gg) ++ wb),
     Parse.P{False{}, None{}, Nil{}}))), Some{L2.g.val(gg)},
@@ -1270,7 +1251,7 @@ def L2.text_some(gg, wa, wb, h_g, h_a, h_b, h_s):
     Nil{}})), M4.dens(Lex.tokens(wa ++ D2.g.text(gg) ++ wb)), M12.tj_r(L2.g.val(gg), V.WVal{}), Equal.trans(List<&2,
     Lex.Tok>, M4.dens(Lex.tokens(wa ++ D2.g.text(gg) ++ wb)),
     M4.dens(Lex.finish(Lex.run(String.to_list(wa ++ D2.g.text(gg) ++ wb), Lex.Lex{Lex.Idle{}, [], []}))),
-    M12.tj_r(L2.g.val(gg), V.WVal{}), M2.lexers_agree(wa ++ D2.g.text(gg) ++ wb, h_s), Equal.trans(List<&2, Lex.Tok>,
+    M12.tj_r(L2.g.val(gg), V.WVal{}), {==}, Equal.trans(List<&2, Lex.Tok>,
     M4.dens(Lex.finish(Lex.run(String.to_list(wa ++ D2.g.text(gg) ++ wb), Lex.Lex{Lex.Idle{}, [], []}))),
     M4.dens(M12.tj_r(L2.g.val(gg), V.WVal{})), M12.tj_r(L2.g.val(gg), V.WVal{}), Equal.cong(List<&2, Lex.Tok>, List<&2,
     Lex.Tok>, zz => M4.dens(zz), Lex.finish(Lex.run(String.to_list(wa ++ D2.g.text(gg) ++ wb), Lex.Lex{Lex.Idle{}, [],
@@ -1605,17 +1586,17 @@ law tk_of:
   for +nn: U32
   for +bf: List<&2, Char>
   for +ww: String
-  for e_r: {Lex.tokens.rev(cut, nn, U32.is_zero(nn), []) == bf : List<&2, Char>}
+  for e_r: {Pull.copy.rev(cut, nn, U32.is_zero(nn), []) == bf : List<&2, Char>}
   for e_t: {Lex.text(bf) == ww : String}
   {D1.take(ww, U32.to_nat(nn)) == ww : String}
 
 def tk_of(cut, nn, bf, ww, e_r, e_t):
   +kk = U32.to_nat(nn)
   +ew = Equal.trans(String, ww, Lex.text(bf), D1.take(cut, kk), Equal.sym(String, Lex.text(bf), ww, e_t),
-    Equal.trans(String, Lex.text(bf), Lex.text(Lex.tokens.rev(cut, nn, U32.is_zero(nn), [])), D1.take(cut, kk),
-      Equal.cong(List<&2, Char>, String, xx => Lex.text(xx), bf, Lex.tokens.rev(cut, nn, U32.is_zero(nn), []),
-        Equal.sym(List<&2, Char>, Lex.tokens.rev(cut, nn, U32.is_zero(nn), []), bf, e_r)),
-      Equal.trans(String, Lex.text(Lex.tokens.rev(cut, nn, U32.is_zero(nn), [])),
+    Equal.trans(String, Lex.text(bf), Lex.text(Pull.copy.rev(cut, nn, U32.is_zero(nn), [])), D1.take(cut, kk),
+      Equal.cong(List<&2, Char>, String, xx => Lex.text(xx), bf, Pull.copy.rev(cut, nn, U32.is_zero(nn), []),
+        Equal.sym(List<&2, Char>, Pull.copy.rev(cut, nn, U32.is_zero(nn), []), bf, e_r)),
+      Equal.trans(String, Lex.text(Pull.copy.rev(cut, nn, U32.is_zero(nn), [])),
         V.span.str(cut, nn, U32.is_zero(nn)), D1.take(cut, kk),
         M2.text_span(cut, nn, U32.is_zero(nn)), M13.span_take(cut, nn))))
   Equal.trans(String, D1.take(ww, kk), D1.take(D1.take(cut, kk), kk), ww,
@@ -1666,7 +1647,7 @@ def finok(t: String, stop: Pull.Stop, cur: Pull.Cur) -> Type:
     case Pull.SEv{Pull.EErr{}}:
       Unit
     case Pull.SEv{Pull.EEnd{}}:
-      {D1.is_some(Ezjson.parse(t)) == True{} : Bool}
+      {D1.is_some(Parse.parse(t)) == True{} : Bool}
     case Pull.SEv{_}:
       M4.cinv(t, cur)
     case Pull.SSkip{}:
@@ -1691,7 +1672,7 @@ def wminv(
 ) -> Type:
   ({done == False{} : Bool} & ({Pull.expect.val.go(stack) == True{} : Bool} & ({D1.short(x) == True{} : Bool}
     & ({num == nfold(Lex.text(buf), V.NStart{}) : V.Num} & (&cut: String -> ({M12.sdrop(cut, nn, U32.is_zero(nn)) == x
-      : String} & ({Lex.tokens.rev(cut, nn, U32.is_zero(nn), []) == buf : List<&2, Char>} & ({D1.short(cut) == True{}
+      : String} & ({Pull.copy.rev(cut, nn, U32.is_zero(nn), []) == buf : List<&2, Char>} & ({D1.short(cut) == True{}
         : Bool} & (&tk: List<&2, Lex.Tok> -> (M4.lx_e(t, x, Lex.Lex{Lex.Word{}, buf, tk})
           & {M4.prel(stack, False{}, M4.pst(Lex.Lex{Lex.Idle{}, [], tk})) == True{} : Bool}))))))))))
 
@@ -2430,14 +2411,14 @@ law wb.at:
   for +hsx: {D1.short(SCon{ch, rr}) == True{} : Bool}
   for +hn: {num == nfold(Lex.text(buf), V.NStart{}) : V.Num}
   for +e_d: {M12.sdrop(cut, nn, U32.is_zero(nn)) == SCon{ch, rr} : String}
-  for +e_r: {Lex.tokens.rev(cut, nn, U32.is_zero(nn), []) == buf : List<&2, Char>}
+  for +e_r: {Pull.copy.rev(cut, nn, U32.is_zero(nn), []) == buf : List<&2, Char>}
   for +h_c: {D1.short(cut) == True{} : Bool}
   for +e: M4.lx_e(tt, SCon{ch, rr}, lxw(buf, tk))
   for +hp: {M4.prel(stack, False{}, M4.pst(lxi(tk))) == True{} : Bool}
   for ob: Bool
   for +eob: {M4.is_other(Lex.classify(ch)) == ob : Bool}
   for ih: @buf2: List<&2, Char> -> @nn2: U32 -> @num2: V.Num -> {num2 == nfold(Lex.text(buf2), V.NStart{}) : V.Num} ->
-    {M12.sdrop(cut, nn2, U32.is_zero(nn2)) == rr : String} -> {Lex.tokens.rev(cut, nn2, U32.is_zero(nn2), []) == buf2
+    {M12.sdrop(cut, nn2, U32.is_zero(nn2)) == rr : String} -> {Pull.copy.rev(cut, nn2, U32.is_zero(nn2), []) == buf2
     : List<&2, Char>} -> M4.lx_e(tt, rr, lxw(buf2, tk)) -> sinv(tt, "", Pull.word.burst(rr, buf2, nn2, num2, stack,
     Pull.GNext{}, False{}))
   sinv(tt, "", Pull.word.burst(SCon{ch, rr}, buf, nn, num, stack, Pull.GNext{}, False{}))
@@ -2453,10 +2434,10 @@ def wb.at(tt, ch, rr, buf, nn, num, stack, tk, cut, hv, hsx, hn, e_d, e_r, h_c, 
       +top = M2.pos_ne(cut, nn, 4294967295, U32.is_zero(nn), {==}, h_c, ch, rr, e_d)
       ih(ch <> buf, U32.add(nn, 1), V.num.ok.step(num, Char.to_u32(ch)), nfold_push(buf, ch, num, hn),
         M2.sdrop_grow(cut, nn, U32.is_zero(nn), {==}, top, ch, rr, e_d),
-        Equal.trans(List<&2, Char>, Lex.tokens.rev(cut, U32.add(nn, 1), U32.is_zero(U32.add(nn, 1)), []),
-          ch <> Lex.tokens.rev(cut, nn, U32.is_zero(nn), []), ch <> buf,
+        Equal.trans(List<&2, Char>, Pull.copy.rev(cut, U32.add(nn, 1), U32.is_zero(U32.add(nn, 1)), []),
+          ch <> Pull.copy.rev(cut, nn, U32.is_zero(nn), []), ch <> buf,
           M2.rev_grow(cut, nn, U32.is_zero(nn), {==}, top, ch, rr, e_d, []),
-          Equal.cong(List<&2, Char>, List<&2, Char>, xx => ch <> xx, Lex.tokens.rev(cut, nn, U32.is_zero(nn), []), buf,
+          Equal.cong(List<&2, Char>, List<&2, Char>, xx => ch <> xx, Pull.copy.rev(cut, nn, U32.is_zero(nn), []), buf,
             e_r)),
         Equal.trans(Lex.Lex, Lex.run(String.to_list(tt), M4.lx0()), Lex.run(String.to_list(rr), Lex.step(Lex.Word{},
           Lex.classify(ch), ch, buf, tk)), Lex.run(String.to_list(rr), lxw(ch <> buf, tk)), e,
@@ -2487,7 +2468,7 @@ law wb:
   for +hsx: {D1.short(xx) == True{} : Bool}
   for +hn: {num == nfold(Lex.text(buf), V.NStart{}) : V.Num}
   for +e_d: {M12.sdrop(cut, nn, U32.is_zero(nn)) == xx : String}
-  for +e_r: {Lex.tokens.rev(cut, nn, U32.is_zero(nn), []) == buf : List<&2, Char>}
+  for +e_r: {Pull.copy.rev(cut, nn, U32.is_zero(nn), []) == buf : List<&2, Char>}
   for +h_c: {D1.short(cut) == True{} : Bool}
   for +e: M4.lx_e(tt, xx, lxw(buf, tk))
   for +hp: {M4.prel(stack, False{}, M4.pst(lxi(tk))) == True{} : Bool}

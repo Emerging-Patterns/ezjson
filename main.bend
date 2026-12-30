@@ -10,7 +10,7 @@
 import Base
 import ./src/facts.bend as _Facts
 import ./src/value.bend as Value
-import ./src/parse.bend as Parse
+import ./src/read.bend as Read
 import ./src/print.bend as Print
 import ./src/pull.bend as Pull
 import ./src/fixed.bend as Fixed
@@ -18,7 +18,7 @@ import ./src/js.bend as Js
 
 # a text as a value, or None when it is not JSON
 def parse(txt: String) -> Maybe<&2, Value.Json>:
-  Parse.parse(txt)
+  Read.parse(txt)
 
 # a value as compact JSON
 def print(val: Value.Json) -> String:

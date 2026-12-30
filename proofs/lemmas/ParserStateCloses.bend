@@ -7,6 +7,7 @@ import ../../src/parse.bend as Parse
 import ../../laws/BuiltValuesWellFormed.bend as L1
 import ./LexemeOrder.bend as M1
 import ./WellFormedCells.bend as M2
+import ./ReaderFeed.bend as Rd
 
 # laws/BuiltValuesWellFormed.bend, the parse half: parse's state only ever holds well-formed values
 
@@ -42,14 +43,12 @@ def pinv(st: Parse.P) -> Type:
 
 # a string key's text is well-formed
 law text_wf:
-  for key: Parse.Key
-  {V.wf(Parse.put.text(key)) == True{} : Bool}
+  for key: String
+  {V.wf(V.JStr{key}) == True{} : Bool}
 
 def text_wf(key):
   match key:
-    case Parse.KOwn{_txt}:
-      {==}
-    case Parse.KCut{_src, _nn}:
+    case _txt:
       {==}
 
 # well-formed array cells reversed onto well-formed cells
@@ -114,12 +113,12 @@ def rev_wf_obj(cells, acc, hc, ha):
       M1.no({V.wf.go(V.reverse(V.JCons{x1, x2}, acc), V.WObj{}) == True{} : Bool}, hc)
     case V.JPair{+x1, +x2, +x3}:
       rev_wf_obj(x3, V.JPair{x1, x2, acc}, M1.stop_r(V.wf(x2), V.wf.go(x3, V.WObj{}), hc),
-        M2.pair_wf(Parse.KOwn{x1}, x2, acc, M1.stop_l(V.wf(x2), V.wf.go(x3, V.WObj{}), hc), ha))
+        M2.pair_wf(x1, x2, acc, M1.stop_l(V.wf(x2), V.wf.go(x3, V.WObj{}), hc), ha))
     case V.JSpan{+x1, +x2}:
       M1.no({V.wf.go(V.reverse(V.JSpan{x1, x2}, acc), V.WObj{}) == True{} : Bool}, hc)
     case V.JBind{+x1, +x2, +x3, +x4}:
       rev_wf_obj(x4, V.JBind{x1, x2, x3, acc}, M1.stop_r(V.wf(x3), V.wf.go(x4, V.WObj{}), hc),
-        M2.pair_wf(Parse.KCut{x1, x2}, x3, acc, M1.stop_l(V.wf(x3), V.wf.go(x4, V.WObj{}), hc), ha))
+        M2.pair_wf("", x3, acc, M1.stop_l(V.wf(x3), V.wf.go(x4, V.WObj{}), hc), ha))
 
 # put keeps the state well-formed, given a well-formed value
 law put_inv:
@@ -260,7 +259,7 @@ def comma_inv(stk, _root, _bad, h):
 law str_inv:
   for +stk: List<&2, Parse.Frame>
   for +root: Maybe<&2, V.Json>
-  for +key: Parse.Key
+  for +key: String
   for +bad: Bool
   for h: pinv(Parse.P{bad, root, stk})
   pinv(Parse.put.str(stk, root, key, bad))
@@ -268,29 +267,29 @@ law str_inv:
 def str_inv(stk, root, key, bad, h):
   match stk:
     case Nil{}:
-      put_inv([], root, Parse.put.text(key), bad, text_wf(key), h)
+      put_inv([], root, V.JStr{key}, bad, text_wf(key), h)
     case fr <> +rest:
       match fr:
         case Parse.FArr{+items, slot}:
           match slot:
             case Parse.SValue{}:
-              put_inv(Parse.FArr{items, Parse.SValue{}} <> rest, root, Parse.put.text(key), bad, text_wf(key), h)
+              put_inv(Parse.FArr{items, Parse.SValue{}} <> rest, root, V.JStr{key}, bad, text_wf(key), h)
             case Parse.SComma{}:
-              put_inv(Parse.FArr{items, Parse.SComma{}} <> rest, root, Parse.put.text(key), bad, text_wf(key), h)
+              put_inv(Parse.FArr{items, Parse.SComma{}} <> rest, root, V.JStr{key}, bad, text_wf(key), h)
             case Parse.SKey{}:
-              put_inv(Parse.FArr{items, Parse.SKey{}} <> rest, root, Parse.put.text(key), bad, text_wf(key), h)
+              put_inv(Parse.FArr{items, Parse.SKey{}} <> rest, root, V.JStr{key}, bad, text_wf(key), h)
             case Parse.SColon{}:
-              put_inv(Parse.FArr{items, Parse.SColon{}} <> rest, root, Parse.put.text(key), bad, text_wf(key), h)
+              put_inv(Parse.FArr{items, Parse.SColon{}} <> rest, root, V.JStr{key}, bad, text_wf(key), h)
         case Parse.FObj{+pairs, +k2, slot}:
           match slot:
             case Parse.SValue{}:
-              put_inv(Parse.FObj{pairs, k2, Parse.SValue{}} <> rest, root, Parse.put.text(key), bad, text_wf(key), h)
+              put_inv(Parse.FObj{pairs, k2, Parse.SValue{}} <> rest, root, V.JStr{key}, bad, text_wf(key), h)
             case Parse.SComma{}:
-              put_inv(Parse.FObj{pairs, k2, Parse.SComma{}} <> rest, root, Parse.put.text(key), bad, text_wf(key), h)
+              put_inv(Parse.FObj{pairs, k2, Parse.SComma{}} <> rest, root, V.JStr{key}, bad, text_wf(key), h)
             case Parse.SKey{}:
               h
             case Parse.SColon{}:
-              put_inv(Parse.FObj{pairs, k2, Parse.SColon{}} <> rest, root, Parse.put.text(key), bad, text_wf(key), h)
+              put_inv(Parse.FObj{pairs, k2, Parse.SColon{}} <> rest, root, V.JStr{key}, bad, text_wf(key), h)
 
 # close_arr_inv, for one frame
 law ca_arr:
@@ -453,7 +452,7 @@ def close_arr_inv(stk, root, bad, h):
 law co_obj:
   for slot: Parse.Slot
   for pairs: V.Json
-  for +key: Parse.Key
+  for +key: String
   for +rest: List<&2, Parse.Frame>
   for +root: Maybe<&2, V.Json>
   for +bad: Bool
@@ -687,53 +686,6 @@ def sw_inv(ok, raw, bad, root, stk, eo, h):
     case False{}:
       h
 
-# a number span keeps the state well-formed
-law sk_inv:
-  for ok: Bool
-  for +raw: String
-  for +bad: Bool
-  for +root: Maybe<&2, V.Json>
-  for +stk: List<&2, Parse.Frame>
-  for eo: {V.num.ok(raw) == ok : Bool}
-  for h: pinv(Parse.P{bad, root, stk})
-  pinv(Parse.step.span.open(Parse.P{bad, root, stk}, Parse.step.span.ok(raw, ok)))
-
-def sk_inv(ok, raw, bad, root, stk, eo, h):
-  match ok:
-    case True{}:
-      put_inv(stk, root, V.JNum{raw}, bad, eo, h)
-    case False{}:
-      h
-
-# a word span keeps the state well-formed
-law sg_inv:
-  for aa: Bool
-  for bb: Bool
-  for cc: Bool
-  for +src: String
-  for +nn: U32
-  for +bad: Bool
-  for +root: Maybe<&2, V.Json>
-  for +stk: List<&2, Parse.Frame>
-  for h: pinv(Parse.P{bad, root, stk})
-  pinv(Parse.step.span.open(Parse.P{bad, root, stk}, Parse.step.span.go(src, nn, aa, bb, cc)))
-
-def sg_inv(aa, bb, cc, src, nn, bad, root, stk, h):
-  match aa:
-    case True{}:
-      put_inv(stk, root, V.JNull{}, bad, {==}, h)
-    case False{}:
-      match bb:
-        case True{}:
-          put_inv(stk, root, V.JBool{True{}}, bad, {==}, h)
-        case False{}:
-          match cc:
-            case True{}:
-              put_inv(stk, root, V.JBool{False{}}, bad, {==}, h)
-            case False{}:
-              +raw = V.span.text(src, nn)
-              sk_inv(V.num.ok(raw), raw, bad, root, stk, {==}, h)
-
 # one token keeps the state well-formed
 law step_inv:
   for tok: Lex.Tok
@@ -770,20 +722,11 @@ def step_inv(tok, st, h):
     case Lex.TStr{+txt}:
       match st:
         case Parse.P{+bad, +root, +stk}:
-          str_inv(stk, root, Parse.KOwn{txt}, bad, h)
+          str_inv(stk, root, txt, bad, h)
     case Lex.TWord{+raw}:
       match st:
         case Parse.P{+bad, +root, +stk}:
           sw_inv(Parse.word.ok(raw), raw, bad, root, stk, {==}, h)
-    case Lex.TStrS{+src, +nn}:
-      match st:
-        case Parse.P{+bad, +root, +stk}:
-          str_inv(stk, root, Parse.KCut{src, nn}, bad, h)
-    case Lex.TWordS{+src, +nn}:
-      match st:
-        case Parse.P{+bad, +root, +stk}:
-          sg_inv(V.span.eq(src, nn, "null"), V.span.eq(src, nn, "true"), V.span.eq(src, nn, "false"), src, nn, bad,
-            root, stk, h)
     case Lex.TBad{}:
       match st:
         case Parse.P{+bad, +root, +stk}:
@@ -839,5 +782,6 @@ def fin_inv(st, h):
       fin_wf(bad, stk, root, h)
 
 def L1.parse_wf(txt):
+  %Rd.told(txt) : {L1.wf_m(_) == True{} : Bool}
   fin_inv(Parse.run(Lex.tokens(txt), Parse.P{False{}, None{}, Nil{}}),
     run_inv(Lex.tokens(txt), Parse.P{False{}, None{}, Nil{}}, (Unit{}, Unit{})))

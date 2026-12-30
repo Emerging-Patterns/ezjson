@@ -14,6 +14,7 @@ import ./lemmas/LexerErrorSticks.bend as M5
 import ./lemmas/OwnedParse.bend as M6
 import ./lemmas/StringTokens.bend as M7
 import ./lemmas/WellFormedCells.bend as M8
+import ./lemmas/ReaderFeed.bend as Rd
 
 # the character lexer on a string of raw characters it keeps
 law raw_lex:
@@ -39,10 +40,11 @@ def raw_lex(txt, h_r):
       [])), txt, M4.word_text(txt))))
 
 def Laws.raw_kept(txt, h_r, h_s):
+  %Rd.told("\"" ++ txt ++ "\"") : {D1.str_of(_) == Some{txt} : Maybe<&2, String>}
   M7.one_str(Lex.tokens("\"" ++ txt ++ "\""), txt, Equal.trans(List<&2, Lex.Tok>,
       M4.dens(Lex.tokens("\"" ++ txt ++ "\"")),
     M4.dens(Lex.finish(Lex.run(String.to_list("\"" ++ txt ++ "\""), Lex.Lex{Lex.Idle{}, [], []}))), [Lex.TStr{txt}],
-    M2.lexers_agree("\"" ++ txt ++ "\"", h_s), Equal.cong(List<&2, Lex.Tok>, List<&2, Lex.Tok>, zz => M4.dens(zz),
+    {==}, Equal.cong(List<&2, Lex.Tok>, List<&2, Lex.Tok>, zz => M4.dens(zz),
       Lex.finish(Lex.run(String.to_list("\"" ++ txt ++ "\""), Lex.Lex{Lex.Idle{}, [], []})), [Lex.TStr{txt}],
       raw_lex(txt, h_r))))
 
@@ -896,7 +898,8 @@ def fin_has_bad(lx, e):
       M3.hb_rev(tk, [Lex.TBad{}], {==})
 
 def Laws.ctl_none(txt, h_c, h_s):
-  M5.own_m_none(Ezjson.parse(txt),
+  %Rd.told(txt) : {_ == None{} : Maybe<&2, V.Json>}
+  M5.own_m_none(Parse.parse(txt),
     Equal.trans(Maybe<&2, V.Json>, D1.own_m(Parse.finish(Parse.run(Lex.tokens(txt), Parse.P{False{}, None{},
       Nil{}}))), Parse.finish(M6.ownp(Parse.run(Lex.tokens(txt), Parse.P{False{}, None{}, Nil{}}))), None{},
       M6.fin_own(Parse.run(Lex.tokens(txt), Parse.P{False{}, None{}, Nil{}})),
@@ -909,7 +912,7 @@ def Laws.ctl_none(txt, h_c, h_s):
         Parse.finish(Parse.run(M4.dens(Lex.finish(Lex.run(String.to_list(txt), Lex.Lex{Lex.Idle{}, [], []}))),
         Parse.P{False{}, None{}, Nil{}})), None{}, Equal.cong(List<&2, Lex.Tok>, Maybe<&2, V.Json>,
         zz => Parse.finish(Parse.run(zz, Parse.P{False{}, None{}, Nil{}})), M4.dens(Lex.tokens(txt)),
-        M4.dens(Lex.finish(Lex.run(String.to_list(txt), Lex.Lex{Lex.Idle{}, [], []}))), M2.lexers_agree(txt, h_s)),
+        M4.dens(Lex.finish(Lex.run(String.to_list(txt), Lex.Lex{Lex.Idle{}, [], []}))), {==}),
       M3.bad_none(M4.dens(Lex.finish(Lex.run(String.to_list(txt), Lex.Lex{Lex.Idle{}, [], []}))), Parse.P{False{},
           None{},
         Nil{}}, Equal.trans(Bool, M3.has_bad(M4.dens(Lex.finish(Lex.run(String.to_list(txt), Lex.Lex{Lex.Idle{}, [],

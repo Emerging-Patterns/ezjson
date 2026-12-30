@@ -24,6 +24,7 @@ import ./lemmas/PrintedStringsParse.bend as M11
 import ./lemmas/StringPieceLexing.bend as M12
 import ./lemmas/StringTokens.bend as M13
 import ../src/facts.bend as Facts
+import ./lemmas/ReaderFeed.bend as Rd
 
 # a one-member object is well-formed when its value is
 law wf_one:
@@ -95,7 +96,7 @@ law parse_obj:
   for +h_sc: {D1.scalars(D2.spelled(ps)) == True{} : Bool}
   for +h_wf: {V.wf(val) == True{} : Bool}
   for h_s: {D1.short("{\"" ++ D2.spell(ps) ++ "\":" ++ Ezjson.print(val) ++ "}") == True{} : Bool}
-  {D1.own_m(Ezjson.parse("{\"" ++ D2.spell(ps) ++ "\":" ++ Ezjson.print(val) ++ "}")) ==
+  {D1.own_m(Parse.parse("{\"" ++ D2.spell(ps) ++ "\":" ++ Ezjson.print(val) ++ "}")) ==
     Some{D1.fixv(D1.own(V.JObj{V.JPair{D2.spelled(ps), val, V.JNil{}}}))} : Maybe<&2, V.Json>}
 
 def parse_obj(ps, val, h_ok, h_sc, h_wf, h_s):
@@ -124,7 +125,7 @@ def parse_obj(ps, val, h_ok, h_sc, h_wf, h_s):
     M5.dens(Lex.tokens("{\"" ++ D2.spell(ps) ++ "\":" ++ Ezjson.print(val) ++ "}")),
     M5.dens(Lex.finish(Lex.run(String.to_list("{\"" ++ D2.spell(ps) ++ "\":" ++ Ezjson.print(val) ++ "}"),
     Lex.Lex{Lex.Idle{}, [], []}))), M5.tj(V.JObj{V.JPair{D2.spelled(ps), val, V.JNil{}}}, V.WVal{}),
-    M2.lexers_agree("{\"" ++ D2.spell(ps) ++ "\":" ++ Ezjson.print(val) ++ "}", h_s), Equal.trans(List<&2, Lex.Tok>,
+    {==}, Equal.trans(List<&2, Lex.Tok>,
     M5.dens(Lex.finish(Lex.run(String.to_list("{\"" ++ D2.spell(ps) ++ "\":" ++ Ezjson.print(val) ++ "}"),
     Lex.Lex{Lex.Idle{}, [], []}))), M5.dens(M5.tj(V.JObj{V.JPair{D2.spelled(ps), val, V.JNil{}}}, V.WVal{})),
     M5.tj(V.JObj{V.JPair{D2.spelled(ps), val, V.JNil{}}}, V.WVal{}), Equal.cong(List<&2, Lex.Tok>, List<&2, Lex.Tok>,
@@ -179,10 +180,13 @@ def fat(bb, _key, _vv):
       {==}
 
 def Laws.get_decoded(ps, val, key, h_ok, h_sc, h_wf, h_s):
-  Equal.trans(Maybe<&2, V.Json>, Laws.get_m(Ezjson.parse("{\"" ++ D2.spell(ps) ++ "\":" ++ Ezjson.print(val) ++ "}"),
+  %Rd.told("{\"" ++ D2.spell(ps) ++ "\":" ++ Ezjson.print(val) ++ "}") :
+    {Laws.get_m(_, key) == Some{Bool.pick(V.Json, String.eq(D2.spelled(ps), key), D1.fixv(D1.own(val)), V.JNull{})} :
+      Maybe<&2, V.Json>}
+  Equal.trans(Maybe<&2, V.Json>, Laws.get_m(Parse.parse("{\"" ++ D2.spell(ps) ++ "\":" ++ Ezjson.print(val) ++ "}"),
     key), Some{Ezjson.get(D1.fixv(D1.own(V.JObj{V.JPair{D2.spelled(ps), val, V.JNil{}}})), key)},
     Some{Bool.pick(V.Json, String.eq(D2.spelled(ps), key), D1.fixv(D1.own(val)), V.JNull{})},
-    get_m_own(Ezjson.parse("{\"" ++ D2.spell(ps) ++ "\":" ++ Ezjson.print(val) ++ "}"), key,
+    get_m_own(Parse.parse("{\"" ++ D2.spell(ps) ++ "\":" ++ Ezjson.print(val) ++ "}"), key,
     D1.fixv(D1.own(V.JObj{V.JPair{D2.spelled(ps), val, V.JNil{}}})), parse_obj(ps, val, h_ok, h_sc, h_wf, h_s)),
     Equal.cong(V.Json, Maybe<&2, V.Json>, zz => Some{zz},
     Ezjson.get(D1.fixv(D1.own(V.JObj{V.JPair{D2.spelled(ps), val, V.JNil{}}})), key), Bool.pick(V.Json,
