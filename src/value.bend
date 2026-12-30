@@ -515,6 +515,52 @@ def as_list(~A: Data, ~one: Json -> Maybe<&2, A>, val: Json) -> Maybe<&2, List<&
     case _:
       None{}
 
+# an object's member: its name and its value
+def Member() -> Data:
+  Sigma<&2, &2, String, _ => Json>
+
+# the members of a chain of object cells, reversed onto `acc`
+def members.go(cells: Json, acc: List<&2, Member()>) -> List<&2, Member()>:
+  match cells:
+    case JPair{key, val, rest}:
+      members.go(rest, (key, val) <> acc)
+    case JBind{src, +nn, val, rest}:
+      members.go(rest, (span.text(src, nn), val) <> acc)
+    case _:
+      acc
+
+# an object's members, in order; [] for anything else
+def members(val: Json) -> List<&2, Member()>:
+  match val:
+    case JObj{pairs}:
+      List.reverse(&2, Member(), members.go(pairs, []))
+    case _:
+      []
+
+# a chain of object cells with `key` as `new`, after the ones reversed in
+# `acc`: the first cell of that name with its value changed, or one more cell
+# at the end
+def set.go(cells: Json, +key: String, +new: Json, +acc: Json) -> Json:
+  match cells:
+    case JPair{+k2, +val, +rest}:
+      Lazy.pick(Json, find.eq(k2, key), _u => reverse(acc, JPair{k2, new, rest}),
+        _u => set.go(rest, key, new, JPair{k2, val, acc}))
+    case JBind{+src, +nn, +val, +rest}:
+      Lazy.pick(Json, span.eq(src, nn, key), _u => reverse(acc, JBind{src, nn, new, rest}),
+        _u => set.go(rest, key, new, JBind{src, nn, val, acc}))
+    case _:
+      reverse(acc, JPair{key, new, JNil{}})
+
+# an object with one member set: in its place, or as the last. A value that is
+# not an object is left as it is. Of a repeated key the first is set, which is
+# the one get reads.
+def set(val: Json, key: String, new: Json) -> Json:
+  match val:
+    case JObj{pairs}:
+      JObj{set.go(pairs, key, new, JNil{})}
+    case other:
+      other
+
 # whether a value is an array
 def is_arr(val: Json) -> Bool:
   match val:

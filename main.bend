@@ -4,8 +4,9 @@
 # `pretty` indented text. `cursor` reads one event at a time. Build null,
 # booleans, numbers, strings, arrays, and objects; read them with get, at, and
 # as_bool, as_str, as_num, as_u32, as_f32; has and len tell a missing key or
-# index from a null; items lists an array's elements, and is_arr and is_obj
-# tell the containers apart.
+# index from a null; items lists an array's elements and members an object's
+# names and values; set changes one member; is_arr and is_obj tell the
+# containers apart.
 import Base
 import ./src/value.bend as Value
 import ./src/parse.bend as Parse
@@ -84,6 +85,16 @@ def items(val: Value.Json) -> List<&2, Value.Json>:
 # val)` is an array of strings and nothing else
 def as_list(~A: Data, ~one: Value.Json -> Maybe<&2, A>, val: Value.Json) -> Maybe<&2, List<&2, A>>:
   Value.as_list(~A, ~one, val)
+
+# an object's names and values, in order; none for a value that is not an
+# object
+def members(val: Value.Json) -> List<&2, Value.Member()>:
+  Value.members(val)
+
+# an object with `key` set to `new`: in its place, or as the last when the
+# object has no such key. A value that is not an object is left as it is
+def set(val: Value.Json, key: String, new: Value.Json) -> Value.Json:
+  Value.set(val, key, new)
 
 # whether a value is an array
 def is_arr(val: Value.Json) -> Bool:

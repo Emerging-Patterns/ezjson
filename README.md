@@ -81,6 +81,13 @@ array of strings, and `as_list(~String, ~Ezjson.as_str, val)` reads one back.
 `as_list` is none when the value is not an array or when any element does not
 read, so nothing is dropped in silence.
 
+`members` lists an object's names and values, in order, and gives `[]` for
+anything that is not an object. `set(val, key, new)` is an object with one
+member set: in its place when the object has the key, or as the last. Every
+other member stays as it is, so a value that was read can be sent back with
+one thing changed. Of a repeated key it sets the first, which is the one `get`
+reads, and it leaves a value that is not an object as it is.
+
 `num.fixed(s, n)` writes a number's text with exactly `n` decimals, as
 Python's `'%.Nf'` does, but rounding half to even on the decimal digits
 rather than through a binary float: `num.fixed("2.675", 2n)` is
