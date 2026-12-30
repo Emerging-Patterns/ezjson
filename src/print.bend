@@ -55,6 +55,91 @@ def escape.char(+ch: Char) -> String:
   +cp = Char.to_u32(ch)
   escape.scalar(cp, ch, scalar(cp))
 
+# --- one char onto a text built backwards ---
+#
+# escape.char makes each character a text of its own, which the walk would then
+# turn around onto the text so far. escape.put puts the same characters straight
+# on (proofs/lemmas/PutIsEscape.bend): most stand for themselves, and a short
+# escape is two characters. Only a \u00XX and a U+FFFD are made as a text.
+
+# a control: its short escape where it has one, else \u00XX
+def escape.put.ff(ff: Bool, +cp: U32, out: String) -> String:
+  match ff:
+    case True{}:
+      SCon{'f', SCon{'\\', out}}
+    case False{}:
+      String.reverse.go(escape.u(cp), out)
+
+# a backspace
+def escape.put.bs(bs: Bool, +cp: U32, out: String) -> String:
+  match bs:
+    case True{}:
+      SCon{'b', SCon{'\\', out}}
+    case False{}:
+      escape.put.ff(U32.is_eq(cp, 12), cp, out)
+
+# a carriage return
+def escape.put.cr(cr: Bool, +cp: U32, out: String) -> String:
+  match cr:
+    case True{}:
+      SCon{'r', SCon{'\\', out}}
+    case False{}:
+      escape.put.bs(U32.is_eq(cp, 8), cp, out)
+
+# a tab
+def escape.put.tab(tab: Bool, +cp: U32, out: String) -> String:
+  match tab:
+    case True{}:
+      SCon{'t', SCon{'\\', out}}
+    case False{}:
+      escape.put.cr(U32.is_eq(cp, 13), cp, out)
+
+# a line feed
+def escape.put.lf(lf: Bool, +cp: U32, out: String) -> String:
+  match lf:
+    case True{}:
+      SCon{'n', SCon{'\\', out}}
+    case False{}:
+      escape.put.tab(U32.is_eq(cp, 9), cp, out)
+
+# a scalar value is itself; any other code point is escape.char's U+FFFD
+def escape.put.plain(plain: Bool, ch: Char, out: String) -> String:
+  match plain:
+    case True{}:
+      SCon{ch, out}
+    case False{}:
+      String.reverse.go(escape.char(ch), out)
+
+# a backslash is escaped
+def escape.put.back(back: Bool, +cp: U32, out: String) -> String:
+  match back:
+    case True{}:
+      SCon{'\\', SCon{'\\', out}}
+    case False{}:
+      escape.put.plain(scalar(cp), Chr{cp}, out)
+
+# a quotation mark is escaped
+def escape.put.quote(quote: Bool, +cp: U32, out: String) -> String:
+  match quote:
+    case True{}:
+      SCon{'"', SCon{'\\', out}}
+    case False{}:
+      escape.put.back(U32.is_eq(cp, 92), cp, out)
+
+# so is a control
+def escape.put.ctl(ctl: Bool, +cp: U32, out: String) -> String:
+  match ctl:
+    case True{}:
+      escape.put.lf(U32.is_eq(cp, 10), cp, out)
+    case False{}:
+      escape.put.quote(U32.is_eq(cp, 34), cp, out)
+
+# one char of a string onto a text built backwards
+def escape.put(ch: Char, out: String) -> String:
+  match ch:
+    case Chr{+cp}:
+      escape.put.ctl(U32.is_lt(cp, 32), cp, out)
+
 # --- the walks ---
 #
 # A text is built backwards: each walk puts what it writes, last char first, in
@@ -67,8 +152,8 @@ def escape.onto(txt: String, out: String) -> String:
   match txt:
     case SNil{}:
       out
-    case SCon{+c, t}:
-      escape.onto(t, String.reverse.go(escape.char(c), out))
+    case SCon{c, t}:
+      escape.onto(t, escape.put(c, out))
 
 # escape.onto for the first `nn` chars of `src`
 def escape.span(src: String, +nn: U32, zero: Bool, out: String) -> String:
@@ -77,8 +162,8 @@ def escape.span(src: String, +nn: U32, zero: Bool, out: String) -> String:
       out
     case SNil{} False{}:
       out
-    case SCon{+c, t} False{}:
-      escape.span(t, U32.sub(nn, 1), U32.is_zero(U32.sub(nn, 1)), String.reverse.go(escape.char(c), out))
+    case SCon{c, t} False{}:
+      escape.span(t, U32.sub(nn, 1), U32.is_zero(U32.sub(nn, 1)), escape.put(c, out))
 
 # a string in quotes, escaped
 def quote.onto(txt: String, out: String) -> String:

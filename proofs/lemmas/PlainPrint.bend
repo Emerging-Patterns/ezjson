@@ -6,6 +6,7 @@ import ../../src/value.bend as V
 import ../../src/print.bend as Print
 import ../../main.bend as Ezjson
 import ../../laws/defs/CursorAndNumberRules.bend as D1
+import ./PutIsEscape.bend as Put
 
 # the chars of a string with quotes, backslashes, and controls escaped
 def escape(cs: List<&2, Char>) -> String:
@@ -210,6 +211,9 @@ def esc_onto(txt, out):
       {==}
     case SCon{+ch, +tl}:
       +now = String.reverse.go(Print.escape.char(ch), out)
+      %Equal.sym(String, Print.escape.put(ch, out), now, Put.put_is(ch, out)) :
+        {Print.escape.onto(tl, _) == String.reverse.go(Print.escape.char(ch) ++ escape(String.to_list(tl)), out) :
+          String}
       Equal.trans(String, Print.escape.onto(tl, now), String.reverse.go(escape(String.to_list(tl)), now),
         String.reverse.go(Print.escape.char(ch) ++ escape(String.to_list(tl)), out), esc_onto(tl, now),
         Equal.sym(String, String.reverse.go(Print.escape.char(ch) ++ escape(String.to_list(tl)), out),
@@ -231,7 +235,7 @@ def esc_span(src, nn, zz, out):
     case SNil{} False{}:
       {==}
     case SCon{+ch, tl} False{}:
-      esc_span(tl, U32.sub(nn, 1), U32.is_zero(U32.sub(nn, 1)), String.reverse.go(Print.escape.char(ch), out))
+      esc_span(tl, U32.sub(nn, 1), U32.is_zero(U32.sub(nn, 1)), Print.escape.put(ch, out))
 
 # quote.onto puts the quoted text onto `out`, backwards
 law quote_onto:
