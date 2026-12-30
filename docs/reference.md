@@ -1,0 +1,40 @@
+# ezjson reference
+
+## Values, builders, and accessors
+
+- **Parse & print:** `parse` returns `Maybe<&2, Value.Json>` (import `src/value.bend` to name `Value.Json`). `print` writes compact JSON; `pretty` writes 2-space indented JSON (`JSON.stringify(v, null, 2)`). Lone surrogates read/write as `U+FFFD`. Numbers preserve their original spelling; `num` returns `null` for non-JSON numbers.
+- **Builders:** `null`, `bool`, `str`, `num`, `arr`, `obj`, `arr_of(~T, ~encode, xs)`.
+- **Accessors:** `get` (first match for repeated keys), `set(val, key, new)` (updates in place or appends), `has`, `at`, `len`, `items`, `members`, `is_arr`, `is_obj`.
+- **Typed readers:** `as_bool`, `as_str`, `as_num`, `as_u32`, `as_f32`, `as_list(~T, ~decode, val)` (returns `None` if not an array or if any element fails).
+
+```bend
+def names(doc: Value.Json) -> Maybe<&2, List<&2, String>>:
+  Ezjson.as_list(~String, ~(user => Ezjson.as_str(Ezjson.get(user, "name"))), Ezjson.get(doc, "users"))
+```
+
+## Number formatting
+
+- `num.fixed(s, n)` — exact decimal rounding (half-to-even on decimal digits, never via binary float) to `n` decimal places; returns `None` for invalid JSON numbers.
+- `num.js(s)` — ECMA-262 / `JSON.stringify` / RFC 8785 canonical decimal formatting (`1.50` → `1.5`, `-0.0` → `0`, `1e21` → `1e+21`).
+
+## Streaming pull cursor
+
+For large documents, use `cursor` (import `src/pull.bend`) to stream events without building a tree:
+
+- `next(cur)` returns `(Pull.Ev & Pull.Cur)`.
+- `skip(cur)` drops the next scalar, array, or object without allocating it.
+- `text(ev)` copies an owned string from a string/key/number event (`Pull.EStrS`, `Pull.EKeyS`, `Pull.ENum`).
+
+```bend
+def owned.go(step: (Pull.Ev & Pull.Cur)) -> (String & Pull.Cur):
+  (ev, rest) = step
+  (Maybe.default(&2, String, Ezjson.text(ev), ""), Ezjson.skip(rest))
+
+def owned(cur: Pull.Cur) -> (String & Pull.Cur):
+  owned.go(Ezjson.next(cur))
+```
+
+## Specification & scale checks
+
+- Proved RFC 8259 conformance and def guarantees live in [LAWS.bend](../LAWS.bend) / [laws/](../laws/) / [proofs/](../proofs/) (`bend PROOF.bend` prints `ALL PROOFS CHECK`).
+- `scale/` tests streaming pull-walks over 32,000+ row documents.
