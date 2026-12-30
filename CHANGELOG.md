@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.9.0](https://github.com/Emerging-Patterns/ezjson/compare/v1.8.0...v1.9.0) (2026-12-30)
+
+
+### Features
+
+* laws a proof can import, and whole numbers read back ([#116](https://github.com/Emerging-Patterns/ezjson/issues/116)) ([4d83477](https://github.com/Emerging-Patterns/ezjson/commit/4d8347719729c918da0434ccdeb892701d9ad7a0))
+* members lists an object, and set changes one member ([#113](https://github.com/Emerging-Patterns/ezjson/issues/113)) ([72f9b26](https://github.com/Emerging-Patterns/ezjson/commit/72f9b2658303658059f9f74e9e6402b3b7280c7f))
+
 ## [1.8.0](https://github.com/Emerging-Patterns/ezjson/compare/v1.7.0...v1.8.0) (2026-12-29)
 
 
