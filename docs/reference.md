@@ -82,12 +82,16 @@ def length_kept(xs):
 | `run_end(rd)` | at the end of the text the value is `Read.finish.word(rd)` |
 | `text_ascii(octet, rest, low)` | an octet under 128 decodes to its character, before the text of `rest` |
 | `octets_from`, `octets_none`, `octets_next`, `octet_at` | `Octets.octets` walked place by place (`src/octets.bend`) |
+| `peek_keeps(words, at)` | `Octets.peek(words, at)` gives the words back as they were, with the octet `octet(words, at)` |
+| `run_plain(left, words, at)` | what `Octets.run.str` passes over, as `Passed` says it: plain ASCII text characters (no quote, backslash or control character), those of `Octets.octets.go` before where it ended, and `Octets.copy` of them is their `Utf8.text`; the words are as they were |
+| `run_append(a, b, rd)` | `Read.run` over `a ++ b` is `Read.run` over `b` from `Octets.feed(a, rd)` |
+| `text_step(octet, rest, st, chars, next, e)` | when `Utf8.step(st, octet)` gives `chars` and `next`, `Utf8.text.go(octet <> rest, st)` is `chars`, then the text of `rest` from `next` |
 
 ```bend
 import ezjson@X.Y.Z.0/src/facts/octets.bend as Octs
 ```
 
-In both files, only what is marked `LAW:` is a guarantee. The other defs, and everything in `src/facts/octets/` and `src/facts/words.bend`, are lemmas that may change in any release.
+In both files, only what is marked `LAW:` is a guarantee, with the defs those laws say things with (`octet`, `Plain`, `Stop`, `Passed`). The other defs, and everything in `src/facts/octets/` and `src/facts/words.bend`, are lemmas that may change in any release.
 
 ## Specification & scale checks
 
