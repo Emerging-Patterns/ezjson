@@ -5,8 +5,19 @@
 - **Parse & print:** `parse` returns `Maybe<&2, Value.Json>` (import `src/value.bend` to name `Value.Json`). `print` writes compact JSON; `pretty` writes 2-space indented JSON (`JSON.stringify(v, null, 2)`). Lone surrogates read/write as `U+FFFD`. Numbers preserve their original spelling; `num` returns `null` for non-JSON numbers.
 - **From octets:** `parse_octets(len, words)` reads the UTF-8 octets of a JSON text packed four to a word (the first in a word's low bits), and gives what `parse` gives on their text. What is not UTF-8 is read as `U+FFFD`, one for each maximal subpart.
 - **Builders:** `null`, `bool`, `str`, `num`, `arr`, `obj`, `arr_of(~T, ~encode, xs)`.
-- **Accessors:** `get` (first match for repeated keys), `set(val, key, new)` (updates in place or appends), `has`, `at`, `len`, `items`, `members`, `is_arr`, `is_obj`.
+- **Accessors:** `get` (first match for repeated keys), `set(val, key, new)` (updates in place or appends), `has`, `get_or`, `at`, `len`, `items`, `members`, `is_arr`, `is_obj`.
+- **Missing against null:** `get` gives null both for a missing key and for a key whose value is null. `get_or(val, key, default)` gives `default` only when there is no such key (or `val` is not an object). `has` answers the question alone.
 - **Typed readers:** `as_bool`, `as_str`, `as_num`, `as_u32`, `as_f32`, `as_list(~T, ~decode, val)` (returns `None` if not an array or if any element fails).
+
+```bend
+# on {"nick":null}
+#   get(doc, "nick")               null
+#   get(doc, "age")                null
+#   get_or(doc, "nick", num("0"))  null
+#   get_or(doc, "age", num("0"))   0
+def age(doc: Value.Json) -> Value.Json:
+  Ezjson.get_or(doc, "age", Ezjson.num("0"))
+```
 
 ```bend
 def names(doc: Value.Json) -> Maybe<&2, List<&2, String>>:

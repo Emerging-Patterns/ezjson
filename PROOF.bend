@@ -21,6 +21,7 @@ import ./proofs/FixedSplitsMantissaAndExponent.bend as PFixedSplitsMantissaAndEx
 import ./proofs/FixedWritesDigits.bend as PFixedWritesDigits
 import ./proofs/FixedWritesValidNumbers.bend as PFixedWritesValidNumbers
 import ./proofs/GetFindsFirstKey.bend as PGetFindsFirstKey
+import ./proofs/GetOrKeepsNull.bend as PGetOrKeepsNull
 import ./proofs/HasFindsKey.bend as PHasFindsKey
 import ./proofs/IsArrIsObjTellKinds.bend as PIsArrIsObjTellKinds
 import ./proofs/ItemsGivesElements.bend as PItemsGivesElements
