@@ -3,6 +3,7 @@
 ## Values, builders, and accessors
 
 - **Parse & print:** `parse` returns `Maybe<&2, Value.Json>` (import `src/value.bend` to name `Value.Json`). `print` writes compact JSON; `pretty` writes 2-space indented JSON (`JSON.stringify(v, null, 2)`). Lone surrogates read/write as `U+FFFD`. Numbers preserve their original spelling; `num` returns `null` for non-JSON numbers.
+- **From octets:** `parse_octets(len, words)` reads the UTF-8 octets of a JSON text packed four to a word (the first in a word's low bits), and gives what `parse` gives on their text. What is not UTF-8 is read as `U+FFFD`, one for each maximal subpart.
 - **Builders:** `null`, `bool`, `str`, `num`, `arr`, `obj`, `arr_of(~T, ~encode, xs)`.
 - **Accessors:** `get` (first match for repeated keys), `set(val, key, new)` (updates in place or appends), `has`, `at`, `len`, `items`, `members`, `is_arr`, `is_obj`.
 - **Typed readers:** `as_bool`, `as_str`, `as_num`, `as_u32`, `as_f32`, `as_list(~T, ~decode, val)` (returns `None` if not an array or if any element fails).

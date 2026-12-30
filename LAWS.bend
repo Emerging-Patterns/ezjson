@@ -61,6 +61,8 @@ import ./laws/NamesCompareDecoded.bend as NamesCompareDecoded
 import ./laws/NumBuildsOrNull.bend as NumBuildsOrNull
 import ./laws/NumOkIsNumberRule.bend as NumOkIsNumberRule
 import ./laws/NumberKeepsSpelling.bend as NumberKeepsSpelling
+import ./laws/OctetsDecodeAsUtf8.bend as OctetsDecodeAsUtf8
+import ./laws/OctetsReadAsText.bend as OctetsReadAsText
 import ./laws/ParsesExactlyJsonTexts.bend as ParsesExactlyJsonTexts
 import ./laws/PrettyRoundTrips.bend as PrettyRoundTrips
 import ./laws/PrintIsCompactAndStable.bend as PrintIsCompactAndStable
