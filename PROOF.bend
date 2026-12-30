@@ -30,6 +30,7 @@ import ./proofs/JsPlacesPointAsEcmaScript.bend as PJsPlacesPointAsEcmaScript
 import ./proofs/JsReadsJsonNumbers.bend as PJsReadsJsonNumbers
 import ./proofs/LenCountsItems.bend as PLenCountsItems
 import ./proofs/LexersAgree.bend as PLexersAgree
+import ./proofs/MembersGivesPairs.bend as PMembersGivesPairs
 import ./proofs/NamesCompareDecoded.bend as PNamesCompareDecoded
 import ./proofs/NumBuildsOrNull.bend as PNumBuildsOrNull
 import ./proofs/NumOkIsNumberRule.bend as PNumOkIsNumberRule
@@ -44,6 +45,7 @@ import ./proofs/QuotedStringReadsBack.bend as PQuotedStringReadsBack
 import ./proofs/RawControlCharsRefused.bend as PRawControlCharsRefused
 import ./proofs/ReadersReadBuilders.bend as PReadersReadBuilders
 import ./proofs/ReadersRefuseOtherKinds.bend as PReadersRefuseOtherKinds
+import ./proofs/SetChangesOneMember.bend as PSetChangesOneMember
 import ./proofs/SkipFailsWhereNoValue.bend as PSkipFailsWhereNoValue
 import ./proofs/SkipPassesOneValue.bend as PSkipPassesOneValue
 import ./proofs/SpansReadAsOwned.bend as PSpansReadAsOwned
