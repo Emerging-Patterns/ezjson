@@ -16,7 +16,7 @@
 
   outputs = { self, nixpkgs, ... }@inputs:
     let
-      version = "1.14.0"; # x-release-please-version
+      version = "1.15.0"; # x-release-please-version
       systems = [ "x86_64-linux" "aarch64-linux" "aarch64-darwin" ];
       forEach = nixpkgs.lib.genAttrs systems;
       outputsFor = system:

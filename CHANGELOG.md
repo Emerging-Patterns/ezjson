@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.15.0](https://github.com/Emerging-Patterns/ezjson/compare/v1.14.0...v1.15.0) (2026-12-31)
+
+
+### Bug Fixes
+
+* a JavaScript build prints a value nested however deep ([#129](https://github.com/Emerging-Patterns/ezjson/issues/129)) ([330009e](https://github.com/Emerging-Patterns/ezjson/commit/330009ee8b21b03f7a7651af898772536b440198))
+
 ## [1.14.0](https://github.com/Emerging-Patterns/ezjson/compare/v1.13.0...v1.14.0) (2026-12-30)
 
 
