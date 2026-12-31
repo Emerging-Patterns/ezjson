@@ -11,6 +11,7 @@ import ./proofs/BareWordsAreLiteralsOrNumbers.bend as PBareWordsAreLiteralsOrNum
 import ./proofs/BuiltValuesWellFormed.bend as PBuiltValuesWellFormed
 import ./proofs/ByteOrderMarkRefused.bend as PByteOrderMarkRefused
 import ./proofs/CursorEndSticks.bend as PCursorEndSticks
+import ./proofs/DeepValuesPrint.bend as DeepValuesPrintProofs
 import ./proofs/CursorErrorSticks.bend as PCursorErrorSticks
 import ./proofs/CursorEventsMatchParse.bend as PCursorEventsMatchParse
 import ./proofs/EscapesDecode.bend as PEscapesDecode

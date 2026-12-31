@@ -38,6 +38,7 @@ import ./laws/BareWordsAreLiteralsOrNumbers.bend as BareWordsAreLiteralsOrNumber
 import ./laws/BuiltValuesWellFormed.bend as BuiltValuesWellFormed
 import ./laws/ByteOrderMarkRefused.bend as ByteOrderMarkRefused
 import ./laws/CursorEndSticks.bend as CursorEndSticks
+import ./laws/DeepValuesPrint.bend as DeepValuesPrint
 import ./laws/CursorErrorSticks.bend as CursorErrorSticks
 import ./laws/CursorEventsMatchParse.bend as CursorEventsMatchParse
 import ./laws/EscapesDecode.bend as EscapesDecode
