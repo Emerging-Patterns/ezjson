@@ -7,6 +7,7 @@ import ../../src/print.bend as Print
 import ../../main.bend as Ezjson
 import ../../laws/defs/CursorAndNumberRules.bend as D1
 import ./PutIsEscape.bend as Put
+import ./DeepPrint.bend as Deep
 
 # the chars of a string with quotes, backslashes, and controls escaped
 def escape(cs: List<&2, Char>) -> String:
@@ -544,7 +545,11 @@ law print_plain:
   {Ezjson.print(val) == print(val) : String}
 
 def print_plain(val):
-  turned(Print.print.onto(val, ""), print(val), print_onto(val, ""))
+  Equal.trans(String, Ezjson.print(val), String.reverse.go(Print.print.onto(val, ""), ""), print(val),
+    Equal.cong(String, String, x => String.reverse.go(x, ""),
+      Print.print.down(Print.print.fuel(val), 1000n, val, ""), Print.print.onto(val, ""),
+      Deep.down_same(Print.print.fuel(val), 1000n, val, "")),
+    turned(Print.print.onto(val, ""), print(val), print_onto(val, "")))
 
 # --- indented text ---
 

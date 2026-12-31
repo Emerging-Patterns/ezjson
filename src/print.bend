@@ -207,9 +207,101 @@ def print.onto(val: V.Json, out: String) -> String:
     case V.JBind{src, n, v, r}:
       print.onto(r, SCon{',', print.onto(v, SCon{':', quote.span(src, n, out)})})
 
+# --- deep values ---
+#
+# `print.onto` uses the stack a level of nesting, which a JavaScript build has
+# little of. So `print.down` writes as it does for `deep` levels, and what is
+# nested further by a loop with its own stack of what is left to write
+
+# what is left to write: a value, or one char
+type Work is Data:
+  Put{val: V.Json}
+  Mark{char: Char}
+
+# what all the work writes, in turn: what the loop writes, said plainly
+def print.work(work: List<&2, Work>, out: String) -> String:
+  match work:
+    case Nil{}:
+      out
+    case Con{Put{val}, rest}:
+      print.work(rest, print.onto(val, out))
+    case Con{Mark{char}, rest}:
+      print.work(rest, SCon{char, out})
+
+# `print.work` as a loop: an array, an object or a cell of one is taken apart
+# into more work. `fuel` is how many steps the loop may take, which no value in
+# memory needs all of; past it the rest is written by `print.work`
+def print.loop(fuel: Nat, work: List<&2, Work>, out: String) -> String:
+  match fuel work:
+    case _ Nil{}:
+      out
+    case 0n work:
+      print.work(work, out)
+    case 1n+less Con{Mark{char}, rest}:
+      print.loop(less, rest, SCon{char, out})
+    case 1n+less Con{Put{V.JArr{items}}, rest}:
+      print.loop(less, Put{items} <> Mark{']'} <> rest, SCon{'[', out})
+    case 1n+less Con{Put{V.JObj{pairs}}, rest}:
+      print.loop(less, Put{pairs} <> Mark{'}'} <> rest, SCon{'{', out})
+    case 1n+less Con{Put{V.JCons{h, V.JNil{}}}, rest}:
+      print.loop(less, Put{h} <> rest, out)
+    case 1n+less Con{Put{V.JCons{h, t}}, rest}:
+      print.loop(less, Put{h} <> Mark{','} <> Put{t} <> rest, out)
+    case 1n+less Con{Put{V.JPair{k, v, V.JNil{}}}, rest}:
+      print.loop(less, Put{v} <> rest, SCon{':', quote.onto(k, out)})
+    case 1n+less Con{Put{V.JPair{k, v, r}}, rest}:
+      print.loop(less, Put{v} <> Mark{','} <> Put{r} <> rest, SCon{':', quote.onto(k, out)})
+    case 1n+less Con{Put{V.JBind{src, n, v, V.JNil{}}}, rest}:
+      print.loop(less, Put{v} <> rest, SCon{':', quote.span(src, n, out)})
+    case 1n+less Con{Put{V.JBind{src, n, v, r}}, rest}:
+      print.loop(less, Put{v} <> Mark{','} <> Put{r} <> rest, SCon{':', quote.span(src, n, out)})
+    case 1n+less Con{Put{val}, rest}:
+      print.loop(less, rest, print.onto(val, out))
+
+# `print.onto` for `deep` arrays and objects inside one another, and the loop
+# for what is inside those
+def print.down(
+  +fuel: Nat,
+  +deep: Nat,
+  val: V.Json,
+  out: String
+) -> String:
+  match deep val:
+    case 0n V.JArr{items}:
+      SCon{']', print.loop(fuel, [Put{items}], SCon{'[', out})}
+    case 0n V.JObj{pairs}:
+      SCon{'}', print.loop(fuel, [Put{pairs}], SCon{'{', out})}
+    case 1n+less V.JArr{items}:
+      SCon{']', print.down(fuel, less, items, SCon{'[', out})}
+    case 1n+less V.JObj{pairs}:
+      SCon{'}', print.down(fuel, less, pairs, SCon{'{', out})}
+    case deep V.JCons{h, V.JNil{}}:
+      print.down(fuel, deep, h, out)
+    case deep V.JCons{h, t}:
+      print.down(fuel, deep, t, SCon{',', print.down(fuel, deep, h, out)})
+    case deep V.JPair{k, v, V.JNil{}}:
+      print.down(fuel, deep, v, SCon{':', quote.onto(k, out)})
+    case deep V.JPair{k, v, r}:
+      print.down(fuel, deep, r, SCon{',', print.down(fuel, deep, v, SCon{':', quote.onto(k, out)})})
+    case deep V.JBind{src, n, v, V.JNil{}}:
+      print.down(fuel, deep, v, SCon{':', quote.span(src, n, out)})
+    case deep V.JBind{src, n, v, r}:
+      print.down(fuel, deep, r, SCon{',', print.down(fuel, deep, v, SCon{':', quote.span(src, n, out)})})
+    case _ val:
+      print.onto(val, out)
+
+# the steps the loop may take, more than any value in memory needs. It is said
+# by the value, so that a proof about any value does not count them out
+def print.fuel(val: V.Json) -> Nat:
+  match val:
+    case V.JNil{}:
+      0n
+    case _:
+      4294967295n
+
 # a value as compact JSON
-def print(val: V.Json) -> String:
-  String.reverse.go(print.onto(val, ""), "")
+def print(+val: V.Json) -> String:
+  String.reverse.go(print.down(print.fuel(val), 1000n, val, ""), "")
 
 # a comma, and the newline and `pad` the next element or member starts with
 def pretty.next(pad: String, out: String) -> String:
