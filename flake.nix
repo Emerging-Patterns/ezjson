@@ -48,6 +48,7 @@
           checks = {
             proofs = ez.mkProofs { ez = ezBin; src = self; };
             lint = ez.mkLint { src = self; };
+            docs = ez.mkDocs { src = self; };
           } // bench.checks // scale.checks;
 
           devShells.default = ez.mkShell {

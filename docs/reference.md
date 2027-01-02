@@ -9,6 +9,15 @@
 - **Missing against null:** `get` gives null both for a missing key and for a key whose value is null. `get_or(val, key, default)` gives `default` only when there is no such key (or `val` is not an object). `has` answers the question alone.
 - **Typed readers:** `as_bool`, `as_str`, `as_num`, `as_u32`, `as_f32`, `as_list(~T, ~decode, val)` (returns `None` if not an array or if any element fails).
 
+<!--- group doccmd[all]: start -->
+
+<!--- invisible-code-block: bend
+import Base
+import ezjson@X.Y.Z.0/main.bend as Ezjson
+import ezjson@X.Y.Z.0/src/value.bend as Value
+import ezjson@X.Y.Z.0/src/pull.bend as Pull
+-->
+
 ```bend
 # on {"nick":null}
 #   get(doc, "nick")               null
@@ -18,6 +27,31 @@
 def age(doc: Value.Json) -> Value.Json:
   Ezjson.get_or(doc, "age", Ezjson.num("0"))
 ```
+
+<!--- invisible-code-block: bend
+def nick() -> Value.Json:
+  Ezjson.obj([("nick", Ezjson.null())])
+
+law get_null:
+  {Ezjson.get(nick(), "nick") == Ezjson.null() : Value.Json}
+def get_null():
+  {==}
+
+law get_missing:
+  {Ezjson.get(nick(), "age") == Ezjson.null() : Value.Json}
+def get_missing():
+  {==}
+
+law get_or_null:
+  {Ezjson.get_or(nick(), "nick", Ezjson.num("0")) == Ezjson.null() : Value.Json}
+def get_or_null():
+  {==}
+
+law get_or_missing:
+  {age(nick()) == Ezjson.num("0") : Value.Json}
+def get_or_missing():
+  {==}
+-->
 
 ```bend
 def names(doc: Value.Json) -> Maybe<&2, List<&2, String>>:
@@ -45,6 +79,8 @@ def owned.go(step: (Pull.Ev & Pull.Cur)) -> (String & Pull.Cur):
 def owned(cur: Pull.Cur) -> (String & Pull.Cur):
   owned.go(Ezjson.next(cur))
 ```
+
+<!--- group doccmd[all]: end -->
 
 ## In a proof
 
